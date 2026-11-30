@@ -14,6 +14,8 @@ import (
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/somdomato/somdomato/api/slug"
 )
 
 // maxImageBytes limita o download da imagem de origem — nenhuma capa de
@@ -129,39 +131,9 @@ func normalizeArtistName(name string) string {
 	return strings.Join(strings.Fields(strings.ToLower(ascii)), " ")
 }
 
-// slugify normaliza o nome do artista para um componente de diretório:
-// remove acentos, baixa a caixa, troca qualquer sequência fora de [a-z0-9]
-// por um único hífen e apara hífens nas pontas — ex.: "Zezé Di Camargo &
-// Luciano" -> "zeze-di-camargo-luciano".
-func slugify(name string) string {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return ""
-	}
-
-	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-	ascii, _, err := transform.String(t, name)
-	if err != nil {
-		ascii = name
-	}
-	ascii = strings.ToLower(ascii)
-
-	var b strings.Builder
-	lastHyphen := false
-	for _, r := range ascii {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			b.WriteRune(r)
-			lastHyphen = false
-		default:
-			if !lastHyphen && b.Len() > 0 {
-				b.WriteByte('-')
-				lastHyphen = true
-			}
-		}
-	}
-	return strings.Trim(b.String(), "-")
-}
+// slugify normaliza o nome do artista para um componente de diretório
+// (ver slug.Make).
+func slugify(name string) string { return slug.Make(name) }
 
 // Slugify expõe slugify para outros pacotes que precisam de nomes de
 // arquivo seguros (ex.: upload de vinhetas).

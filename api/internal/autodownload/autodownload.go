@@ -19,6 +19,7 @@ package autodownload
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"sync"
@@ -209,6 +210,30 @@ func (w *Worker) downloadOne(ctx context.Context) error {
 	return nil
 }
 
+// pickStats conta por que as faixas de uma rodada foram descartadas; vai na
+// mensagem de ErrNoCandidate para o painel mostrar onde a rodada travou.
+type pickStats struct {
+	artists, artistErrors   int
+	tracks, badDuration     int
+	inRadio                 int
+	albumChecks, albumNotSj int
+	albumErrors             int
+	lastAlbumErr            error
+	albumCapHit             bool
+}
+
+func (st pickStats) err() error {
+	msg := fmt.Sprintf("%d artistas (%d com erro), %d faixas: %d já na rádio, %d com duração inválida; %d álbuns consultados: %d não sertanejos, %d com erro",
+		st.artists, st.artistErrors, st.tracks, st.inRadio, st.badDuration, st.albumChecks, st.albumNotSj, st.albumErrors)
+	if st.albumCapHit {
+		msg += fmt.Sprintf(" (limite de %d consultas atingido)", maxAlbumChecksPerRun)
+	}
+	if st.lastAlbumErr != nil {
+		msg += fmt.Sprintf(" — último erro: %v", st.lastAlbumErr)
+	}
+	return fmt.Errorf("%w (%s)", ErrNoCandidate, msg)
+}
+
 // pickCandidate percorre artistas sertanejos em ordem aleatória e, dentro
 // de cada um, suas faixas populares também em ordem aleatória, devolvendo a
 // primeira que passa por todas as regras. As checagens baratas (duração,
@@ -223,7 +248,8 @@ func (w *Worker) pickCandidate(ctx context.Context) (*deezerdl.SearchResult, err
 		artists = artists[:maxArtistsPerRun]
 	}
 
-	albumChecks := 0
+	var st pickStats
+	st.artists = len(artists)
 	albumVerdict := map[int64]bool{}
 	for _, a := range artists {
 		tracks, err := deezerdl.ArtistTopTracks(ctx, a.ID, topTracksPerArtist)
@@ -231,6 +257,7 @@ func (w *Worker) pickCandidate(ctx context.Context) (*deezerdl.SearchResult, err
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			st.artistErrors++
 			w.log.Warn("autodownload: listando faixas do artista", "artist", a.Name, "error", err)
 			continue
 		}
@@ -238,7 +265,9 @@ func (w *Worker) pickCandidate(ctx context.Context) (*deezerdl.SearchResult, err
 
 		for i := range tracks {
 			t := &tracks[i]
+			st.tracks++
 			if t.Duration <= 0 || t.Duration > deezerdl.MaxDurationSeconds {
+				st.badDuration++
 				continue
 			}
 
@@ -247,28 +276,35 @@ func (w *Worker) pickCandidate(ctx context.Context) (*deezerdl.SearchResult, err
 				return nil, err
 			}
 			if exists {
+				st.inRadio++
 				continue
 			}
 
 			ok, cached := albumVerdict[t.AlbumID]
 			if !cached {
-				if albumChecks >= maxAlbumChecksPerRun {
-					return nil, ErrNoCandidate
+				if st.albumChecks >= maxAlbumChecksPerRun {
+					st.albumCapHit = true
+					return nil, st.err()
 				}
-				albumChecks++
+				st.albumChecks++
 				ok, err = deezerdl.AlbumIsSertanejoStrict(ctx, t.AlbumID)
 				if err != nil {
 					if ctx.Err() != nil {
 						return nil, ctx.Err()
 					}
+					st.albumErrors++
+					st.lastAlbumErr = err
 					continue // não cacheia: falha transitória não prova nada
 				}
 				albumVerdict[t.AlbumID] = ok
+				if !ok {
+					st.albumNotSj++
+				}
 			}
 			if ok {
 				return t, nil
 			}
 		}
 	}
-	return nil, ErrNoCandidate
+	return nil, st.err()
 }

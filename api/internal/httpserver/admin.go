@@ -29,6 +29,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/songs"
 	"github.com/somdomato/somdomato/api/models"
 	"github.com/somdomato/somdomato/api/rbac"
+	"github.com/somdomato/somdomato/api/slug"
 	admintpl "github.com/somdomato/somdomato/web/templates/pages/admin"
 )
 
@@ -559,7 +560,7 @@ func handleAdminArtistRename(app *App) http.HandlerFunc {
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, "/artistas/"+url.PathEscape(newName), http.StatusSeeOther)
+		http.Redirect(w, r, slug.ArtistPath(newName), http.StatusSeeOther)
 	}
 }
 
@@ -604,7 +605,7 @@ func handleAdminArtistCoverUpload(app *App) http.HandlerFunc {
 			return
 		}
 
-		http.Redirect(w, r, "/artistas/"+url.PathEscape(artist), http.StatusSeeOther)
+		http.Redirect(w, r, slug.ArtistPath(artist), http.StatusSeeOther)
 	}
 }
 
@@ -624,7 +625,7 @@ func handleAdminArtistCoverRemove(app *App) http.HandlerFunc {
 			removeArtistCoverFile(app, *oldPath)
 		}
 
-		http.Redirect(w, r, "/artistas/"+url.PathEscape(artist), http.StatusSeeOther)
+		http.Redirect(w, r, slug.ArtistPath(artist), http.StatusSeeOther)
 	}
 }
 
@@ -671,7 +672,7 @@ func handleAdminArtistCoverDelete(app *App) http.HandlerFunc {
 			removeArtistCoverFile(app, *existing.CoverPath)
 		}
 
-		http.Redirect(w, r, "/artistas/"+url.PathEscape(artist), http.StatusSeeOther)
+		http.Redirect(w, r, slug.ArtistPath(artist), http.StatusSeeOther)
 	}
 }
 
@@ -711,7 +712,7 @@ func handleAdminArtistCoverChoose(app *App) http.HandlerFunc {
 			removeArtistCoverFile(app, *existing.CoverPath)
 		}
 
-		http.Redirect(w, r, "/artistas/"+url.PathEscape(artist), http.StatusSeeOther)
+		http.Redirect(w, r, slug.ArtistPath(artist), http.StatusSeeOther)
 	}
 }
 

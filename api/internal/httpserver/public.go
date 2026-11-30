@@ -15,6 +15,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/settings"
 	"github.com/somdomato/somdomato/api/models"
 	"github.com/somdomato/somdomato/api/rbac"
+	"github.com/somdomato/somdomato/api/slug"
 	"github.com/somdomato/somdomato/web/templates/components"
 	"github.com/somdomato/somdomato/web/templates/pages"
 )
@@ -387,10 +388,59 @@ func handleArtistas(app *App) http.HandlerFunc {
 	}
 }
 
+// resolveArtistSlug traduz o {artist} de /artistas/{artist} para o nome real
+// do artista. A URL canônica usa o slug (ex.: "Alan & Aladim" ->
+// /artistas/alan-aladim); links antigos com o nome escapado recebem 301 para
+// o slug. Responde 404 (e devolve ok=false) quando nada bate.
+func resolveArtistSlug(app *App, w http.ResponseWriter, r *http.Request) (string, bool) {
+	param := r.PathValue("artist")
+	artists, err := app.Songs.ListArtists(r.Context())
+	if err != nil {
+		app.Log.Error("listando artistas", "error", err)
+		http.Error(w, "erro interno", http.StatusInternalServerError)
+		return "", false
+	}
+
+	wanted := slug.Make(param)
+	var bySlug string
+	for _, a := range artists {
+		if a == param {
+			if canonical := slug.ArtistPath(a); canonical != r.URL.EscapedPath() {
+				target := canonical
+				if r.URL.RawQuery != "" {
+					target += "?" + r.URL.RawQuery
+				}
+				http.Redirect(w, r, target, http.StatusMovedPermanently)
+				return "", false
+			}
+			return a, true
+		}
+		if bySlug == "" && wanted != "" && slug.Make(a) == wanted {
+			bySlug = a
+		}
+	}
+	if bySlug != "" {
+		if param != wanted {
+			// Slug fora do formato canônico (ex.: maiúsculas) -> normaliza.
+			http.Redirect(w, r, slug.ArtistPath(bySlug), http.StatusMovedPermanently)
+			return "", false
+		}
+		return bySlug, true
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusNotFound)
+	_ = pages.NotFound().Render(r.Context(), w)
+	return "", false
+}
+
 func handleArtistDetail(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		artist, ok := resolveArtistSlug(app, w, r)
+		if !ok {
+			return
+		}
 		trackPageView(app, w, r, r.URL.Path)
-		artist := r.PathValue("artist")
 		songList, err := app.Songs.ListByArtist(r.Context(), artist)
 		if err != nil {
 			app.Log.Error("listando músicas do artista", "error", err)
