@@ -94,6 +94,7 @@ func main() {
 		ArtistCoverResolver: artistCoverResolver,
 		Deezer:              deezerClient,
 		Settings:            settingsStore,
+		AutoDownload:        autodownload.New(deezerClient, uploadsStore, settingsStore, cfg.UploadsDir, log),
 		Banners:             banners.NewStore(pool),
 	}
 
@@ -105,7 +106,7 @@ func main() {
 	// Download automático: baixa uma faixa sertaneja inédita quando ninguém
 	// enviou nada durante o cooldown (ajustável em /admin/envios). Sem
 	// DEEZER_ARL não faz nada.
-	go autodownload.New(deezerClient, uploadsStore, settingsStore, cfg.UploadsDir, log).Run(ctx)
+	go app.AutoDownload.Run(ctx)
 
 	// Alimenta o hub SSE com a contagem de ouvintes a cada 10s — mesma
 	// cadência do polling que o front atual fazia em /api/listeners.

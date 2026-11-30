@@ -11,6 +11,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/analytics"
 	"github.com/somdomato/somdomato/api/internal/artistcover"
 	"github.com/somdomato/somdomato/api/internal/auth"
+	"github.com/somdomato/somdomato/api/internal/autodownload"
 	"github.com/somdomato/somdomato/api/internal/banners"
 	"github.com/somdomato/somdomato/api/internal/deezerdl"
 	"github.com/somdomato/somdomato/api/internal/groqeval"
@@ -58,6 +59,10 @@ type App struct {
 	// Settings guarda ajustes editáveis pelo painel (ex.: download
 	// automático, ver internal/autodownload).
 	Settings *settings.Store
+
+	// AutoDownload é o worker de download automático; o painel de
+	// /admin/envios lê dele o resultado da última rodada. Pode ser nil.
+	AutoDownload *autodownload.Worker
 
 	// Banners são as imagens do slider da home (ver /admin/pagina-inicial).
 	Banners *banners.Store

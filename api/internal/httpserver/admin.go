@@ -803,6 +803,13 @@ func buildAutoDownloadInfo(ctx context.Context, app *App) admintpl.AutoDownloadI
 	} else if ok {
 		info.LastAuto = &t
 	}
+	if st := app.AutoDownload.Status(); !st.LastAttemptAt.IsZero() {
+		info.LastAttempt = &st.LastAttemptAt
+		info.LastError = st.LastError
+		if !st.RetryAt.IsZero() {
+			info.RetryAt = &st.RetryAt
+		}
+	}
 	if next, err := autodownload.NextAt(ctx, app.Uploads, cfg); err != nil {
 		app.Log.Error("consultando próximo download automático", "error", err)
 	} else if !next.IsZero() {

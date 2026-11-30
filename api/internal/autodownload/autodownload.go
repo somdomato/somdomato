@@ -60,6 +60,42 @@ type Worker struct {
 
 	mu           sync.Mutex // impede duas rodadas simultâneas
 	backoffUntil time.Time
+
+	// statusMu protege status separadamente de mu, para que o painel possa
+	// lê-lo enquanto uma rodada (que segura mu por minutos) está em curso.
+	statusMu sync.Mutex
+	status   Status
+}
+
+// Status é o resultado da última rodada que de fato tentou baixar algo
+// (passou por todas as condições), exibido em /admin/envios. Fica só em
+// memória: zera quando o servidor reinicia.
+type Status struct {
+	// LastAttemptAt é quando a última rodada começou; zero se nenhuma
+	// rodada tentou baixar desde que o servidor subiu.
+	LastAttemptAt time.Time
+	// LastError é o erro da última rodada; vazio se ela deu certo.
+	LastError string
+	// RetryAt é até quando o worker espera após uma falha; zero se a última
+	// rodada deu certo.
+	RetryAt time.Time
+}
+
+// Status devolve uma cópia do resultado da última rodada. Seguro para
+// receptor nil (worker não criado).
+func (w *Worker) Status() Status {
+	if w == nil {
+		return Status{}
+	}
+	w.statusMu.Lock()
+	defer w.statusMu.Unlock()
+	return w.status
+}
+
+func (w *Worker) setStatus(st Status) {
+	w.statusMu.Lock()
+	w.status = st
+	w.statusMu.Unlock()
 }
 
 func New(deezer *deezerdl.Client, uploadsStore *uploads.Store, settingsStore *settings.Store, uploadsDir string, log *slog.Logger) *Worker {
@@ -115,13 +151,17 @@ func (w *Worker) tick(ctx context.Context) {
 		return
 	}
 
+	started := time.Now()
 	if err := w.downloadOne(ctx); err != nil {
 		if ctx.Err() != nil {
 			return
 		}
 		w.log.Warn("autodownload: rodada falhou", "error", err, "retry_in", failureBackoff.String())
 		w.backoffUntil = time.Now().Add(failureBackoff)
+		w.setStatus(Status{LastAttemptAt: started, LastError: err.Error(), RetryAt: w.backoffUntil})
+		return
 	}
+	w.setStatus(Status{LastAttemptAt: started})
 }
 
 // NextAt devolve a partir de quando um download automático é permitido: o
