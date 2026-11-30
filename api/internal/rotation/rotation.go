@@ -4,6 +4,7 @@
 package rotation
 
 import (
+	"math"
 	"math/rand"
 	"time"
 
@@ -36,6 +37,31 @@ func CanPlayAtCurrentTime(timeSlots int, now time.Time) bool {
 	return timeSlots&int(slot) != 0
 }
 
+// SongWeight é o peso efetivo de uma música no sorteio: o peso do degrau de
+// rotação multiplicado por VoteFactor. Assim cada curtida/descurtida já
+// muda a chance da música imediatamente, sem esperar o saldo cruzar
+// config.VoteRotationThreshold e trocar de degrau (ApplyVoteShift).
+func SongWeight(song models.Song) float64 {
+	rt := config.RotationType(song.Rotation)
+	if rt == "" {
+		rt = config.RotationNormal
+	}
+	base := config.RotationWeights[rt]
+	if base <= 0 {
+		return 0 // "inativo" continua fora do sorteio, votos não reativam
+	}
+	return float64(base) * VoteFactor(song.LikesCount, song.DislikesCount)
+}
+
+// VoteFactor converte o saldo líquido de votos num multiplicador de peso:
+// config.VoteWeightStep^(curtidas - descurtidas), limitado a
+// [1/config.VoteWeightMaxFactor, config.VoteWeightMaxFactor] para uma
+// música muito votada não monopolizar (nem sumir de vez) da rotação.
+func VoteFactor(likes, dislikes int) float64 {
+	f := math.Pow(config.VoteWeightStep, float64(likes-dislikes))
+	return max(1/config.VoteWeightMaxFactor, min(config.VoteWeightMaxFactor, f))
+}
+
 // WeightedPickAndRemove sorteia uma música do pool ponderada pelo peso de
 // rotação e a remove (mutação in-place, mesma estratégia do código atual).
 // Retorna (nil, pool-sem-a-primeira-inativa) se todas as restantes tiverem
@@ -45,31 +71,36 @@ func WeightedPickAndRemove(pool []models.Song) (*models.Song, []models.Song) {
 		return nil, pool
 	}
 
-	type weightedIdx struct{ index int }
-	var weighted []weightedIdx
+	weights := make([]float64, len(pool))
+	var total float64
 	for i, song := range pool {
-		rt := config.RotationType(song.Rotation)
-		if rt == "" {
-			rt = config.RotationNormal
-		}
-		weight := config.RotationWeights[rt]
-		for range weight {
-			weighted = append(weighted, weightedIdx{index: i})
-		}
+		weights[i] = SongWeight(song)
+		total += weights[i]
 	}
 
-	if len(weighted) == 0 {
+	if total <= 0 {
 		// Todas as músicas restantes são "inativo" (peso 0): descarta uma
 		// para evitar loop infinito, quem chama tenta de novo.
 		return nil, pool[1:]
 	}
 
-	pick := weighted[rand.Intn(len(weighted))]
-	song := pool[pick.index]
+	r := rand.Float64() * total
+	pickIdx := -1
+	for i, w := range weights {
+		if w <= 0 {
+			continue
+		}
+		pickIdx = i
+		if r < w {
+			break
+		}
+		r -= w
+	}
+	song := pool[pickIdx]
 
 	next := make([]models.Song, 0, len(pool)-1)
-	next = append(next, pool[:pick.index]...)
-	next = append(next, pool[pick.index+1:]...)
+	next = append(next, pool[:pickIdx]...)
+	next = append(next, pool[pickIdx+1:]...)
 
 	return &song, next
 }

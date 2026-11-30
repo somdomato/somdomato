@@ -533,7 +533,7 @@ func (s *Store) FlushStalePending(ctx context.Context, genre string, exceptQueue
 
 func (s *Store) fetchGenrePool(ctx context.Context, genre string, ignoreTimeSlot bool) ([]models.Song, error) {
 	query := `
-		SELECT id, title, artist, album, path, cover, time_slots, rotation, genre, allowed_in_general, requests_count, likes_count, created_at
+		SELECT id, title, artist, album, path, cover, time_slots, rotation, genre, allowed_in_general, requests_count, likes_count, dislikes_count, created_at
 		FROM songs WHERE `
 	var args []any
 
@@ -562,7 +562,7 @@ func (s *Store) fetchGenrePool(ctx context.Context, genre string, ignoreTimeSlot
 		var song models.Song
 		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &song.Album, &song.Path,
 			&song.Cover, &song.TimeSlots, &song.Rotation, &song.Genre, &song.AllowedInGeneral,
-			&song.RequestsCount, &song.LikesCount, &song.CreatedAt); err != nil {
+			&song.RequestsCount, &song.LikesCount, &song.DislikesCount, &song.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, song)
@@ -594,7 +594,7 @@ func (s *Store) genreHasSongs(ctx context.Context, genre string) (bool, error) {
 // gênero alvo não tem nenhuma música própria cadastrada.
 func (s *Store) fetchAllSongsPool(ctx context.Context, ignoreTimeSlot bool) ([]models.Song, error) {
 	query := `
-		SELECT id, title, artist, album, path, cover, time_slots, rotation, genre, allowed_in_general, requests_count, likes_count, created_at
+		SELECT id, title, artist, album, path, cover, time_slots, rotation, genre, allowed_in_general, requests_count, likes_count, dislikes_count, created_at
 		FROM songs`
 	var args []any
 
@@ -616,7 +616,7 @@ func (s *Store) fetchAllSongsPool(ctx context.Context, ignoreTimeSlot bool) ([]m
 		var song models.Song
 		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &song.Album, &song.Path,
 			&song.Cover, &song.TimeSlots, &song.Rotation, &song.Genre, &song.AllowedInGeneral,
-			&song.RequestsCount, &song.LikesCount, &song.CreatedAt); err != nil {
+			&song.RequestsCount, &song.LikesCount, &song.DislikesCount, &song.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, song)

@@ -105,6 +105,15 @@ var RotationTiers = []RotationType{
 // (ou abaixo).
 const VoteRotationThreshold = 5
 
+// VoteWeightStep é o multiplicador de peso no sorteio por voto líquido:
+// cada curtida multiplica a chance da música por esse valor e cada
+// descurtida divide (ver internal/rotation.VoteFactor). 1.25 = ±25% por voto.
+const VoteWeightStep = 1.25
+
+// VoteWeightMaxFactor limita o multiplicador acumulado por votos a
+// [1/VoteWeightMaxFactor, VoteWeightMaxFactor].
+const VoteWeightMaxFactor = 4.0
+
 // TimeSlot é uma máscara de bits: 1=madrugada 2=manhã 4=tarde 8=noite, 15=todos.
 type TimeSlot int
 

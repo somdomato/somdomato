@@ -1,31 +1,49 @@
 package admin
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/models"
+	"github.com/somdomato/somdomato/web"
 	"github.com/somdomato/somdomato/web/templates/components"
 )
 
 type StatsData struct {
-	Period       models.Period
-	Totals       models.AnalyticsTotals
-	Pages        []models.PageStat
-	PagesInfo    PagesPageInfo
-	VisitSeries  []models.VisitPoint
-	ListenSeries []models.ListenerPoint
+	Filter           StatsFilter
+	Range            models.StatsRange
+	Totals           models.AnalyticsTotals
+	PrevTotals       models.AnalyticsTotals
+	Live             models.LiveStats
+	Pages            []models.PageStat
+	PagesInfo        StatsPageInfo
+	VisitSeries      []models.VisitPoint
+	PrevVisitSeries  []models.VisitPoint
+	ListenSeries     []models.ListenerPoint
+	PrevListenSeries []models.ListenerPoint
+	Heatmap          []models.HeatCell
+	GenreStats       map[string]models.GenreListenerStat
+	PrevGenreStats   map[string]models.GenreListenerStat
+	TopDays          []models.DayStat
+	Months           []models.MonthStat
+	MonthsInfo       StatsPageInfo
 }
 
-// PagesPageInfo carrega o estado de paginação da tabela "Visitas e cliques
-// por página" em /admin/estatisticas.
-type PagesPageInfo struct {
+// ShowCompare: comparação ligada e o período tem um anterior ("tudo" não tem).
+func (d StatsData) ShowCompare() bool { return d.Filter.Compare && d.Range.HasPrev() }
+
+// StatsPageInfo carrega o estado de paginação das tabelas de
+// /admin/estatisticas.
+type StatsPageInfo struct {
 	Page    int
 	PerPage int
 	Total   int
 }
 
-func (p PagesPageInfo) TotalPages() int {
+func (p StatsPageInfo) TotalPages() int {
 	if p.PerPage <= 0 {
 		return 1
 	}
@@ -35,6 +53,9 @@ func (p PagesPageInfo) TotalPages() int {
 	}
 	return pages
 }
+
+func (p StatsPageInfo) First() int { return min((p.Page-1)*p.PerPage+1, p.Total) }
+func (p StatsPageInfo) Last() int  { return min(p.Page*p.PerPage, p.Total) }
 
 func pageLabel(path string) string {
 	switch path {
@@ -53,96 +74,783 @@ func pageLabel(path string) string {
 	return path
 }
 
-func statsURL(period models.Period, page int) string {
-	url := "/admin/estatisticas?periodo=" + string(period)
-	if page > 1 {
-		url += "&page=" + strconv.Itoa(page)
-	}
-	return url
+// --- KPIs -------------------------------------------------------------------
+
+type kpi struct {
+	Label string
+	Value string
+	Hint  string
+	Delta delta
+	Tip   string
 }
+
+func (d StatsData) days(from, to time.Time) float64 {
+	return max(to.Sub(from).Hours()/24, 1.0/24)
+}
+
+func (d StatsData) kpis() []kpi {
+	t, p, has := d.Totals, d.PrevTotals, d.Range.HasPrev()
+	curDays := d.days(d.Range.From, d.Range.To)
+	prevDays := d.days(d.Range.PrevFrom, d.Range.PrevTo)
+	clicksPerDay := float64(t.Pageviews) / curDays
+	prevClicksPerDay := 0.0
+	if has {
+		prevClicksPerDay = float64(p.Pageviews) / prevDays
+	}
+
+	peakHint := "sem amostras no período"
+	if !t.PeakAt.IsZero() {
+		at := t.PeakAt.In(models.StatsLocation)
+		peakHint = "em " + fmtDayLong(at) + " às " + at.Format("15:04")
+	}
+	newPct := 0.0
+	if t.Visitors > 0 {
+		newPct = float64(t.NewVisitors) / float64(t.Visitors) * 100
+	}
+
+	return []kpi{
+		{
+			Label: "Visitantes únicos", Value: fmtInt(t.Visitors), Hint: "clientes distintos",
+			Delta: makeDelta(float64(t.Visitors), float64(p.Visitors), fmtInt(p.Visitors), has),
+			Tip:   "Navegadores distintos que abriram ao menos uma página no período.",
+		},
+		{
+			Label: "Cliques", Value: fmtInt(t.Pageviews), Hint: "todas as páginas abertas",
+			Delta: makeDelta(float64(t.Pageviews), float64(p.Pageviews), fmtInt(p.Pageviews), has),
+			Tip:   "Total de páginas abertas (pageviews), contando repetições.",
+		},
+		{
+			Label: "Cliques por dia", Value: fmtDec(clicksPerDay, 1), Hint: "média diária",
+			Delta: makeDelta(clicksPerDay, prevClicksPerDay, fmtDec(prevClicksPerDay, 1), has),
+			Tip:   "Cliques divididos pela duração do período — compara períodos de tamanhos diferentes.",
+		},
+		{
+			Label: "Páginas por visitante", Value: fmtDec(t.PagesPerVisitor(), 2), Hint: "engajamento",
+			Delta: makeDelta(t.PagesPerVisitor(), p.PagesPerVisitor(), fmtDec(p.PagesPerVisitor(), 2), has),
+			Tip:   "Quantas páginas, em média, cada visitante abriu.",
+		},
+		{
+			Label: "Novos visitantes", Value: fmtInt(t.NewVisitors),
+			Hint:  fmtDec(newPct, 0) + "% do total · " + fmtInt(t.ReturningVisitors()) + " voltaram",
+			Delta: makeDelta(float64(t.NewVisitors), float64(p.NewVisitors), fmtInt(p.NewVisitors), has),
+			Tip:   "Visitantes cujo primeiro acesso de todos aconteceu dentro do período.",
+		},
+		{
+			Label: "Ouvintes médios", Value: fmtDec(t.AvgListeners, 1), Hint: "simultâneos, todas as rádios",
+			Delta: makeDelta(t.AvgListeners, p.AvgListeners, fmtDec(p.AvgListeners, 1), has),
+			Tip:   "Média de ouvintes conectados ao mesmo tempo (amostra por minuto).",
+		},
+		{
+			Label: "Pico de ouvintes", Value: fmtInt(t.PeakListeners), Hint: peakHint,
+			Delta: makeDelta(float64(t.PeakListeners), float64(p.PeakListeners), fmtInt(p.PeakListeners), has),
+			Tip:   "Maior número de ouvintes simultâneos somando todas as rádios.",
+		},
+		{
+			Label: "Horas ouvidas", Value: fmtDec(t.ListenerHours, 0) + " h", Hint: "soma de todos os ouvintes",
+			Delta: makeDelta(t.ListenerHours, p.ListenerHours, fmtDec(p.ListenerHours, 0)+" h", has),
+			Tip:   "Tempo total de escuta: cada ouvinte conectado por um minuto conta 1/60 h.",
+		},
+	}
+}
+
+// --- Rádios -----------------------------------------------------------------
+
+type genreRow struct {
+	Genre config.Genre
+	Stat  models.GenreListenerStat
+	Share float64
+	Delta delta
+}
+
+func (d StatsData) genreRows() []genreRow {
+	var total float64
+	for _, s := range d.GenreStats {
+		total += s.Hours
+	}
+	var rows []genreRow
+	for _, g := range config.AllGenres {
+		s := d.GenreStats[string(g)]
+		prev := d.PrevGenreStats[string(g)]
+		share := 0.0
+		if total > 0 {
+			share = s.Hours / total * 100
+		}
+		rows = append(rows, genreRow{
+			Genre: g, Stat: s, Share: share,
+			Delta: makeDelta(s.Avg, prev.Avg, fmtDec(prev.Avg, 1), d.ShowCompare()),
+		})
+	}
+	return rows
+}
+
+// --- Histórico mensal -------------------------------------------------------
+
+type monthRow struct {
+	Label    string
+	Stat     models.MonthStat
+	Partial  bool
+	Delta    delta
+	BarPct   float64
+	Projects bool
+}
+
+func (d StatsData) monthRows() []monthRow {
+	n := min(len(d.Months), d.MonthsInfo.PerPage)
+	var maxV int64
+	for _, m := range d.Months[:n] {
+		maxV = max(maxV, m.Visitors)
+	}
+	now := time.Now().In(models.StatsLocation)
+	rows := make([]monthRow, 0, n)
+	for i := 0; i < n; i++ {
+		m := d.Months[i]
+		r := monthRow{Label: capitalize(fmtMonthLong(m.Month)), Stat: m}
+		r.Partial = m.Month.Year() == now.Year() && m.Month.Month() == now.Month()
+		if i+1 < len(d.Months) {
+			prev := d.Months[i+1]
+			cur := float64(m.Visitors)
+			// Mês corrente: compara a projeção no ritmo atual com o mês
+			// anterior fechado, em vez do parcial (que sempre "cairia").
+			if r.Partial {
+				start := m.Month
+				elapsed := now.Sub(start).Hours()
+				if elapsed >= 24 {
+					cur *= start.AddDate(0, 1, 0).Sub(start).Hours() / elapsed
+					r.Projects = true
+				}
+			}
+			if !r.Partial || r.Projects {
+				r.Delta = makeDelta(cur, float64(prev.Visitors), fmtInt(prev.Visitors), true)
+			}
+		}
+		if maxV > 0 {
+			r.BarPct = float64(m.Visitors) / float64(maxV) * 100
+		}
+		rows = append(rows, r)
+	}
+	return rows
+}
+
+// padRows: linhas vazias que completam a página — a tabela mantém a mesma
+// altura em todas as páginas e a rolagem não "pula" ao paginar. Com uma
+// página só não há para onde pular, então não completa.
+func padRows(have, perPage, totalPages int) []int {
+	if have >= perPage || have == 0 || totalPages <= 1 {
+		return nil
+	}
+	return make([]int, perPage-have)
+}
+
+func pct(v, total int64) float64 {
+	if total <= 0 {
+		return 0
+	}
+	return float64(v) / float64(total) * 100
+}
+
+func customDateValue(f StatsFilter, from bool) string {
+	if from && f.From != "" {
+		return f.From
+	}
+	if !from && f.To != "" {
+		return f.To
+	}
+	today := time.Now().In(models.StatsLocation)
+	if from {
+		return today.AddDate(0, 0, -6).Format(dateLayout)
+	}
+	return today.Format(dateLayout)
+}
+
+// --- Página -----------------------------------------------------------------
 
 templ Stats(data StatsData, player *components.PlayerData) {
 	@Shell("Estatísticas", "stats", player) {
-		<h1 class="text-xl font-bold">Estatísticas</h1>
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h1 class="text-xl font-bold">Estatísticas</h1>
+			<a
+				href="/admin/estatisticas?redefinir=1"
+				class="rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 transition hover:bg-white/5 hover:text-neutral-100"
+				title="Volta todos os filtros, a busca e a paginação ao padrão"
+			>Redefinir filtros</a>
+		</div>
+		@statsFilters(data.Filter)
+		@statsStateInputs(data.Filter, false)
+		<section
+			id="stats-live"
+			class="mt-4"
+			hx-get="/admin/estatisticas/ao-vivo"
+			hx-trigger="every 20s [!document.hidden]"
+			hx-target="this"
+			hx-swap="innerHTML show:none"
+		>
+			@LiveStats(data.Live)
+		</section>
 		@StatsContent(data)
+		<script src={ "/static/js/stats.js?v=" + web.AssetVersion() }></script>
 	}
 }
 
-templ StatsContent(data StatsData) {
-	<div
-		id="stats-content"
-		class="mt-4 space-y-6"
-		hx-get={ statsURL(data.Period, data.PagesInfo.Page) }
-		hx-trigger="every 20s"
-		hx-target="this"
-		hx-swap="outerHTML"
+// statsStateInputs guarda a página atual de cada tabela fora dos trechos
+// trocados pelo htmx; os paginadores e filtros os incluem (hx-include) e as
+// respostas parciais os atualizam fora de banda (oob).
+templ statsStateInputs(f StatsFilter, oob bool) {
+	<input
+		type="hidden"
+		id="stats-page"
+		name="page"
+		value={ strconv.Itoa(f.Page) }
+		if oob {
+			hx-swap-oob="true"
+		}
+	/>
+	<input
+		type="hidden"
+		id="stats-mpage"
+		name="mpage"
+		value={ strconv.Itoa(f.MPage) }
+		if oob {
+			hx-swap-oob="true"
+		}
+	/>
+}
+
+// StatsStateInputsOOB atualiza os inputs de estado junto de uma resposta
+// parcial do htmx.
+templ StatsStateInputsOOB(f StatsFilter) {
+	@statsStateInputs(f, true)
+}
+
+const (
+	statsPill   = "cursor-pointer select-none rounded-lg px-3 py-1.5 text-sm text-neutral-300 transition hover:bg-white/5 has-checked:bg-brand-600 has-checked:font-medium has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-brand-400"
+	statsLabel  = "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-neutral-500"
+	statsSelect = "rounded-lg border border-white/10 bg-surface px-2.5 py-1.5 text-sm text-neutral-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+)
+
+templ statsFilters(f StatsFilter) {
+	<form
+		id="stats-filters"
+		action="/admin/estatisticas"
+		method="get"
+		class="group mt-4 space-y-3 rounded-xl bg-surface-raised p-4"
+		hx-get="/admin/estatisticas"
+		hx-trigger="change, submit"
+		hx-target="#stats-content"
+		hx-swap="outerHTML show:none"
+		hx-include="#stats-pages-controls, #stats-mpage"
+		hx-indicator="#stats-content"
 	>
-		<div class="flex flex-wrap gap-2">
+		<div class="flex flex-wrap gap-1" role="radiogroup" aria-label="Período">
 			for _, p := range models.AllPeriods {
-				@periodTab(p, data.Period)
+				<label class={ statsPill }>
+					<input type="radio" name="periodo" value={ string(p) } class="sr-only" checked?={ p == f.Period }/>
+					{ p.Label() }
+				</label>
 			}
 		</div>
-
-		<div class="grid gap-3 sm:grid-cols-3">
-			@statCard("Visitas", strconv.FormatInt(data.Totals.Visits, 10), "cliente único")
-			@statCard("Cliques", strconv.FormatInt(data.Totals.Clicks, 10), "todos os acessos")
-			@statCard("Online agora", strconv.FormatInt(data.Totals.Online, 10), "últimos 60s")
+		<div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+			<div class="hidden flex-wrap items-end gap-2 group-has-[input[value=personalizado]:checked]:flex">
+				<label>
+					<span class={ statsLabel }>De</span>
+					<input type="date" name="de" value={ customDateValue(f, true) } class={ statsSelect }/>
+				</label>
+				<label>
+					<span class={ statsLabel }>Até</span>
+					<input type="date" name="ate" value={ customDateValue(f, false) } class={ statsSelect }/>
+				</label>
+			</div>
+			<label>
+				<span class={ statsLabel }>Agrupar</span>
+				<select name="agrupar" class={ statsSelect }>
+					for _, g := range models.AllGranularities {
+						<option value={ string(g) } selected?={ g == f.Gran }>{ g.Label() }</option>
+					}
+				</select>
+			</label>
+			<label>
+				<span class={ statsLabel }>Rádio</span>
+				<select name="radio" class={ statsSelect }>
+					<option value="" selected?={ f.Radio == "" }>Todas</option>
+					for _, g := range config.AllGenres {
+						<option value={ string(g) } selected?={ string(g) == f.Radio }>{ g.Label() }</option>
+					}
+				</select>
+			</label>
+			<label class="flex cursor-pointer select-none items-center gap-2 pb-1.5 text-sm text-neutral-300">
+				<input type="hidden" name="comparar" value="0"/>
+				<input type="checkbox" name="comparar" value="1" checked?={ f.Compare } class="h-4 w-4 accent-brand-500"/>
+				Comparar com o período anterior
+			</label>
+			<noscript><button type="submit" class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white">Aplicar</button></noscript>
 		</div>
+	</form>
+}
 
-		<div class="rounded-lg bg-surface-raised p-4">
-			<h2 class="text-sm font-semibold text-neutral-200">Visitas e cliques</h2>
-			<div class="mt-3">
-				@visitChart(data.VisitSeries, data.Period)
+// LiveStats é o painel "Ao vivo", recarregado sozinho a cada 20s (só ele —
+// o resto da página não se mexe enquanto você lê). Altura fixa para não
+// empurrar o conteúdo abaixo.
+templ LiveStats(live models.LiveStats) {
+	<div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.6fr)]">
+		<div class="flex flex-col justify-between rounded-xl bg-surface-raised p-4">
+			<p class="flex items-center gap-2 text-xs font-semibold uppercase text-brand-300">
+				<span class="relative flex h-2 w-2">
+					<span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
+					<span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+				</span>
+				Online agora
+			</p>
+			<p class="mt-2 text-3xl font-bold tabular-nums">{ fmtInt(live.Online) }</p>
+			<p class="mt-1 text-xs text-neutral-500">no site nos últimos 60s · atualiza a cada 20s</p>
+		</div>
+		<div class="rounded-xl bg-surface-raised p-4">
+			<p class="text-xs font-semibold uppercase text-brand-300">Ouvindo agora</p>
+			<p class="mt-2 text-3xl font-bold tabular-nums">{ fmtInt(liveListenersTotal(live)) }</p>
+			<div class="mt-2 flex flex-wrap gap-1.5">
+				for _, g := range config.AllGenres {
+					<span class="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-neutral-300">
+						<span class="inline-block h-1.5 w-1.5 rounded-full" style={ "background:" + genreColors[g] }></span>
+						{ g.Label() } <b class="tabular-nums">{ fmtInt(live.Listeners[string(g)]) }</b>
+					</span>
+				}
 			</div>
 		</div>
-
-		<div class="rounded-lg bg-surface-raised p-4">
-			<h2 class="text-sm font-semibold text-neutral-200">Ouvintes por rádio</h2>
-			<div class="mt-3">
-				@listenerChart(data.ListenSeries, data.Period)
-			</div>
-		</div>
-
-		<div>
-			<h2 class="text-sm font-semibold text-neutral-200">Visitas e cliques por página</h2>
-			<table class="mt-3 w-full text-left text-sm">
-				<thead class="text-xs uppercase text-neutral-500">
-					<tr>
-						<th class="px-3 py-2">Página</th>
-						<th class="px-3 py-2">Path</th>
-						<th class="px-3 py-2 text-right">Visitas</th>
-						<th class="px-3 py-2 text-right">Cliques</th>
-						<th class="px-3 py-2 text-right">Online agora</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-white/5">
-					for _, pg := range data.Pages {
-						<tr>
-							<td class="px-3 py-2">{ pageLabel(pg.Path) }</td>
-							<td class="px-3 py-2 font-mono text-xs text-neutral-500">{ pg.Path }</td>
-							<td class="px-3 py-2 text-right">{ strconv.FormatInt(pg.Visits, 10) }</td>
-							<td class="px-3 py-2 text-right">{ strconv.FormatInt(pg.Clicks, 10) }</td>
-							<td class="px-3 py-2 text-right">{ strconv.FormatInt(pg.Online, 10) }</td>
-						</tr>
-					}
-					if len(data.Pages) == 0 {
-						<tr>
-							<td colspan="5" class="px-3 py-4 text-center text-neutral-500">Sem dados no período.</td>
-						</tr>
-					}
-				</tbody>
-			</table>
-			@pagesPager(data.Period, data.PagesInfo)
+		<div class="rounded-xl bg-surface-raised p-4">
+			<p class="text-xs font-semibold uppercase text-brand-300">Onde estão agora</p>
+			<ul class="mt-2 space-y-1 text-sm">
+				for _, p := range live.Pages {
+					<li class="flex h-5 items-center justify-between gap-3">
+						<span class="truncate text-neutral-300" title={ p.Path }>{ pageLabel(p.Path) }</span>
+						<span class="shrink-0 tabular-nums text-neutral-400">{ fmtInt(p.Count) }</span>
+					</li>
+				}
+				if len(live.Pages) == 0 {
+					<li class="flex h-5 items-center text-neutral-500">Ninguém navegando agora.</li>
+				}
+				for range padRows(max(len(live.Pages), 1), liveMaxPages, 2) {
+					<li class="h-5" aria-hidden="true"></li>
+				}
+			</ul>
 		</div>
 	</div>
 }
 
-// pagerItems devolve as entradas do paginador "three dots": as 3 primeiras
-// páginas, a atual com seus vizinhos e as 3 últimas. Lacunas viram 0
-// (reticências).
+// liveMaxPages: linhas fixas da lista "Onde estão agora".
+const liveMaxPages = 4
+
+func liveListenersTotal(live models.LiveStats) int64 {
+	var n int64
+	for _, v := range live.Listeners {
+		n += v
+	}
+	return n
+}
+
+templ StatsContent(data StatsData) {
+	<div id="stats-content" data-url={ data.Filter.URL() } class="mt-6 space-y-6 transition-opacity [&.htmx-request]:opacity-50">
+		<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+			<p class="text-neutral-400">
+				<span class="font-semibold text-neutral-200">{ data.Range.Period.Label() }:</span>
+				{ rangeLabel(data.Range.From, data.Range.To) }
+				if data.ShowCompare() {
+					<span class="text-neutral-500">· comparado com { rangeLabel(data.Range.PrevFrom, data.Range.PrevTo) }</span>
+				}
+			</p>
+			<a
+				href={ templ.SafeURL(data.Filter.CSVURL()) }
+				class="rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-neutral-300 transition hover:bg-white/10 hover:text-white"
+				download
+			>Exportar páginas (CSV)</a>
+		</div>
+		<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+			for _, k := range data.kpis() {
+				@kpiCard(k)
+			}
+		</div>
+		<div class="rounded-xl bg-surface-raised p-4">
+			@chartHeader("Visitantes e cliques", "Passe o mouse (ou toque) no gráfico para ver os números de cada "+unitNoun(data.Range.Unit)+".")
+			<div class="mt-3">
+				@visitChart(data)
+			</div>
+		</div>
+		<div class="rounded-xl bg-surface-raised p-4">
+			@chartHeader(listenerTitle(data.Filter), "Média de ouvintes simultâneos por "+unitNoun(data.Range.Unit)+".")
+			<div class="mt-3">
+				@listenerChart(data)
+			</div>
+		</div>
+		<div class="grid gap-6 lg:grid-cols-5">
+			<div class="rounded-xl bg-surface-raised p-4 lg:col-span-3">
+				@chartHeader("Quando o público aparece", "Visitantes únicos por dia da semana e hora (horário de Brasília).")
+				@heatmap(data.Heatmap)
+			</div>
+			<div class="rounded-xl bg-surface-raised p-4 lg:col-span-2">
+				@chartHeader("Destaques", "Resumo automático do período.")
+				<ul class="mt-3 space-y-2.5 text-sm text-neutral-300">
+					for _, s := range insights(data) {
+						<li class="flex gap-2"><span class="text-brand-400">•</span><span>{ s }</span></li>
+					}
+					if len(insights(data)) == 0 {
+						<li class="text-neutral-500">Sem dados suficientes no período.</li>
+					}
+				</ul>
+			</div>
+		</div>
+		<div class="grid gap-6 lg:grid-cols-5">
+			<div class="rounded-xl bg-surface-raised p-4 lg:col-span-3">
+				@chartHeader("Audiência por rádio", "Média, pico e participação nas horas ouvidas.")
+				@genreTable(data)
+			</div>
+			<div class="rounded-xl bg-surface-raised p-4 lg:col-span-2">
+				@chartHeader("Dias mais movimentados", "Os 5 dias com mais visitantes no período.")
+				@topDays(data.TopDays)
+			</div>
+		</div>
+		@pagesSection(data)
+		@monthsSection(data)
+	</div>
+}
+
+func unitNoun(u models.Granularity) string {
+	switch u {
+	case models.GranHour:
+		return "hora"
+	case models.GranDay:
+		return "dia"
+	case models.GranWeek:
+		return "semana"
+	default:
+		return "mês"
+	}
+}
+
+func listenerTitle(f StatsFilter) string {
+	if f.Radio != "" {
+		return "Ouvintes · " + config.Genre(f.Radio).Label()
+	}
+	return "Ouvintes por rádio"
+}
+
+templ chartHeader(title, hint string) {
+	<div>
+		<h2 class="text-sm font-semibold text-neutral-200">{ title }</h2>
+		<p class="mt-0.5 text-xs text-neutral-500">{ hint }</p>
+	</div>
+}
+
+templ kpiCard(k kpi) {
+	<div class="rounded-xl bg-surface-raised p-4" data-tip={ k.Tip }>
+		<p class="text-[11px] font-semibold uppercase tracking-wide text-brand-300">{ k.Label }</p>
+		<div class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+			<p class="text-2xl font-bold tabular-nums">{ k.Value }</p>
+			@deltaBadge(k.Delta)
+		</div>
+		<p class="mt-1 truncate text-xs text-neutral-500" title={ k.Hint }>{ k.Hint }</p>
+		if k.Delta.Show {
+			<p class="mt-0.5 text-[11px] text-neutral-600">antes: { k.Delta.Prev }</p>
+		}
+	</div>
+}
+
+templ deltaBadge(d delta) {
+	if d.Show {
+		<span
+			class={ "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ring-1 ring-inset", d.Class() }
+			title={ "Período anterior: " + d.Prev }
+		>{ d.Text() }</span>
+	}
+}
+
+templ heatmap(cells []models.HeatCell) {
+	<div class="mt-3 overflow-x-auto">
+		<div class="grid min-w-[420px] grid-cols-[2rem_repeat(24,minmax(0,1fr))] gap-[2px] text-[10px] text-neutral-500">
+			<span></span>
+			for h := 0; h < 24; h++ {
+				<span class="text-center">
+					if h%3 == 0 {
+						{ fmt.Sprintf("%dh", h) }
+					}
+				</span>
+			}
+			for _, row := range heatRows(cells) {
+				<span class="flex items-center">{ row.Label }</span>
+				for _, c := range row.Cells {
+					<span class="h-4 rounded-[3px] transition hover:ring-2 hover:ring-white/60 sm:h-5" style={ c.Style } data-tip={ c.Tip }></span>
+				}
+			}
+		</div>
+		<div class="mt-2 flex items-center justify-end gap-1.5 text-[10px] text-neutral-500">
+			menos
+			<span class="h-2.5 w-2.5 rounded-[3px]" style="background-color: rgb(52 211 153 / 0.12)"></span>
+			<span class="h-2.5 w-2.5 rounded-[3px]" style="background-color: rgb(52 211 153 / 0.4)"></span>
+			<span class="h-2.5 w-2.5 rounded-[3px]" style="background-color: rgb(52 211 153 / 0.7)"></span>
+			<span class="h-2.5 w-2.5 rounded-[3px]" style="background-color: rgb(52 211 153 / 1)"></span>
+			mais
+		</div>
+	</div>
+}
+
+templ genreTable(data StatsData) {
+	<div class="mt-3 overflow-x-auto">
+		<table class="w-full text-left text-sm">
+			<thead class="text-[11px] uppercase text-neutral-500">
+				<tr>
+					<th class="py-2 pr-3">Rádio</th>
+					<th class="px-3 py-2 text-right">Média</th>
+					<th class="px-3 py-2 text-right">Pico</th>
+					<th class="px-3 py-2 text-right">Horas</th>
+					<th class="w-[35%] py-2 pl-3">Participação</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-white/5">
+				for _, r := range data.genreRows() {
+					<tr class={ templ.KV("bg-white/[0.03]", data.Filter.Radio == string(r.Genre)) }>
+						<td class="py-2 pr-3">
+							<span class="inline-flex items-center gap-2">
+								<span class="inline-block h-2 w-2 rounded-full" style={ "background:" + genreColors[r.Genre] }></span>
+								{ r.Genre.Label() }
+							</span>
+						</td>
+						<td class="px-3 py-2 text-right tabular-nums">
+							<span class="inline-flex items-center gap-1.5">
+								@deltaBadge(r.Delta)
+								{ fmtDec(r.Stat.Avg, 1) }
+							</span>
+						</td>
+						<td class="px-3 py-2 text-right tabular-nums">{ fmtInt(r.Stat.Peak) }</td>
+						<td class="px-3 py-2 text-right tabular-nums">{ fmtDec(r.Stat.Hours, 0) }</td>
+						<td class="py-2 pl-3" data-tip={ r.Genre.Label() + ": " + fmtDec(r.Share, 1) + "% das horas ouvidas" }>
+							<div class="flex items-center gap-2">
+								<div class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/5">
+									<div class="h-full rounded-full" style={ fmt.Sprintf("width:%.1f%%;background:%s", r.Share, genreColors[r.Genre]) }></div>
+								</div>
+								<span class="w-12 text-right text-xs tabular-nums text-neutral-400">{ fmtDec(r.Share, 1) }%</span>
+							</div>
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+templ topDays(days []models.DayStat) {
+	<ol class="mt-3 space-y-2.5 text-sm">
+		for i, d := range days {
+			<li data-tip={ fmtDayLong(d.Day) + ": " + fmtInt(d.Visitors) + " visitantes, " + fmtInt(d.Pageviews) + " cliques" }>
+				<div class="flex items-baseline justify-between gap-3">
+					<span class="text-neutral-300"><span class="mr-1.5 text-neutral-500">{ strconv.Itoa(i+1) }.</span>{ fmtDayLong(d.Day) }</span>
+					<span class="tabular-nums text-neutral-400">{ fmtInt(d.Visitors) }</span>
+				</div>
+				<div class="mt-1 h-1 overflow-hidden rounded-full bg-white/5">
+					<div class="h-full rounded-full bg-brand-500" style={ fmt.Sprintf("width:%.1f%%", pct(d.Visitors, days[0].Visitors)) }></div>
+				</div>
+			</li>
+		}
+		if len(days) == 0 {
+			<li class="text-neutral-500">Sem visitas no período.</li>
+		}
+	</ol>
+}
+
+// --- Tabela por página ------------------------------------------------------
+
+templ pagesSection(data StatsData) {
+	<section class="rounded-xl bg-surface-raised p-4">
+		<div class="flex flex-wrap items-end justify-between gap-3">
+			@chartHeader("Visitas e cliques por página", "Busque, ordene e pagine — tudo fica salvo para a próxima visita.")
+			<form
+				id="stats-pages-controls"
+				action="/admin/estatisticas"
+				method="get"
+				class="flex flex-wrap items-end gap-2"
+				hx-get="/admin/estatisticas"
+				hx-trigger="submit, input changed delay:350ms from:#stats-q, change from:#stats-pages-controls select"
+				hx-target="#stats-pages-body"
+				hx-swap="outerHTML show:none"
+				hx-include="#stats-filters, #stats-mpage"
+				hx-indicator="#stats-pages-body"
+			>
+				<label>
+					<span class={ statsLabel }>Buscar</span>
+					<input
+						id="stats-q"
+						type="search"
+						name="q"
+						value={ data.Filter.Query }
+						placeholder="/artistas/…"
+						autocomplete="off"
+						class={ statsSelect + " w-44" }
+					/>
+				</label>
+				<label>
+					<span class={ statsLabel }>Ordenar</span>
+					<select name="ordem" class={ statsSelect }>
+						for _, s := range models.AllPageSorts {
+							<option value={ string(s) } selected?={ s == data.Filter.Sort }>{ s.Label() }</option>
+						}
+					</select>
+				</label>
+				<label>
+					<span class={ statsLabel }>Por página</span>
+					<select name="por_pagina" class={ statsSelect }>
+						for _, n := range statsPerPageOptions {
+							<option value={ strconv.Itoa(n) } selected?={ n == data.Filter.PerPage }>{ strconv.Itoa(n) }</option>
+						}
+					</select>
+				</label>
+			</form>
+		</div>
+		@PagesBody(data)
+	</section>
+}
+
+templ PagesBody(data StatsData) {
+	<div id="stats-pages-body" class="mt-3 transition-opacity [&.htmx-request]:opacity-50">
+		<div class="overflow-x-auto">
+			<table class="w-full min-w-[640px] text-left text-sm">
+				<thead class="text-[11px] uppercase text-neutral-500">
+					<tr>
+						<th class="w-10 px-2 py-2 text-right">#</th>
+						<th class="px-3 py-2">Página</th>
+						<th class="px-3 py-2 text-right">Visitantes</th>
+						<th class="px-3 py-2 text-right">Cliques</th>
+						<th class="w-[22%] px-3 py-2">Participação</th>
+						if data.ShowCompare() {
+							<th class="px-3 py-2 text-right">vs. anterior</th>
+						}
+						<th class="px-3 py-2 text-right">Online</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-white/5">
+					for i, pg := range data.Pages {
+						<tr class="h-12 hover:bg-white/[0.02]">
+							<td class="px-2 text-right text-xs tabular-nums text-neutral-600">{ strconv.Itoa(data.PagesInfo.First() + i) }</td>
+							<td class="px-3">
+								<p class="max-w-[18rem] truncate" title={ pageLabel(pg.Path) }>{ pageLabel(pg.Path) }</p>
+								<p class="max-w-[18rem] truncate font-mono text-[11px] text-neutral-500" title={ pg.Path }>{ pg.Path }</p>
+							</td>
+							<td class="px-3 text-right tabular-nums">{ fmtInt(pg.Visits) }</td>
+							<td class="px-3 text-right tabular-nums">{ fmtInt(pg.Clicks) }</td>
+							<td class="px-3" data-tip={ fmtDec(pct(pg.Clicks, data.Totals.Pageviews), 1) + "% de todos os cliques do período" }>
+								<div class="flex items-center gap-2">
+									<div class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/5">
+										<div class="h-full rounded-full bg-sky-400" style={ fmt.Sprintf("width:%.1f%%", pct(pg.Clicks, data.Totals.Pageviews)) }></div>
+									</div>
+									<span class="w-11 text-right text-xs tabular-nums text-neutral-400">{ fmtDec(pct(pg.Clicks, data.Totals.Pageviews), 1) }%</span>
+								</div>
+							</td>
+							if data.ShowCompare() {
+								<td class="px-3 text-right">
+									@deltaBadge(makeDelta(float64(pg.Clicks), float64(pg.PrevClicks), fmtInt(pg.PrevClicks)+" cliques", true))
+								</td>
+							}
+							<td class="px-3 text-right tabular-nums">
+								if pg.Online > 0 {
+									<span class="text-emerald-300">{ fmtInt(pg.Online) }</span>
+								} else {
+									<span class="text-neutral-600">0</span>
+								}
+							</td>
+						</tr>
+					}
+					for range padRows(len(data.Pages), data.PagesInfo.PerPage, data.PagesInfo.TotalPages()) {
+						<tr class="h-12" aria-hidden="true"><td colspan="7"></td></tr>
+					}
+					if len(data.Pages) == 0 {
+						<tr class="h-24">
+							<td colspan="7" class="px-3 text-center text-neutral-500">
+								if data.Filter.Query != "" {
+									Nenhuma página com “{ data.Filter.Query }” no período.
+								} else {
+									Sem dados no período.
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		<div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-500">
+			if data.PagesInfo.Total > 0 {
+				<span>Mostrando { fmtInt(int64(data.PagesInfo.First())) }–{ fmtInt(int64(data.PagesInfo.Last())) } de { fmtInt(int64(data.PagesInfo.Total)) } páginas</span>
+			} else {
+				<span></span>
+			}
+			@statsPager(data.Filter, data.PagesInfo, false)
+		</div>
+	</div>
+}
+
+// --- Histórico mensal -------------------------------------------------------
+
+templ monthsSection(data StatsData) {
+	<section class="rounded-xl bg-surface-raised p-4">
+		@chartHeader("Histórico mês a mês", "Todo o histórico, independente do período escolhido. O mês atual é comparado pela projeção no ritmo atual.")
+		@MonthsBody(data)
+	</section>
+}
+
+templ MonthsBody(data StatsData) {
+	<div id="stats-months-body" class="mt-3 transition-opacity [&.htmx-request]:opacity-50">
+		<div class="overflow-x-auto">
+			<table class="w-full min-w-[600px] text-left text-sm">
+				<thead class="text-[11px] uppercase text-neutral-500">
+					<tr>
+						<th class="px-3 py-2">Mês</th>
+						<th class="px-3 py-2 text-right">Visitantes</th>
+						<th class="px-3 py-2 text-right">vs. mês anterior</th>
+						<th class="px-3 py-2 text-right">Cliques</th>
+						<th class="px-3 py-2 text-right">Horas ouvidas</th>
+						<th class="w-[22%] px-3 py-2"></th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-white/5">
+					for _, r := range data.monthRows() {
+						<tr class="h-11 hover:bg-white/[0.02]">
+							<td class="px-3">
+								{ r.Label }
+								if r.Partial {
+									<span class="ml-1.5 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">parcial</span>
+								}
+							</td>
+							<td class="px-3 text-right tabular-nums">{ fmtInt(r.Stat.Visitors) }</td>
+							<td class="px-3 text-right">
+								if r.Projects {
+									<span class="mr-1 text-[10px] uppercase text-neutral-500">proj.</span>
+								}
+								@deltaBadge(r.Delta)
+							</td>
+							<td class="px-3 text-right tabular-nums">{ fmtInt(r.Stat.Pageviews) }</td>
+							<td class="px-3 text-right tabular-nums">{ fmtDec(r.Stat.ListenerHours, 0) }</td>
+							<td class="px-3" data-tip={ r.Label + ": " + fmtInt(r.Stat.Visitors) + " visitantes" }>
+								<div class="h-1.5 overflow-hidden rounded-full bg-white/5">
+									<div class="h-full rounded-full bg-brand-500" style={ fmt.Sprintf("width:%.1f%%", r.BarPct) }></div>
+								</div>
+							</td>
+						</tr>
+					}
+					for range padRows(len(data.monthRows()), data.MonthsInfo.PerPage, data.MonthsInfo.TotalPages()) {
+						<tr class="h-11" aria-hidden="true"><td colspan="6"></td></tr>
+					}
+					if len(data.Months) == 0 {
+						<tr class="h-24"><td colspan="6" class="px-3 text-center text-neutral-500">Sem histórico ainda.</td></tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		<div class="mt-3 flex justify-end">
+			@statsPager(data.Filter, data.MonthsInfo, true)
+		</div>
+	</div>
+}
+
+// --- Paginação --------------------------------------------------------------
+
+// pagerItems devolve as entradas do paginador "three dots": a primeira, a
+// atual com seus vizinhos e a última. Lacunas viram 0 (reticências).
 func pagerItems(current, total int) []int {
 	show := map[int]bool{}
-	for _, p := range []int{1, 2, 3, current - 1, current, current + 1, total - 2, total - 1, total} {
+	for _, p := range []int{1, 2, current - 1, current, current + 1, total - 1, total} {
 		if p >= 1 && p <= total {
 			show[p] = true
 		}
@@ -162,73 +870,71 @@ func pagerItems(current, total int) []int {
 	return items
 }
 
-templ pagerLink(period models.Period, target int, label, title string) {
+type pagerTarget struct {
+	href    string
+	hxGet   string
+	target  string
+	include string
+}
+
+func statsPagerTarget(f StatsFilter, n int, months bool) pagerTarget {
+	if months {
+		return pagerTarget{
+			href:    f.WithMPage(n).URL(),
+			hxGet:   "/admin/estatisticas?mpage=" + strconv.Itoa(n),
+			target:  "#stats-months-body",
+			include: "#stats-filters, #stats-pages-controls, #stats-page",
+		}
+	}
+	return pagerTarget{
+		href:    f.WithPage(n).URL(),
+		hxGet:   "/admin/estatisticas?page=" + strconv.Itoa(n),
+		target:  "#stats-pages-body",
+		include: "#stats-filters, #stats-pages-controls, #stats-mpage",
+	}
+}
+
+templ statsPagerLink(f StatsFilter, n int, months bool, label, title string) {
+	{{ t := statsPagerTarget(f, n, months) }}
 	<a
-		href={ templ.URL(statsURL(period, target)) }
-		hx-get={ statsURL(period, target) }
-		hx-target="#stats-content"
-		hx-swap="outerHTML"
-		hx-push-url="true"
+		href={ templ.SafeURL(t.href) }
+		hx-get={ t.hxGet }
+		hx-target={ t.target }
+		hx-swap="outerHTML show:none"
+		hx-include={ t.include }
+		hx-indicator={ t.target }
 		title={ title }
 		aria-label={ title }
-		class="rounded-lg bg-surface-raised px-3 py-1 hover:bg-surface-raised/70"
+		class="min-w-8 rounded-lg bg-white/5 px-2.5 py-1 text-center text-neutral-300 transition hover:bg-white/10 hover:text-white"
 	>{ label }</a>
 }
 
-templ pagerDisabled(label string) {
-	<span class="rounded-lg px-3 py-1 text-neutral-600">{ label }</span>
+templ statsPagerDisabled(label string) {
+	<span class="min-w-8 rounded-lg px-2.5 py-1 text-center text-neutral-700">{ label }</span>
 }
 
-templ pagesPager(period models.Period, page PagesPageInfo) {
+templ statsPager(f StatsFilter, page StatsPageInfo, months bool) {
 	if page.TotalPages() > 1 {
-		<nav class="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-sm" aria-label="Paginação">
-			<span class="mr-1 text-neutral-400">Páginas:</span>
+		<nav class="flex flex-wrap items-center gap-1 text-sm" aria-label="Paginação">
 			if page.Page > 1 {
-				@pagerLink(period, 1, "«", "Primeira página")
-				@pagerLink(period, page.Page-1, "‹", "Página anterior")
+				@statsPagerLink(f, page.Page-1, months, "‹", "Página anterior")
 			} else {
-				@pagerDisabled("«")
-				@pagerDisabled("‹")
+				@statsPagerDisabled("‹")
 			}
 			for _, n := range pagerItems(page.Page, page.TotalPages()) {
 				if n == 0 {
-					<span class="px-1 text-neutral-500">…</span>
+					<span class="px-1 text-neutral-600">…</span>
 				} else if n == page.Page {
-					<span class="rounded-lg bg-brand-600 px-3 py-1 font-medium text-white" aria-current="page">{ strconv.Itoa(n) }</span>
+					<span class="min-w-8 rounded-lg bg-brand-600 px-2.5 py-1 text-center font-medium text-white" aria-current="page">{ strconv.Itoa(n) }</span>
 				} else {
-					@pagerLink(period, n, strconv.Itoa(n), "Página "+strconv.Itoa(n))
+					@statsPagerLink(f, n, months, strconv.Itoa(n), "Página "+strconv.Itoa(n))
 				}
 			}
 			if page.Page < page.TotalPages() {
-				@pagerLink(period, page.Page+1, "›", "Próxima página")
-				@pagerLink(period, page.TotalPages(), "»", "Última página")
+				@statsPagerLink(f, page.Page+1, months, "›", "Próxima página")
 			} else {
-				@pagerDisabled("›")
-				@pagerDisabled("»")
+				@statsPagerDisabled("›")
 			}
 		</nav>
 	}
-}
-
-templ periodTab(p, active models.Period) {
-	if p == active {
-		<span class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white">{ p.Label() }</span>
-	} else {
-		<a
-			href={ templ.URL(statsURL(p, 1)) }
-			hx-get={ statsURL(p, 1) }
-			hx-target="#stats-content"
-			hx-swap="outerHTML"
-			hx-push-url="true"
-			class="rounded-lg px-3 py-1.5 text-sm text-neutral-300 hover:bg-white/5"
-		>{ p.Label() }</a>
-	}
-}
-
-templ statCard(label, value, hint string) {
-	<div class="rounded-lg bg-surface-raised p-4">
-		<p class="text-xs font-semibold uppercase text-brand-300">{ label }</p>
-		<p class="mt-1 text-2xl font-bold">{ value }</p>
-		<p class="mt-1 text-xs text-neutral-500">{ hint }</p>
-	</div>
 }

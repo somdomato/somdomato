@@ -79,6 +79,8 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("POST /admin/perfil/senha", requireAuth(app, requireCSRF(handleAdminProfilePasswordUpdate(app))))
 
 	mux.HandleFunc("GET /admin/estatisticas", requirePermission(app, rbac.PermStatsView, handleAdminStats(app)))
+	mux.HandleFunc("GET /admin/estatisticas/ao-vivo", requirePermission(app, rbac.PermStatsView, handleAdminStatsLive(app)))
+	mux.HandleFunc("GET /admin/estatisticas.csv", requirePermission(app, rbac.PermStatsView, handleAdminStatsCSV(app)))
 }
 
 // --- Autenticação -----------------------------------------------------------
@@ -1195,66 +1197,6 @@ func handleAdminProfilePasswordUpdate(app *App) http.HandlerFunc {
 		token := ensureCSRFCookie(w, r)
 		player := buildPlayerData(r.Context(), app, config.DefaultGenre)
 		render(w, admintpl.Profile(*user, token, "Senha atualizada com sucesso.", false, &player))
-	}
-}
-
-// --- Estatísticas ----------------------------------------------------------
-
-// statsPagesPerPage é o tamanho fixo de página da tabela "Visitas e cliques
-// por página" — a lista de paths costuma ser pequena, então não há seletor
-// de tamanho como em /admin/musicas.
-const statsPagesPerPage = 15
-
-func handleAdminStats(app *App) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx := r.Context()
-		period := models.Period(r.URL.Query().Get("periodo"))
-		if !models.IsValidPeriod(string(period)) {
-			period = models.PeriodMonth
-		}
-		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-		if page < 1 {
-			page = 1
-		}
-
-		since := period.Since(time.Now())
-
-		totals, err := app.Analytics.Totals(ctx, since)
-		if err != nil {
-			app.Log.Error("carregando totais de estatísticas", "error", err)
-		}
-		pages, err := app.Analytics.PageStats(ctx, since, statsPagesPerPage, (page-1)*statsPagesPerPage)
-		if err != nil {
-			app.Log.Error("carregando estatísticas por página", "error", err)
-		}
-		pagesTotal, err := app.Analytics.CountPages(ctx, since)
-		if err != nil {
-			app.Log.Error("contando páginas nas estatísticas", "error", err)
-		}
-		visitSeries, err := app.Analytics.VisitSeries(ctx, period)
-		if err != nil {
-			app.Log.Error("carregando série de visitas", "error", err)
-		}
-		listenSeries, err := app.Analytics.ListenerSeries(ctx, period)
-		if err != nil {
-			app.Log.Error("carregando série de ouvintes", "error", err)
-		}
-
-		data := admintpl.StatsData{
-			Period:       period,
-			Totals:       totals,
-			Pages:        pages,
-			PagesInfo:    admintpl.PagesPageInfo{Page: page, PerPage: statsPagesPerPage, Total: pagesTotal},
-			VisitSeries:  visitSeries,
-			ListenSeries: listenSeries,
-		}
-
-		if isHXRequest(r) {
-			render(w, admintpl.StatsContent(data))
-			return
-		}
-		player := buildPlayerData(ctx, app, config.DefaultGenre)
-		render(w, admintpl.Stats(data, &player))
 	}
 }
 

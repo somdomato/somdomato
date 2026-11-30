@@ -8,6 +8,7 @@ package analytics
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -64,37 +65,127 @@ func (s *Store) RecordListenerSample(ctx context.Context, genre string, listener
 	return err
 }
 
-// --- Totais / cards ------------------------------------------------------
+// --- Consultas do painel ----------------------------------------------------
+//
+// Todas as janelas são semiabertas [from, to). Buckets e dias são calculados
+// no fuso models.StatsTimeZone via AT TIME ZONE, que devolve timestamps
+// "sem fuso" — convertidos de volta com models.WallClock.
 
-func (s *Store) Totals(ctx context.Context, since time.Time) (models.AnalyticsTotals, error) {
+const tz = models.StatsTimeZone
+
+// FirstEvent devolve o primeiro registro (pageview ou amostra de ouvintes),
+// usado como início do período "tudo". Zero se não houver dados.
+func (s *Store) FirstEvent(ctx context.Context) (time.Time, error) {
+	var t *time.Time
+	err := s.pool.QueryRow(ctx, `
+		SELECT LEAST((SELECT MIN(created_at) FROM page_events),
+		             (SELECT MIN(sampled_at) FROM stream_listener_samples))`).Scan(&t)
+	if err != nil || t == nil {
+		return time.Time{}, err
+	}
+	return *t, nil
+}
+
+// Totals calcula os KPIs de uma janela.
+func (s *Store) Totals(ctx context.Context, from, to time.Time) (models.AnalyticsTotals, error) {
 	var t models.AnalyticsTotals
+	if !to.After(from) {
+		return t, nil
+	}
 	err := s.pool.QueryRow(ctx, `
 		SELECT COUNT(DISTINCT visitor_id), COUNT(*)
-		FROM page_events WHERE created_at >= $1`, sinceOrZero(since)).
-		Scan(&t.Visits, &t.Clicks)
+		FROM page_events WHERE created_at >= $1 AND created_at < $2`, from, to).
+		Scan(&t.Visitors, &t.Pageviews)
 	if err != nil {
 		return t, err
 	}
+
+	// Novos = visitantes do período sem nenhum evento anterior a "from"
+	// (usa o índice page_events_visitor_created_idx).
 	err = s.pool.QueryRow(ctx, `
-		SELECT COUNT(*) FROM online_visitors WHERE last_seen >= $1`,
-		time.Now().Add(-OnlineWindow)).Scan(&t.Online)
+		SELECT COUNT(*) FROM (
+			SELECT DISTINCT visitor_id FROM page_events
+			WHERE created_at >= $1 AND created_at < $2
+		) r
+		WHERE NOT EXISTS (
+			SELECT 1 FROM page_events p
+			WHERE p.visitor_id = r.visitor_id AND p.created_at < $1
+		)`, from, to).Scan(&t.NewVisitors)
+	if err != nil {
+		return t, err
+	}
+
+	// Ouvintes: soma das rádios por minuto (uma amostra por minuto, ver
+	// cmd/server/main.go) → média, pico e horas ouvidas.
+	var peakAt *time.Time
+	err = s.pool.QueryRow(ctx, `
+		WITH m AS (
+			SELECT date_trunc('minute', sampled_at) AS t, SUM(listeners) AS s
+			FROM stream_listener_samples
+			WHERE sampled_at >= $1 AND sampled_at < $2
+			GROUP BY 1
+		)
+		SELECT COALESCE(AVG(s), 0)::float8,
+		       COALESCE(MAX(s), 0)::bigint,
+		       (SELECT t FROM m ORDER BY s DESC, t DESC LIMIT 1),
+		       COALESCE(SUM(s), 0)::float8 / 60
+		FROM m`, from, to).Scan(&t.AvgListeners, &t.PeakListeners, &peakAt, &t.ListenerHours)
+	if peakAt != nil {
+		t.PeakAt = *peakAt
+	}
 	return t, err
 }
 
-// --- Por página ------------------------------------------------------------
+var pageSortSQL = map[models.PageSort]string{
+	models.SortClicks: "cur.c DESC, cur.path",
+	models.SortVisits: "cur.v DESC, cur.c DESC, cur.path",
+	models.SortOnline: "COALESCE(onl.c, 0) DESC, cur.c DESC, cur.path",
+	models.SortGrowth: "(cur.c - COALESCE(prev.c, 0)) DESC, cur.c DESC, cur.path",
+	models.SortPath:   "cur.path",
+}
 
-func (s *Store) PageStats(ctx context.Context, since time.Time, limit, offset int) ([]models.PageStat, error) {
+// likePattern escapa curingas do ILIKE para uma busca literal por trecho.
+func likePattern(q string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return "%" + r.Replace(q) + "%"
+}
+
+// PageStats lista visitas/cliques por página, com os cliques do período
+// anterior (para a variação) e quem está online agora em cada uma. limit
+// <= 0 devolve tudo (exportação CSV).
+func (s *Store) PageStats(ctx context.Context, r models.StatsRange, search string, sort models.PageSort, limit, offset int) ([]models.PageStat, error) {
+	order, ok := pageSortSQL[sort]
+	if !ok {
+		order = pageSortSQL[models.SortClicks]
+	}
+	prevFrom, prevTo := r.PrevFrom, r.PrevTo
+	if !r.HasPrev() {
+		prevFrom, prevTo = r.From, r.From
+	}
+	if limit <= 0 {
+		limit = 1 << 30
+	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT pe.path, COUNT(DISTINCT pe.visitor_id), COUNT(*), COALESCE(o.cnt, 0)
-		FROM page_events pe
-		LEFT JOIN (
-			SELECT path, COUNT(*) AS cnt FROM online_visitors
-			WHERE last_seen >= $2 GROUP BY path
-		) o ON o.path = pe.path
-		WHERE pe.created_at >= $1
-		GROUP BY pe.path, o.cnt
-		ORDER BY COUNT(*) DESC
-		LIMIT $3 OFFSET $4`, sinceOrZero(since), time.Now().Add(-OnlineWindow), limit, offset)
+		WITH cur AS (
+			SELECT path, COUNT(DISTINCT visitor_id) AS v, COUNT(*) AS c
+			FROM page_events
+			WHERE created_at >= $1 AND created_at < $2 AND path ILIKE $5
+			GROUP BY path
+		), prev AS (
+			SELECT path, COUNT(*) AS c FROM page_events
+			WHERE created_at >= $3 AND created_at < $4 AND path ILIKE $5
+			GROUP BY path
+		), onl AS (
+			SELECT path, COUNT(*) AS c FROM online_visitors
+			WHERE last_seen >= $6 GROUP BY path
+		)
+		SELECT cur.path, cur.v, cur.c, COALESCE(onl.c, 0), COALESCE(prev.c, 0)
+		FROM cur
+		LEFT JOIN prev ON prev.path = cur.path
+		LEFT JOIN onl ON onl.path = cur.path
+		ORDER BY `+order+`
+		LIMIT $7 OFFSET $8`,
+		r.From, r.To, prevFrom, prevTo, likePattern(search), time.Now().Add(-OnlineWindow), limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +193,7 @@ func (s *Store) PageStats(ctx context.Context, since time.Time, limit, offset in
 	var out []models.PageStat
 	for rows.Next() {
 		var p models.PageStat
-		if err := rows.Scan(&p.Path, &p.Visits, &p.Clicks, &p.Online); err != nil {
+		if err := rows.Scan(&p.Path, &p.Visits, &p.Clicks, &p.Online, &p.PrevClicks); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -110,24 +201,38 @@ func (s *Store) PageStats(ctx context.Context, since time.Time, limit, offset in
 	return out, rows.Err()
 }
 
-// CountPages conta as páginas distintas com eventos no período — usado para
-// calcular o total de páginas da tabela paginada em PageStats.
-func (s *Store) CountPages(ctx context.Context, since time.Time) (int, error) {
+// CountPages conta as páginas distintas com eventos no período (e que
+// batem com a busca) — total da tabela paginada de PageStats.
+func (s *Store) CountPages(ctx context.Context, r models.StatsRange, search string) (int, error) {
 	var total int
 	err := s.pool.QueryRow(ctx, `
-		SELECT COUNT(DISTINCT path) FROM page_events WHERE created_at >= $1`,
-		sinceOrZero(since)).Scan(&total)
+		SELECT COUNT(DISTINCT path) FROM page_events
+		WHERE created_at >= $1 AND created_at < $2 AND path ILIKE $3`,
+		r.From, r.To, likePattern(search)).Scan(&total)
 	return total, err
 }
 
-// --- Séries temporais (gráficos de linha) -----------------------------------
-
-func (s *Store) VisitSeries(ctx context.Context, period models.Period) ([]models.VisitPoint, error) {
-	unit := period.BucketUnit()
+// VisitSeries devolve visitas/cliques por bucket, com todos os buckets da
+// janela preenchidos (zeros incluídos) para o eixo X ser contínuo.
+func (s *Store) VisitSeries(ctx context.Context, from, to time.Time, unit models.Granularity) ([]models.VisitPoint, error) {
+	if !to.After(from) {
+		return nil, nil
+	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT date_trunc($1, created_at) AS bucket, COUNT(DISTINCT visitor_id), COUNT(*)
-		FROM page_events WHERE created_at >= $2
-		GROUP BY bucket ORDER BY bucket`, unit, sinceOrZero(period.Since(time.Now())))
+		WITH agg AS (
+			SELECT date_trunc($1::text, created_at AT TIME ZONE $4::text) AS b,
+			       COUNT(DISTINCT visitor_id) AS v, COUNT(*) AS c
+			FROM page_events WHERE created_at >= $2 AND created_at < $3
+			GROUP BY 1
+		)
+		SELECT g, COALESCE(agg.v, 0), COALESCE(agg.c, 0)
+		FROM generate_series(
+			date_trunc($1::text, $2::timestamptz AT TIME ZONE $4::text),
+			($3::timestamptz AT TIME ZONE $4::text) - interval '1 microsecond',
+			('1 ' || $1::text)::interval
+		) AS g
+		LEFT JOIN agg ON agg.b = g
+		ORDER BY g`, string(unit), from, to, tz)
 	if err != nil {
 		return nil, err
 	}
@@ -138,17 +243,19 @@ func (s *Store) VisitSeries(ctx context.Context, period models.Period) ([]models
 		if err := rows.Scan(&p.Bucket, &p.Visits, &p.Clicks); err != nil {
 			return nil, err
 		}
+		p.Bucket = models.WallClock(p.Bucket)
 		out = append(out, p)
 	}
 	return out, rows.Err()
 }
 
-func (s *Store) ListenerSeries(ctx context.Context, period models.Period) ([]models.ListenerPoint, error) {
-	unit := period.BucketUnit()
+// ListenerSeries devolve a média de ouvintes por rádio e bucket (só os
+// buckets com amostra; o alinhamento é feito pelos buckets de VisitSeries).
+func (s *Store) ListenerSeries(ctx context.Context, from, to time.Time, unit models.Granularity) ([]models.ListenerPoint, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT date_trunc($1, sampled_at) AS bucket, genre, AVG(listeners)
-		FROM stream_listener_samples WHERE sampled_at >= $2
-		GROUP BY bucket, genre ORDER BY bucket`, unit, sinceOrZero(period.Since(time.Now())))
+		SELECT date_trunc($1::text, sampled_at AT TIME ZONE $4::text) AS b, genre, AVG(listeners)::float8
+		FROM stream_listener_samples WHERE sampled_at >= $2 AND sampled_at < $3
+		GROUP BY 1, 2 ORDER BY 1`, string(unit), from, to, tz)
 	if err != nil {
 		return nil, err
 	}
@@ -159,14 +266,172 @@ func (s *Store) ListenerSeries(ctx context.Context, period models.Period) ([]mod
 		if err := rows.Scan(&p.Bucket, &p.Genre, &p.Listeners); err != nil {
 			return nil, err
 		}
+		p.Bucket = models.WallClock(p.Bucket)
 		out = append(out, p)
 	}
 	return out, rows.Err()
 }
 
-func sinceOrZero(t time.Time) time.Time {
-	if t.IsZero() {
-		return time.Unix(0, 0)
+// Heatmap conta visitantes únicos por dia da semana × hora.
+func (s *Store) Heatmap(ctx context.Context, from, to time.Time) ([]models.HeatCell, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT EXTRACT(ISODOW FROM created_at AT TIME ZONE $3::text)::int,
+		       EXTRACT(HOUR FROM created_at AT TIME ZONE $3::text)::int,
+		       COUNT(DISTINCT visitor_id)
+		FROM page_events WHERE created_at >= $1 AND created_at < $2
+		GROUP BY 1, 2`, from, to, tz)
+	if err != nil {
+		return nil, err
 	}
-	return t
+	defer rows.Close()
+	var out []models.HeatCell
+	for rows.Next() {
+		var c models.HeatCell
+		if err := rows.Scan(&c.Weekday, &c.Hour, &c.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// GenreStats resume a audiência de cada rádio na janela.
+func (s *Store) GenreStats(ctx context.Context, from, to time.Time) (map[string]models.GenreListenerStat, error) {
+	out := map[string]models.GenreListenerStat{}
+	if !to.After(from) {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT genre, AVG(listeners)::float8, MAX(listeners)::bigint, SUM(listeners)::float8 / 60
+		FROM stream_listener_samples WHERE sampled_at >= $1 AND sampled_at < $2
+		GROUP BY genre`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var g models.GenreListenerStat
+		if err := rows.Scan(&g.Genre, &g.Avg, &g.Peak, &g.Hours); err != nil {
+			return nil, err
+		}
+		out[g.Genre] = g
+	}
+	return out, rows.Err()
+}
+
+// TopDays devolve os dias com mais visitantes na janela.
+func (s *Store) TopDays(ctx context.Context, from, to time.Time, limit int) ([]models.DayStat, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT date_trunc('day', created_at AT TIME ZONE $3::text), COUNT(DISTINCT visitor_id), COUNT(*)
+		FROM page_events WHERE created_at >= $1 AND created_at < $2
+		GROUP BY 1 ORDER BY 2 DESC, 3 DESC, 1 DESC LIMIT $4`, from, to, tz, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []models.DayStat
+	for rows.Next() {
+		var d models.DayStat
+		if err := rows.Scan(&d.Day, &d.Visitors, &d.Pageviews); err != nil {
+			return nil, err
+		}
+		d.Day = models.WallClock(d.Day)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+const monthsCTE = `
+	WITH v AS (
+		SELECT date_trunc('month', created_at AT TIME ZONE $1::text) AS m,
+		       COUNT(DISTINCT visitor_id) AS vis, COUNT(*) AS pv
+		FROM page_events GROUP BY 1
+	), l AS (
+		SELECT date_trunc('month', sampled_at AT TIME ZONE $1::text) AS m,
+		       SUM(listeners)::float8 / 60 AS hrs
+		FROM stream_listener_samples GROUP BY 1
+	), months AS (
+		SELECT m FROM v UNION SELECT m FROM l
+	)`
+
+// MonthHistory devolve o histórico mês a mês (mais recente primeiro). Traz
+// limit+1 linhas quando existir, para a última da página também ter com
+// quem comparar.
+func (s *Store) MonthHistory(ctx context.Context, limit, offset int) ([]models.MonthStat, error) {
+	rows, err := s.pool.Query(ctx, monthsCTE+`
+		SELECT months.m, COALESCE(v.vis, 0), COALESCE(v.pv, 0), COALESCE(l.hrs, 0)
+		FROM months
+		LEFT JOIN v ON v.m = months.m
+		LEFT JOIN l ON l.m = months.m
+		ORDER BY months.m DESC
+		LIMIT $2 OFFSET $3`, tz, limit+1, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []models.MonthStat
+	for rows.Next() {
+		var m models.MonthStat
+		if err := rows.Scan(&m.Month, &m.Visitors, &m.Pageviews, &m.ListenerHours); err != nil {
+			return nil, err
+		}
+		m.Month = models.WallClock(m.Month)
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// CountMonths conta os meses com algum dado (paginação do histórico).
+func (s *Store) CountMonths(ctx context.Context) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, monthsCTE+` SELECT COUNT(*) FROM months`, tz).Scan(&n)
+	return n, err
+}
+
+// Live devolve quem está online agora (total e por página) e a última
+// amostra de ouvintes de cada rádio.
+func (s *Store) Live(ctx context.Context, maxPages int) (models.LiveStats, error) {
+	live := models.LiveStats{Listeners: map[string]int64{}}
+	since := time.Now().Add(-OnlineWindow)
+	if err := s.pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM online_visitors WHERE last_seen >= $1`, since).Scan(&live.Online); err != nil {
+		return live, err
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT path, COUNT(*) FROM online_visitors WHERE last_seen >= $1
+		GROUP BY path ORDER BY 2 DESC, 1 LIMIT $2`, since, maxPages)
+	if err != nil {
+		return live, err
+	}
+	for rows.Next() {
+		var p models.PageOnline
+		if err := rows.Scan(&p.Path, &p.Count); err != nil {
+			rows.Close()
+			return live, err
+		}
+		live.Pages = append(live.Pages, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return live, err
+	}
+
+	rows, err = s.pool.Query(ctx, `
+		SELECT DISTINCT ON (genre) genre, listeners FROM stream_listener_samples
+		WHERE sampled_at >= now() - interval '3 minutes'
+		ORDER BY genre, sampled_at DESC`)
+	if err != nil {
+		return live, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var g string
+		var n int64
+		if err := rows.Scan(&g, &n); err != nil {
+			return live, err
+		}
+		live.Listeners[g] = n
+	}
+	return live, rows.Err()
 }

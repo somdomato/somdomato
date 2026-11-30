@@ -113,3 +113,46 @@ func TestRemoveSameArtist(t *testing.T) {
 		t.Fatalf("esperava só a música id=2 sobrar, obteve %+v", got)
 	}
 }
+
+func TestVoteFactor(t *testing.T) {
+	if f := VoteFactor(0, 0); f != 1 {
+		t.Errorf("sem votos: fator = %v, want 1", f)
+	}
+	if f := VoteFactor(1, 0); f <= 1 {
+		t.Errorf("1 curtida deveria aumentar o peso, fator = %v", f)
+	}
+	if f := VoteFactor(0, 1); f >= 1 {
+		t.Errorf("1 descurtida deveria reduzir o peso, fator = %v", f)
+	}
+	if f := VoteFactor(1000, 0); f != config.VoteWeightMaxFactor {
+		t.Errorf("fator deveria saturar em %v, obteve %v", config.VoteWeightMaxFactor, f)
+	}
+	if f := VoteFactor(0, 1000); f != 1/config.VoteWeightMaxFactor {
+		t.Errorf("fator deveria saturar em %v, obteve %v", 1/config.VoteWeightMaxFactor, f)
+	}
+}
+
+func TestSongWeight_InactiveIgnoresVotes(t *testing.T) {
+	if w := SongWeight(models.Song{Rotation: "inativo", LikesCount: 50}); w != 0 {
+		t.Errorf("inativo deve ter peso 0 mesmo com votos, obteve %v", w)
+	}
+}
+
+func TestWeightedPickAndRemove_FavorsLikedSongs(t *testing.T) {
+	liked, disliked := 0, 0
+	for range 4000 {
+		pool := []models.Song{
+			{ID: 1, Rotation: "normal", LikesCount: 3},
+			{ID: 2, Rotation: "normal", DislikesCount: 3},
+		}
+		song, _ := WeightedPickAndRemove(pool)
+		if song.ID == 1 {
+			liked++
+		} else {
+			disliked++
+		}
+	}
+	if liked < disliked*2 {
+		t.Errorf("música curtida deveria sair bem mais vezes: curtida=%d descurtida=%d", liked, disliked)
+	}
+}
