@@ -192,7 +192,8 @@ templ SongEditFields(s models.Song, csrfToken string, page SongsPageInfo, inModa
 			<img
 				src={ songCoverSrc(s.Cover) }
 				alt="Capa atual"
-				class="h-20 w-20 shrink-0 rounded-lg bg-surface-raised object-cover ring-1 ring-white/10"
+				decoding="async"
+				class="cover-img h-20 w-20 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
 			/>
 			<div class="min-w-0 flex-1">
 				<p class="truncate text-sm font-semibold">{ s.Title }</p>

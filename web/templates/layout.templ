@@ -86,6 +86,7 @@ templ Layout(title string, player *components.PlayerData, isAdmin bool) {
 			@ogMeta(player)
 			<link rel="icon" type="image/svg+xml" href={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } />
 			<link rel="stylesheet" href={ "/static/css/output.css?v=" + web.AssetVersion() }/>
+			<script src={ "/static/js/cover-skeleton.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/htmx.min.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/htmx-sse.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/relative-time.js?v=" + web.AssetVersion() }></script>
@@ -136,6 +137,7 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 				<div id="player-bar" hx-preserve="true">
 					@components.PlayerBar(*player)
 					<script src={ "/static/js/player.js?v=" + web.AssetVersion() }></script>
+					<script src={ "/static/js/genre-switcher.js?v=" + web.AssetVersion() }></script>
 					<script src={ "/static/js/song-vote.js?v=" + web.AssetVersion() }></script>
 					<script src={ "/static/js/share.js?v=" + web.AssetVersion() }></script>
 					<script src={ "/static/js/analytics.js?v=" + web.AssetVersion() }></script>

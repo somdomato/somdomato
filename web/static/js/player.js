@@ -396,12 +396,12 @@ function refreshNowPlaying() {
 			// continue funcionando depois de trocar de rádio pelo <select>.
 			nowPlaying.innerHTML = `
 				<div class="relative h-12 w-12 shrink-0 sm:h-11 sm:w-11" data-song-cover data-song-id="${escape(data.now.id)}">
-					<img src="${escape(data.now.cover)}" alt="${escape(data.now.title)}" data-song-cover-trigger class="h-12 w-12 cursor-pointer rounded-xl object-cover shadow-md shadow-black/30 ring-1 ring-white/10 transition hover:ring-brand-500/60 sm:h-11 sm:w-11"/>
+					<img src="${escape(data.now.cover)}" alt="${escape(data.now.title)}" data-song-cover-trigger decoding="async" class="cover-img h-12 w-12 cursor-pointer rounded-xl object-cover shadow-md shadow-black/30 ring-1 ring-white/10 transition hover:ring-brand-500/60 sm:h-11 sm:w-11"/>
 					${
 						data.now.id
 							? `<div data-song-panel class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] origin-top-left scale-95 rounded-2xl border border-white/10 bg-surface-raised p-4 text-neutral-100 opacity-0 shadow-2xl shadow-black/40 transition duration-150 [&.is-open]:pointer-events-auto [&.is-open]:scale-100 [&.is-open]:opacity-100">
 								<div class="flex items-start gap-3">
-									<img src="${escape(data.now.cover)}" alt="${escape(data.now.title)}" class="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-white/10"/>
+									<img src="${escape(data.now.cover)}" alt="${escape(data.now.title)}" decoding="async" class="cover-img h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-white/10"/>
 									<div class="min-w-0 leading-tight">
 										<p class="truncate text-sm font-semibold">${escape(data.now.title)}</p>
 										<p class="truncate text-xs text-neutral-400">${escape(data.now.artist)}</p>

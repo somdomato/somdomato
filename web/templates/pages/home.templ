@@ -18,19 +18,23 @@ type HomeData struct {
 
 templ Home(data HomeData) {
 	@templates.Layout("", &data.Player, data.IsAdmin) {
-		@components.BannerSlider(data.Banners)
-		if data.ChatEnabled {
-			@components.ChatEmbed()
-		}
-		<div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3" sse-connect="/events">
-			<div class="order-1 min-w-0">
-				@components.LiveSongList("Últimas", "last-list", "history-updated-"+string(data.Player.Genre), data.Last, "Ainda não há histórico nesta stream.", false)
-			</div>
-			<div class="order-3 min-w-0 md:order-2">
-				@components.LiveTopRequestsList("Top 10", "top10-list", "top10-updated", data.Top10, "Ainda não há pedidos suficientes.")
-			</div>
-			<div class="order-2 min-w-0 md:order-3">
-				@components.LiveSongList("Próximas", "next-list", "queue-updated-"+string(data.Player.Genre), data.Next, "A fila está sendo preparada.", true)
+		// pt-3 + py-3 do <main> = 24px entre o header e o primeiro bloco,
+		// igual ao mb-6 do banner/chat acima da grade de listas.
+		<div class="pt-3">
+			@components.BannerSlider(data.Banners)
+			if data.ChatEnabled {
+				@components.ChatEmbed()
+			}
+			<div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3" sse-connect="/events">
+				<div class="order-1 min-w-0">
+					@components.LiveSongList("Últimas", "last-list", "history-updated-"+string(data.Player.Genre), data.Last, "Ainda não há histórico nesta stream.", false)
+				</div>
+				<div class="order-3 min-w-0 md:order-2">
+					@components.LiveTopRequestsList("Top 10", "top10-list", "top10-updated", data.Top10, "Ainda não há pedidos suficientes.")
+				</div>
+				<div class="order-2 min-w-0 md:order-3">
+					@components.LiveSongList("Próximas", "next-list", "queue-updated-"+string(data.Player.Genre), data.Next, "A fila está sendo preparada.", true)
+				</div>
 			</div>
 		</div>
 	}

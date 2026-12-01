@@ -549,3 +549,113 @@ dialog[data-modal][open] {
   .banner-slide.is-active .banner-img { transform: none; transition: none; }
   .banner-dot::before { transition: none; }
 }
+
+/* Skeleton das capas (listas da home, /artistas, pedidos, enviar, player e
+   admin). Duas formas:
+   - .cover: wrapper em volta do <img> — mostra um bloco com brilho
+     deslizante + uma nota musical discreta e, quando a imagem chega, ela
+     aparece com fade/zoom suave por cima (estado .is-loaded, ver
+     static/js/cover-skeleton.js).
+   - .cover-img: aplicado direto no <img> quando não dá para envolver (capa
+     do player no header, cujo container já é posicionado pelo painel de
+     votos) — o brilho fica no fundo do próprio <img> até carregar.
+   O esconde-até-carregar só vale com html.covers-js (adicionada pelo
+   script): sem JS as imagens aparecem normalmente por cima do skeleton.
+   Fica em @layer components para que utilitários do Tailwind no mesmo
+   elemento (absolute, aspect-square...) continuem valendo. O brilho é um
+   ::before (pintado antes do <img>), então o <img> e qualquer overlay
+   posicionado depois dele ficam por cima sem precisar de z-index. */
+@layer components {
+.cover,
+.cover-img {
+  --cover-base: oklch(0.235 0.012 260);
+  --cover-glint: oklch(0.32 0.02 260 / 0.55);
+  background-color: var(--cover-base);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff' fill-opacity='.07'%3E%3Cpath d='M9 18V6.5l10-2.5v11.5a2.5 2.5 0 1 1-2-2.45V7.06L11 8.56v9.94A2.5 2.5 0 1 1 9 16.05Z'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 38%;
+}
+.cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 20%, var(--cover-glint) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: cover-shimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.cover > img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.covers-js .cover > img {
+  opacity: 0;
+  transform: scale(1.04);
+  filter: blur(6px);
+  transition:
+    opacity 420ms ease,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 420ms ease,
+    scale 300ms ease; /* group-hover:scale-105 do card de artista */
+}
+.covers-js .cover.is-loaded > img {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+.covers-js .cover.is-instant > img {
+  transition: scale 300ms ease;
+}
+.cover.is-loaded::before {
+  animation: none;
+  opacity: 0;
+}
+
+.covers-js .cover-img:not(.is-loaded) {
+  background-image:
+    linear-gradient(100deg, transparent 20%, var(--cover-glint) 50%, transparent 80%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff' fill-opacity='.07'%3E%3Cpath d='M9 18V6.5l10-2.5v11.5a2.5 2.5 0 1 1-2-2.45V7.06L11 8.56v9.94A2.5 2.5 0 1 1 9 16.05Z'/%3E%3C/svg%3E");
+  background-size: 250% 100%, 38%;
+  background-position: 100% 0, center;
+  animation: cover-img-shimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.covers-js .cover-img.is-loaded {
+  background-image: none;
+  animation: none;
+}
+
+@keyframes cover-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes cover-img-shimmer {
+  to {
+    background-position: -150% 0, center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover::before,
+  .covers-js .cover-img:not(.is-loaded) {
+    animation: none;
+  }
+  .cover::before {
+    opacity: 0;
+  }
+  .covers-js .cover > img {
+    transform: none;
+    filter: none;
+    transition: opacity 200ms ease;
+  }
+}
+}

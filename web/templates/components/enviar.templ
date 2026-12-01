@@ -30,7 +30,7 @@ func enviarSongKey(item EnviarSearchItem) string {
 
 templ EnviarResultRow(item EnviarSearchItem, csrfToken string) {
 	<li class="flex items-center gap-3 px-4 py-2" id={ "track-" + item.ID } data-song-key={ enviarSongKey(item) }>
-		<img src={ item.Thumbnail } alt={ item.Title } class="h-10 w-10 shrink-0 rounded object-cover"/>
+		<span class="cover h-10 w-10 shrink-0 rounded-md ring-1 ring-white/5"><img src={ item.Thumbnail } alt={ item.Title } loading="lazy" decoding="async"/></span>
 		<div class="min-w-0 flex-1">
 			<p class="truncate text-sm font-medium">{ item.Title }</p>
 			<p class="truncate text-xs text-neutral-400">{ item.Artist } · { formatDuration(item.Duration) }</p>

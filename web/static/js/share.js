@@ -59,8 +59,15 @@ document.querySelectorAll("[data-share]").forEach((root) => {
 	const pickedTrack = (now, next) => (pickNextInput?.checked && next ? next : now);
 
 	let resetLabelTimeout;
+	let closeTimeout;
 	const resetCopyLabel = () => {
 		copyLabel.textContent = "Copiar link";
+	};
+
+	// Fecha o popover depois de compartilhar. hidePopover() lança se o
+	// popover já estiver fechado, daí a checagem de :popover-open.
+	const closePopover = () => {
+		if (popover.matches(":popover-open")) popover.hidePopover();
 	};
 
 	const applyShareTargets = (now, next) => {
@@ -78,6 +85,9 @@ document.querySelectorAll("[data-share]").forEach((root) => {
 			try {
 				await navigator.clipboard.writeText(fullMessage);
 				copyLabel.textContent = "Copiado!";
+				// Pequeno atraso para o "Copiado!" ficar visível antes de fechar.
+				window.clearTimeout(closeTimeout);
+				closeTimeout = window.setTimeout(closePopover, 700);
 			} catch {
 				copyLabel.textContent = "Não foi possível copiar";
 			}
@@ -120,11 +130,20 @@ document.querySelectorAll("[data-share]").forEach((root) => {
 		}
 	};
 
+	// Os links abrem em nova aba (target=_blank); o clique segue normalmente
+	// e o popover fecha na página atual.
+	[whatsappLink, facebookLink, xLink].forEach((link) => {
+		link?.addEventListener("click", closePopover);
+	});
+
 	pickNowInput.addEventListener("change", () => applyShareTargets(lastNow, lastNext));
 	pickNextInput.addEventListener("change", () => applyShareTargets(lastNow, lastNext));
 
 	popover.addEventListener("toggle", (event) => {
 		if (event.newState === "open") {
+			window.clearTimeout(closeTimeout);
+			window.clearTimeout(resetLabelTimeout);
+			resetCopyLabel();
 			loadNowPlaying();
 		}
 	});
