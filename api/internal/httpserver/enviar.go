@@ -76,16 +76,20 @@ const searchCacheTTL = 60 * time.Second
 // complexidade de um LRU de verdade.
 const maxSearchCacheEntries = 2000
 
-// searchPageSize é quantos resultados vêm por página — tanto na primeira
-// busca quanto em cada "carregar mais".
-const searchPageSize = 15
+// searchPageSize é o mínimo de resultados por página — tanto na primeira
+// busca quanto em cada "carregar mais". A página bruta em que ele é
+// atingido é consumida inteira (pode passar um pouco do mínimo), porque só
+// o "next" do Deezer diz com exatidão onde a próxima começa.
+const searchPageSize = 20
 
-// rawSearchPageSize e maxRawSearchPages: o filtro de gênero descarta parte
-// dos resultados, então cada página é completada buscando mais resultados
-// brutos (até esse teto, para não estourar a cota do Deezer).
+// rawSearchPageSize e maxRawSearchPages: o filtro de gênero (e a remoção de
+// faixas indisponíveis na região, que o Deezer faz depois de paginar)
+// descarta parte dos resultados, então cada página é completada buscando
+// mais resultados brutos — até esse teto, para não estourar a cota do
+// Deezer numa única requisição.
 const (
 	rawSearchPageSize = 25
-	maxRawSearchPages = 3
+	maxRawSearchPages = 8
 )
 
 type searchCacheEntry struct {
@@ -198,43 +202,57 @@ func searchDeezerCached(ctx context.Context, query string, offset int) (results 
 }
 
 // searchSertanejo busca no Deezer e mantém só faixas de álbuns Sertanejo,
-// consumindo páginas brutas até encher searchPageSize resultados.
+// consumindo páginas brutas até juntar searchPageSize resultados. offset e
+// o nextOffset devolvido são posições na busca bruta do Deezer.
 func searchSertanejo(ctx context.Context, query string, offset int) ([]deezerdl.SearchResult, int, bool, error) {
 	results := make([]deezerdl.SearchResult, 0, searchPageSize)
+	seen := map[string]struct{}{}
 	idx := offset
 
 	for page := 0; page < maxRawSearchPages; page++ {
 		raw, err := deezerdl.Search(ctx, query, rawSearchPageSize, idx)
 		if err != nil {
-			// Já temos resultados de páginas anteriores: melhor mostrá-los.
+			// Já temos resultados de páginas anteriores: melhor mostrá-los e
+			// deixar o "carregar mais" tentar de novo a partir daqui.
 			if len(results) > 0 {
 				return results, idx, true, nil
 			}
 			return nil, 0, false, err
 		}
 
-		kept := deezerdl.FilterSertanejo(ctx, raw)
+		kept := deezerdl.FilterSertanejo(ctx, raw.Results)
 		keptIDs := make(map[string]struct{}, len(kept))
 		for _, k := range kept {
 			keptIDs[k.ID] = struct{}{}
 		}
 
-		for i, res := range raw {
+		for _, res := range raw.Results {
 			if _, ok := keptIDs[res.ID]; !ok {
 				continue
 			}
-			results = append(results, res)
-			if len(results) == searchPageSize {
-				return results, idx + i + 1, true, nil
+			// Mesma faixa em vários álbuns/coletâneas aparece repetida na
+			// busca; mostra só a primeira.
+			key := dedupeKey(res)
+			if _, dup := seen[key]; dup {
+				continue
 			}
+			seen[key] = struct{}{}
+
+			results = append(results, res)
 		}
 
-		idx += len(raw)
-		if len(raw) < rawSearchPageSize {
-			return results, idx, false, nil
+		if !raw.HasMore || len(results) >= searchPageSize {
+			return results, raw.NextIndex, raw.HasMore, nil
 		}
+		idx = raw.NextIndex
 	}
 	return results, idx, true, nil
+}
+
+// dedupeKey identifica a "mesma música" (mesmo título e artista, ignorando
+// caixa e espaços) para esconder duplicatas de coletâneas/relançamentos.
+func dedupeKey(r deezerdl.SearchResult) string {
+	return strings.ToLower(strings.Join(strings.Fields(r.Artist+" "+r.Title), " "))
 }
 
 // --- Download em background com progresso via SSE ---------------------------

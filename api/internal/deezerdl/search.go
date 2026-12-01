@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -26,13 +27,30 @@ type SearchResult struct {
 	ArtistID int64 `json:"-"`
 }
 
+// MaxSearchLimit é o maior "limit" que a busca pública do Deezer aceita.
+const MaxSearchLimit = 100
+
+// SearchPage é uma página da busca pública do Deezer.
+//
+// Atenção: o Deezer pagina sobre o catálogo global e só depois remove as
+// faixas indisponíveis na região de quem consulta. Uma página pode vir com
+// bem menos itens que o "limit" (às vezes nenhum) e ainda assim haver mais
+// resultados adiante — por isso a continuação vem de NextIndex/HasMore
+// (campo "next" da resposta), nunca de len(Results).
+type SearchPage struct {
+	Results   []SearchResult
+	NextIndex int  // "index" da próxima página
+	HasMore   bool // o Deezer informou uma próxima página
+	Total     int  // total aproximado informado pelo Deezer
+}
+
 // Search consulta a busca pública do Deezer — sem custo de autenticação,
 // então não passa pelo semáforo de downloads nem pela sessão cacheada.
 // offset é o índice do primeiro resultado (paginação via parâmetro "index"
 // da API do Deezer).
-func Search(ctx context.Context, query string, limit, offset int) ([]SearchResult, error) {
-	if limit <= 0 || limit > 25 {
-		limit = 10
+func Search(ctx context.Context, query string, limit, offset int) (SearchPage, error) {
+	if limit <= 0 || limit > MaxSearchLimit {
+		limit = 25
 	}
 	if offset < 0 {
 		offset = 0
@@ -47,12 +65,12 @@ func Search(ctx context.Context, query string, limit, offset int) ([]SearchResul
 
 	resp, err := doPublicGet(ctx, u.String())
 	if err != nil {
-		return nil, err
+		return SearchPage{}, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("deezerdl: busca falhou com status %d", resp.StatusCode)
+		return SearchPage{}, fmt.Errorf("deezerdl: busca falhou com status %d", resp.StatusCode)
 	}
 
 	var data struct {
@@ -70,13 +88,15 @@ func Search(ctx context.Context, query string, limit, offset int) ([]SearchResul
 				CoverSmall  string `json:"cover_small"`
 			} `json:"album"`
 		} `json:"data"`
+		Total int             `json:"total"`
+		Next  string          `json:"next"`
 		Error json.RawMessage `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return nil, err
+		return SearchPage{}, err
 	}
 	if len(data.Error) > 0 && string(data.Error) != "null" {
-		return nil, fmt.Errorf("deezerdl: erro da API do Deezer: %s", data.Error)
+		return SearchPage{}, fmt.Errorf("deezerdl: erro da API do Deezer: %s", data.Error)
 	}
 
 	results := make([]SearchResult, 0, len(data.Data))
@@ -95,5 +115,29 @@ func Search(ctx context.Context, query string, limit, offset int) ([]SearchResul
 			ArtistID:  item.Artist.ID,
 		})
 	}
-	return results, nil
+
+	page := SearchPage{Results: results, NextIndex: offset + limit, Total: data.Total}
+	if data.Next != "" {
+		page.HasMore = true
+		if n, ok := nextIndex(data.Next); ok && n > offset {
+			page.NextIndex = n
+		}
+	} else if data.Total > offset+limit {
+		// Sem "next" mas o total diz que há mais: confia no total.
+		page.HasMore = true
+	}
+	return page, nil
+}
+
+// nextIndex extrai o parâmetro "index" da URL "next" devolvida pelo Deezer.
+func nextIndex(next string) (int, bool) {
+	u, err := url.Parse(next)
+	if err != nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(u.Query().Get("index"))
+	if err != nil || n < 0 {
+		return 0, false
+	}
+	return n, true
 }
