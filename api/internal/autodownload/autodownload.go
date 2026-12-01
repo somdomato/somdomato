@@ -42,9 +42,15 @@ const (
 	failureBackoff = time.Hour
 
 	// Limites de quantas consultas uma rodada pode fazer à API pública.
-	maxArtistsPerRun     = 8
+	maxArtistsPerRun     = 15
 	maxAlbumChecksPerRun = 40
 	topTracksPerArtist   = 50
+	// maxMissesPerArtist: a lista de artistas do gênero Sertanejo no Deezer
+	// mistura pagode, funk, forró etc. Se os primeiros álbuns consultados de
+	// um artista não são sertanejos, ele é descartado — senão um único
+	// artista de outro gênero (50 faixas em dezenas de álbuns) esgota o
+	// limite de consultas da rodada.
+	maxMissesPerArtist = 3
 
 	downloadTimeout = 5 * time.Minute
 )
@@ -214,6 +220,7 @@ func (w *Worker) downloadOne(ctx context.Context) error {
 // mensagem de ErrNoCandidate para o painel mostrar onde a rodada travou.
 type pickStats struct {
 	artists, artistErrors   int
+	artistsSkipped          int
 	tracks, badDuration     int
 	inRadio                 int
 	albumChecks, albumNotSj int
@@ -223,8 +230,8 @@ type pickStats struct {
 }
 
 func (st pickStats) err() error {
-	msg := fmt.Sprintf("%d artistas (%d com erro), %d faixas: %d já na rádio, %d com duração inválida; %d álbuns consultados: %d não sertanejos, %d com erro",
-		st.artists, st.artistErrors, st.tracks, st.inRadio, st.badDuration, st.albumChecks, st.albumNotSj, st.albumErrors)
+	msg := fmt.Sprintf("%d artistas (%d com erro, %d descartados por não serem sertanejos), %d faixas: %d já na rádio, %d com duração inválida; %d álbuns consultados: %d não sertanejos, %d com erro",
+		st.artists, st.artistErrors, st.artistsSkipped, st.tracks, st.inRadio, st.badDuration, st.albumChecks, st.albumNotSj, st.albumErrors)
 	if st.albumCapHit {
 		msg += fmt.Sprintf(" (limite de %d consultas atingido)", maxAlbumChecksPerRun)
 	}
@@ -263,7 +270,14 @@ func (w *Worker) pickCandidate(ctx context.Context) (*deezerdl.SearchResult, err
 		}
 		rand.Shuffle(len(tracks), func(i, j int) { tracks[i], tracks[j] = tracks[j], tracks[i] })
 
+		// Álbuns distintos deste artista reprovados como não sertanejos
+		// (um aprovado já devolve a faixa, então não há acerto a zerar).
+		misses := 0
 		for i := range tracks {
+			if misses >= maxMissesPerArtist {
+				st.artistsSkipped++
+				break
+			}
 			t := &tracks[i]
 			st.tracks++
 			if t.Duration <= 0 || t.Duration > deezerdl.MaxDurationSeconds {
@@ -299,6 +313,7 @@ func (w *Worker) pickCandidate(ctx context.Context) (*deezerdl.SearchResult, err
 				albumVerdict[t.AlbumID] = ok
 				if !ok {
 					st.albumNotSj++
+					misses++
 				}
 			}
 			if ok {
