@@ -11,6 +11,23 @@ import (
 // sertanejoGenreID é o id do gênero "Sertanejo" no catálogo do Deezer.
 const sertanejoGenreID = 80
 
+// brazilianGenreID é como o Deezer classifica sertanejo fora do Brasil. A
+// API pública escolhe a taxonomia de gêneros pelo IP de quem consulta (não
+// há parâmetro de país): do servidor de produção, fora do Brasil, o
+// gênero 80 não existe, e álbuns como os de Victor & Leo vêm só com 75, um
+// gênero amplo de música brasileira. FilterSertanejo aceita os dois para não
+// esconder sertanejo da busca. O preço é deixar passar outros estilos
+// brasileiros, que a avaliação por IA (internal/groqeval) barra depois.
+// AlbumIsSertanejoStrict continua exigindo o 80.
+const brazilianGenreID = 75
+
+// searchGenreOK diz se um gênero conta como sertanejo para FilterSertanejo.
+func searchGenreOK(id int) bool { return id == sertanejoGenreID || id == brazilianGenreID }
+
+// strictGenreOK diz se um gênero conta como sertanejo para
+// AlbumIsSertanejoStrict.
+func strictGenreOK(id int) bool { return id == sertanejoGenreID }
+
 // genreLookupConcurrency limita as consultas simultâneas ao Deezer: a API
 // pública tolera ~50 requisições a cada 5s por IP.
 const genreLookupConcurrency = 6
@@ -26,8 +43,8 @@ var (
 	artistGenres = map[int64]bool{} // artista → tem algum álbum sertanejo (ou indeterminado)
 )
 
-// FilterSertanejo mantém as faixas de álbuns Sertanejo e descarta só as que
-// têm evidência clara de outro gênero. O critério é deliberadamente
+// FilterSertanejo mantém as faixas de álbuns Sertanejo (ver searchGenreOK) e
+// descarta só as que têm evidência clara de outro gênero. O critério é deliberadamente
 // conservador — perder uma música sertaneja é pior que mostrar uma a mais:
 //
 //  1. Fica se o álbum é Sertanejo.
@@ -154,7 +171,7 @@ func albumIsSertanejo(ctx context.Context, albumID int64) (bool, error) {
 	if albumID <= 0 {
 		return true, nil
 	}
-	sertanejo, known, err := albumGenre(ctx, albumID)
+	sertanejo, known, err := albumGenre(ctx, albumID, searchGenreOK)
 	if err != nil {
 		return false, err
 	}
@@ -170,13 +187,13 @@ func AlbumIsSertanejoStrict(ctx context.Context, albumID int64) (bool, error) {
 	if albumID <= 0 {
 		return false, nil
 	}
-	sertanejo, _, err := albumGenre(ctx, albumID)
+	sertanejo, _, err := albumGenre(ctx, albumID, strictGenreOK)
 	return sertanejo, err
 }
 
-// albumGenre consulta o álbum e diz se ele é Sertanejo e se algum gênero
-// (qualquer um) é conhecido.
-func albumGenre(ctx context.Context, albumID int64) (sertanejo, known bool, err error) {
+// albumGenre consulta o álbum e diz se algum gênero dele é aceito por ok e
+// se algum gênero (qualquer um) é conhecido.
+func albumGenre(ctx context.Context, albumID int64, ok func(int) bool) (sertanejo, known bool, err error) {
 	var data struct {
 		GenreID int `json:"genre_id"`
 		Genres  struct {
@@ -189,14 +206,14 @@ func albumGenre(ctx context.Context, albumID int64) (sertanejo, known bool, err 
 		return false, false, err
 	}
 
-	if data.GenreID == sertanejoGenreID {
+	if ok(data.GenreID) {
 		return true, true, nil
 	}
 	if data.GenreID > 0 {
 		known = true
 	}
 	for _, g := range data.Genres.Data {
-		if g.ID == sertanejoGenreID {
+		if ok(g.ID) {
 			return true, true, nil
 		}
 		if g.ID > 0 {
@@ -206,7 +223,8 @@ func albumGenre(ctx context.Context, albumID int64) (sertanejo, known bool, err 
 	return false, known, nil
 }
 
-// artistHasSertanejo devolve true se algum álbum do artista é Sertanejo, ou
+// artistHasSertanejo devolve true se algum álbum do artista é Sertanejo (ver
+// searchGenreOK), ou
 // se não dá para afirmar que não (artista sem id, ou discografia maior que
 // a página consultada).
 func artistHasSertanejo(ctx context.Context, artistID int64) (bool, error) {
@@ -225,7 +243,7 @@ func artistHasSertanejo(ctx context.Context, artistID int64) (bool, error) {
 	}
 
 	for _, a := range data.Data {
-		if a.GenreID == sertanejoGenreID {
+		if searchGenreOK(a.GenreID) {
 			return true, nil
 		}
 	}
