@@ -326,12 +326,20 @@
       notify: Reload Nginx
       tags: [nginx]
 
+    - name: Copiar configuração Nginx - somdomato.com.br (redirect)
+      ansible.builtin.template:
+        src: etc/nginx/sites.d/05-somdomato.com.br.conf.j2
+        dest: /etc/nginx/sites-available/05-somdomato.com.br.conf
+        mode: "0644"
+      notify: Reload Nginx
+      tags: [nginx]
+
     - name: Habilitar sites Nginx (symlinks)
       ansible.builtin.file:
         src: "/etc/nginx/sites-available/{{ item }}"
         dest: "/etc/nginx/sites-enabled/{{ item }}"
         state: link
-      loop: [03-somdomato.com.conf, 02-radio.somdomato.com.conf, 04-wildcard.somdomato.com.conf]
+      loop: [03-somdomato.com.conf, 02-radio.somdomato.com.conf, 04-wildcard.somdomato.com.conf, 05-somdomato.com.br.conf]
       notify: Reload Nginx
       tags: [nginx]
 

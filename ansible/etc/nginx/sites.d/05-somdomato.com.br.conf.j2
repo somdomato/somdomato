@@ -1,0 +1,22 @@
+# Domínio alternativo: somdomato.com.br (e qualquer subdomínio) redireciona
+# permanentemente para https://{{ domain }}, preservando caminho e query.
+# O certificado em /etc/letsencrypt/live/somdomato.com.br cobre
+# somdomato.com.br e *.somdomato.com.br.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name somdomato.com.br *.somdomato.com.br;
+    return 301 https://{{ domain }}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name somdomato.com.br *.somdomato.com.br;
+
+    ssl_certificate     /etc/letsencrypt/live/somdomato.com.br/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/somdomato.com.br/privkey.pem;
+
+    return 301 https://{{ domain }}$request_uri;
+}
