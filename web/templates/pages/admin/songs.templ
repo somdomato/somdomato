@@ -355,7 +355,7 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 								>
 									@pencilIcon()
 								</button>
-								<form hx-post={ "/admin/musicas/" + itoa64(s.ID) + "/tocar" } hx-swap="none">
+								<form hx-post={ "/admin/musicas/" + itoa64(s.ID) + "/tocar" } hx-swap="none" data-song-play>
 									<input type="hidden" name="csrf_token" value={ csrfToken }/>
 									<button type="submit" title="Tocar agora" aria-label={ "Tocar " + s.Title } class={ actionBtn, "text-brand-300 hover:bg-brand-500/15 hover:text-brand-200" }>
 										@playIcon("h-4 w-4")

@@ -8,7 +8,14 @@ set -a
 set +a
 
 export APP_ENV="${APP_ENV:-development}"
-export HTTP_ADDR="${HTTP_ADDR:-127.0.0.1:3001}"
+# 0.0.0.0, não 127.0.0.1: o Liquidsoap (container rootless, rede via pasta)
+# chama a API em host.containers.internal:3001, que o pasta traduz para o
+# endereço do host na rede — não para o loopback. Presa em 127.0.0.1, a API
+# ficava inalcançável: todo /internal/music falhava (HTTP 523 no log do
+# Liquidsoap), a rádio de dev não trocava de faixa e o "Tocar agora" do admin
+# pulava para o vazio. O proxy do air (:3000) já escuta em todas as
+# interfaces, então isso não amplia a exposição do ambiente de dev.
+export HTTP_ADDR="${HTTP_ADDR:-0.0.0.0:3001}"
 export DATABASE_URL="${DATABASE_URL:-postgres://${POSTGRES_USER:-sdm}:${POSTGRES_PASSWORD:-sdm_dev_only}@localhost:5432/${POSTGRES_DB:-sdm}?sslmode=disable}"
 export MUSIC_PATH="${MUSIC_PATH:?defina MUSIC_PATH no .env}"
 export COVERS_DIR="${COVERS_DIR:-$MUSIC_PATH/covers}"

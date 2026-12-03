@@ -16,7 +16,7 @@ tmp_dir = "tmp"
 [proxy]
   # air roda nativo no host (não em container) via `make air`/`make dev` —
   # o navegador acessa a app por aqui (:3000, com livereload injetado); a
-  # app de verdade escuta em app_port (HTTP_ADDR=127.0.0.1:3001, ver
+  # app de verdade escuta em app_port (HTTP_ADDR=0.0.0.0:3001, ver
   # scripts/dev-env.sh).
   enabled = true
   proxy_port = 3000

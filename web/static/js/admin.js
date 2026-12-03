@@ -231,6 +231,37 @@
 		}, 3200);
 	};
 
+	// "Tocar agora" (form com hx-swap="none"): sem isto, uma falha — API sem
+	// falar com o Liquidsoap, sessão/CSRF expirados, música removida — passava
+	// em silêncio. Mostra a mensagem do servidor quando for texto curto.
+	const songPlayErrorMessage = (xhr) => {
+		const text = (xhr?.responseText ?? "").trim();
+		if (xhr?.status === 404) {
+			return "Música não encontrada.";
+		}
+		if (text && text.length <= 120 && !text.startsWith("<")) {
+			return `Não foi possível tocar agora: ${text}.`;
+		}
+		return "Não foi possível tocar agora.";
+	};
+	document.body.addEventListener("htmx:responseError", (evt) => {
+		if (evt.detail.elt?.closest?.("[data-song-play]")) {
+			toast(songPlayErrorMessage(evt.detail.xhr));
+		}
+	});
+	// Sucesso (204): a música foi para a cabeça da fila e o Liquidsoap já
+	// pulou a faixa atual — o "tocando agora" só muda quando ela entrar no ar.
+	document.body.addEventListener("htmx:afterRequest", (evt) => {
+		if (evt.detail.successful && evt.detail.elt?.closest?.("[data-song-play]")) {
+			toast("Música agendada, entra no ar em instantes.", "info");
+		}
+	});
+	document.body.addEventListener("htmx:sendError", (evt) => {
+		if (evt.detail.elt?.closest?.("[data-song-play]")) {
+			toast("Não foi possível tocar agora: sem conexão com o servidor.");
+		}
+	});
+
 	// Envia uma alteração de campo. Pedidos idênticos (mesma música, mesmo
 	// campo, mesmo valor) já em andamento são reaproveitados em vez de
 	// repetidos; um valor novo para o mesmo campo espera o anterior terminar,
@@ -600,6 +631,37 @@
 		true,
 	);
 
+	// A prévia obedece ao volume e ao mudo do player da rádio (o <audio> do
+	// player é a fonte da verdade; player.js já aplica nele o volume salvo
+	// em localStorage). "volumechange" não borbulha, daí o capture: mexer no
+	// slider ou no mudo durante a prévia ajusta o som na hora.
+	const syncPreviewVolume = () => {
+		const a = preview.audio;
+		if (!a) {
+			return;
+		}
+		const radio = document.querySelector("[data-player-audio]");
+		if (radio) {
+			a.volume = radio.volume;
+			a.muted = radio.muted;
+			return;
+		}
+		const raw = localStorage.getItem("sdm-volume");
+		const stored = raw === null ? NaN : Number(raw);
+		if (Number.isFinite(stored) && stored >= 0 && stored <= 1) {
+			a.volume = stored;
+		}
+	};
+	document.addEventListener(
+		"volumechange",
+		(evt) => {
+			if (evt.target instanceof HTMLMediaElement && evt.target.matches("[data-player-audio]")) {
+				syncPreviewVolume();
+			}
+		},
+		true,
+	);
+
 	document.addEventListener("click", (evt) => {
 		const btn = evt.target.closest?.("[data-song-preview]");
 		if (!btn) {
@@ -622,6 +684,7 @@
 		a.preload = "auto";
 		preview.audio = a;
 		preview.src = src;
+		syncPreviewVolume();
 		for (const ev of ["play", "playing", "pause", "waiting", "canplay"]) {
 			a.addEventListener(ev, () => {
 				if (preview.audio !== a) {
