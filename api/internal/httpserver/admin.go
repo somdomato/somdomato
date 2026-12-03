@@ -44,6 +44,8 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("GET /admin/musicas", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongsList(app)))
 	mux.HandleFunc("GET /admin/musicas/{id}", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongEditForm(app)))
 	mux.HandleFunc("POST /admin/musicas/{id}", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminSongUpdate(app))))
+	mux.HandleFunc("GET /admin/musicas/{id}/audio", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongAudio(app)))
+	mux.HandleFunc("POST /admin/musicas/{id}/campo", requirePermission(app, rbac.PermSongsEditTags, requireCSRFHeader(handleAdminSongField(app))))
 	mux.HandleFunc("POST /admin/musicas/{id}/tocar", requirePermission(app, rbac.PermRequestsManage, requireCSRF(handleAdminPlaySong(app))))
 	mux.HandleFunc("POST /admin/musicas/{id}/remover", requirePermission(app, rbac.PermSongsDelete, requireCSRF(handleAdminSongDelete(app))))
 	mux.HandleFunc("POST /admin/musicas/{id}/capa", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminSongCoverUpload(app))))
@@ -222,8 +224,7 @@ func requestLiquidsoapSkip(ctx context.Context, app *App, genre string, flush bo
 // 0 representa "Tudo" (sem paginação).
 var songsPerPageOptions = []int{20, 50, 100, 200, 0}
 
-func songsPerPage(r *http.Request) int {
-	raw := r.URL.Query().Get("per_page")
+func songsPerPage(raw string) int {
 	if raw == "" {
 		return 50
 	}
@@ -239,34 +240,57 @@ func songsPerPage(r *http.Request) int {
 	return 50
 }
 
+// songsPageFromValues lê o estado de busca/paginação/ordenação da lista de
+// músicas (query string ou formulário), normalizando valores inválidos.
+func songsPageFromValues(v url.Values) admintpl.SongsPageInfo {
+	page, _ := strconv.Atoi(v.Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	sort := v.Get("sort")
+	if _, ok := songs.AdminSortColumns[sort]; !ok {
+		sort = admintpl.SongsDefaultSort
+	}
+	dir := v.Get("dir")
+	if dir != "asc" && dir != "desc" {
+		dir = admintpl.SongsDefaultDir(sort)
+	}
+	return admintpl.SongsPageInfo{
+		Query:   v.Get("q"),
+		PerPage: songsPerPage(v.Get("per_page")),
+		Page:    page,
+		Sort:    sort,
+		Dir:     dir,
+	}
+}
+
+// loadAdminSongs busca a página pedida da lista de músicas do admin e
+// preenche o total; páginas além da última caem na última.
+func loadAdminSongs(ctx context.Context, app *App, info admintpl.SongsPageInfo) ([]models.Song, admintpl.SongsPageInfo) {
+	total, err := app.Songs.CountFiltered(ctx, info.Query)
+	if err != nil {
+		app.Log.Error("contando músicas (admin)", "error", err)
+	}
+	info.Total = total
+	if last := info.TotalPages(); info.Page > last {
+		info.Page = last
+	}
+	offset := 0
+	if info.PerPage > 0 {
+		offset = (info.Page - 1) * info.PerPage
+	}
+	list, err := app.Songs.ListPaged(ctx, info.Query, info.Sort, info.Dir == "desc", info.PerPage, offset)
+	if err != nil {
+		app.Log.Error("listando músicas (admin)", "error", err)
+	}
+	fillPlayCounts(ctx, app, list)
+	return list, info
+}
+
 func handleAdminSongsList(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query().Get("q")
-		perPage := songsPerPage(r)
-		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-		if page < 1 {
-			page = 1
-		}
-		offset := 0
-		if perPage > 0 {
-			offset = (page - 1) * perPage
-		}
-
-		list, err := app.Songs.ListPaged(r.Context(), query, perPage, offset)
-		if err != nil {
-			app.Log.Error("listando músicas (admin)", "error", err)
-		}
-		total, err := app.Songs.CountFiltered(r.Context(), query)
-		if err != nil {
-			app.Log.Error("contando músicas (admin)", "error", err)
-		}
-
-		pageInfo := admintpl.SongsPageInfo{
-			Query:   query,
-			PerPage: perPage,
-			Page:    page,
-			Total:   total,
-		}
+		list, pageInfo := loadAdminSongs(r.Context(), app, songsPageFromValues(r.URL.Query()))
+		query := pageInfo.Query
 
 		if isHXRequest(r) {
 			token := ensureCSRFCookie(w, r)
@@ -276,6 +300,27 @@ func handleAdminSongsList(app *App) http.HandlerFunc {
 		token := ensureCSRFCookie(w, r)
 		player := buildPlayerData(r.Context(), app, config.DefaultGenre)
 		render(w, admintpl.SongsList(list, query, token, pageInfo, &player))
+	}
+}
+
+// fillPlayCounts preenche PlaysCount das músicas listadas no admin (a
+// listagem paginada não traz esse dado; ver songs.Store.PlayCounts). Erros só
+// são logados: a tabela cai para zero reproduções.
+func fillPlayCounts(ctx context.Context, app *App, list []models.Song) {
+	if len(list) == 0 {
+		return
+	}
+	ids := make([]int64, len(list))
+	for i, s := range list {
+		ids[i] = s.ID
+	}
+	counts, err := app.Songs.PlayCounts(ctx, ids)
+	if err != nil {
+		app.Log.Error("contando reproduções (admin)", "error", err)
+		return
+	}
+	for i := range list {
+		list[i].PlaysCount = counts[list[i].ID]
 	}
 }
 
@@ -294,13 +339,7 @@ func handleAdminSongEditForm(app *App) http.HandlerFunc {
 			// fragmento do formulário, carregando junto o estado de
 			// busca/paginação da lista (ver songEditQueryString) pra que o
 			// POST de salvar devolva a tabela no mesmo lugar.
-			perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
-			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-			pageInfo := admintpl.SongsPageInfo{
-				Query:   r.URL.Query().Get("q"),
-				PerPage: perPage,
-				Page:    page,
-			}
+			pageInfo := songsPageFromValues(r.URL.Query())
 			render(w, admintpl.SongEditFields(*song, token, pageInfo, true))
 			return
 		}
@@ -359,31 +398,120 @@ func handleAdminSongUpdate(app *App) http.HandlerFunc {
 			// estado de busca/paginação em que o admin estava (ver
 			// songEditQueryString) e dispara o fechamento do <dialog> via
 			// HX-Trigger (ver static/js/admin.js).
-			query := r.FormValue("q")
-			perPage, _ := strconv.Atoi(r.FormValue("per_page"))
-			page, _ := strconv.Atoi(r.FormValue("page"))
-			if page < 1 {
-				page = 1
-			}
-			offset := 0
-			if perPage > 0 {
-				offset = (page - 1) * perPage
-			}
-			list, err := app.Songs.ListPaged(r.Context(), query, perPage, offset)
-			if err != nil {
-				app.Log.Error("listando músicas (admin)", "error", err)
-			}
-			total, err := app.Songs.CountFiltered(r.Context(), query)
-			if err != nil {
-				app.Log.Error("contando músicas (admin)", "error", err)
-			}
-			pageInfo := admintpl.SongsPageInfo{Query: query, PerPage: perPage, Page: page, Total: total}
+			list, pageInfo := loadAdminSongs(r.Context(), app, songsPageFromValues(r.PostForm))
 			token := ensureCSRFCookie(w, r)
 			w.Header().Set("HX-Trigger", "songSaved")
 			render(w, admintpl.SongsTable(list, token, pageInfo))
 			return
 		}
 		http.Redirect(w, r, "/admin/musicas", http.StatusSeeOther)
+	}
+}
+
+// handleAdminSongAudio entrega o arquivo de áudio da música para a prévia
+// do admin (botão sobre a capa em /admin/musicas): toca só no navegador de
+// quem clicou, sem passar pela rádio. http.ServeContent atende Range, então
+// o <audio> consegue avançar/voltar sem baixar o arquivo inteiro.
+func handleAdminSongAudio(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		song, err := app.Songs.GetByID(r.Context(), pathInt64(r, "id"))
+		if err != nil || song == nil {
+			http.NotFound(w, r)
+			return
+		}
+		f, err := os.Open(song.Path)
+		if err != nil {
+			app.Log.Error("abrindo áudio para prévia", "error", err, "path", song.Path)
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		info, err := f.Stat()
+		if err != nil || info.IsDir() {
+			http.NotFound(w, r)
+			return
+		}
+		switch strings.ToLower(filepath.Ext(song.Path)) {
+		case ".mp3":
+			w.Header().Set("Content-Type", "audio/mpeg")
+		case ".ogg":
+			w.Header().Set("Content-Type", "audio/ogg")
+		}
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		http.ServeContent(w, r, filepath.Base(song.Path), info.ModTime(), f)
+	}
+}
+
+// songFieldMaxLen limita título/artista editados direto na tabela.
+const songFieldMaxLen = 200
+
+// handleAdminSongField altera um único campo (título, artista, gênero ou
+// rotação) a partir da edição direta na tabela de /admin/musicas (ver
+// static/js/admin.js) e devolve a música atualizada em JSON, para o JS
+// atualizar a linha sem recarregar a tabela.
+func handleAdminSongField(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := pathInt64(r, "id")
+		if err := r.ParseForm(); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "formulário inválido"})
+			return
+		}
+		field := r.PostFormValue("field")
+		value := strings.Join(strings.Fields(r.PostFormValue("value")), " ")
+
+		switch field {
+		case "title", "artist":
+			if value == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "o campo não pode ficar vazio"})
+				return
+			}
+			if len([]rune(value)) > songFieldMaxLen {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "texto longo demais"})
+				return
+			}
+		case "genre":
+			if !config.IsValidGenre(value) {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "gênero inválido"})
+				return
+			}
+		case "rotation":
+			if _, ok := config.RotationWeights[config.RotationType(value)]; !ok {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "rotação inválida"})
+				return
+			}
+		default:
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "campo inválido"})
+			return
+		}
+
+		if err := app.Songs.UpdateField(r.Context(), id, field, value); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				writeJSON(w, http.StatusNotFound, map[string]string{"error": "música não encontrada"})
+				return
+			}
+			app.Log.Error("atualizando campo da música", "error", err, "field", field)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "erro interno"})
+			return
+		}
+		song, err := app.Songs.GetByID(r.Context(), id)
+		if err != nil || song == nil {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "música não encontrada"})
+			return
+		}
+		if field == "title" || field == "artist" {
+			// Best-effort, como no formulário completo: o banco é a fonte de
+			// verdade; a tag no arquivo é só conveniência.
+			if err := audiofile.WriteTags(song.Path, audiofile.Tags{Title: song.Title, Artist: song.Artist}); err != nil {
+				app.Log.Error("gravando tags no arquivo de áudio", "error", err, "path", song.Path)
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]string{
+			"title":       song.Title,
+			"artist":      song.Artist,
+			"genre":       song.Genre,
+			"genre_label": config.Genre(song.Genre).Label(),
+			"rotation":    song.Rotation,
+		})
 	}
 }
 
@@ -722,20 +850,25 @@ func handleAdminArtistCoverChoose(app *App) http.HandlerFunc {
 
 func handleAdminRequestsList(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		pending, err := app.Requests.ListPending(r.Context())
+		query := strings.TrimSpace(r.URL.Query().Get("q"))
+		pending, err := app.Requests.SearchPending(r.Context(), query)
 		if err != nil {
 			app.Log.Error("listando pedidos (admin)", "error", err)
 		}
 		token := ensureCSRFCookie(w, r)
+		if isHXRequest(r) {
+			render(w, admintpl.RequestsTable(toPendingRows(pending), token, query))
+			return
+		}
 		player := buildPlayerData(r.Context(), app, config.DefaultGenre)
-		render(w, admintpl.RequestsList(toPendingRows(pending), token, &player))
+		render(w, admintpl.RequestsList(toPendingRows(pending), token, query, &player))
 	}
 }
 
 func toPendingRows(pending []requests.PendingRequest) []admintpl.PendingRequestRow {
 	var out []admintpl.PendingRequestRow
 	for _, p := range pending {
-		out = append(out, admintpl.PendingRequestRow{RequestID: p.RequestID, SongTitle: p.Song.Title, SongArtist: p.Song.Artist})
+		out = append(out, admintpl.PendingRequestRow{RequestID: p.RequestID, Position: p.Position, SongTitle: p.Song.Title, SongArtist: p.Song.Artist, SongCover: p.Song.Cover})
 	}
 	return out
 }
@@ -763,21 +896,22 @@ func handleAdminUploadsList(app *App) http.HandlerFunc {
 		if _, ok := uploadStatusValues[status]; status != "" && !ok {
 			status = ""
 		}
+		query := strings.TrimSpace(r.URL.Query().Get("q"))
 		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 		if page < 1 {
 			page = 1
 		}
 
-		list, err := app.Uploads.ListByStatus(r.Context(), status, uploadsPerPage, (page-1)*uploadsPerPage)
+		list, err := app.Uploads.ListByStatus(r.Context(), status, query, uploadsPerPage, (page-1)*uploadsPerPage)
 		if err != nil {
 			app.Log.Error("listando envios (admin)", "error", err)
 		}
-		total, err := app.Uploads.CountByStatus(r.Context(), status)
+		total, err := app.Uploads.CountByStatus(r.Context(), status, query)
 		if err != nil {
 			app.Log.Error("contando envios (admin)", "error", err)
 		}
 
-		pageInfo := admintpl.UploadsPageInfo{Status: status, PerPage: uploadsPerPage, Page: page, Total: total}
+		pageInfo := admintpl.UploadsPageInfo{Status: status, Query: query, PerPage: uploadsPerPage, Page: page, Total: total}
 
 		token := ensureCSRFCookie(w, r)
 		if isHXRequest(r) {
@@ -927,7 +1061,7 @@ func handleAdminUploadReject(app *App) http.HandlerFunc {
 	}
 }
 
-// respondUploadAction devolve o <li> atualizado para os botões Aprovar/Negar
+// respondUploadAction devolve o <tr> atualizado para os botões Aprovar/Negar
 // da lista (htmx, hx-swap="outerHTML") e um redirect simples para a tela de
 // edição, que usa formulários POST comuns.
 func respondUploadAction(app *App, w http.ResponseWriter, r *http.Request, id int64) {
@@ -980,7 +1114,10 @@ func handleAdminUserRoleUpdate(app *App) http.HandlerFunc {
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, "/admin/usuarios", http.StatusSeeOther)
+		// 204 em vez de redirect: o form usa hx-swap="none", e uma página
+		// inteira na resposta faria o htmx processar o hx-preserve do
+		// #player-bar e cortar a música.
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -1116,7 +1253,10 @@ func handleAdminPermissionToggle(app *App) http.HandlerFunc {
 				return
 			}
 		}
-		http.Redirect(w, r, "/admin/permissoes", http.StatusSeeOther)
+		// Só a célula volta (ver admintpl.PermissionCell): redirecionar para a
+		// página inteira faria o htmx mexer no #player-bar e cortar a música.
+		granted := tag.RowsAffected() == 0
+		render(w, admintpl.PermissionCell(rbac.Role(role), rbac.Permission(perm), granted, csrfTokenFromRequest(r)))
 	}
 }
 

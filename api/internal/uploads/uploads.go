@@ -163,16 +163,17 @@ func (s *Store) GetByID(ctx context.Context, id int64) (*models.Upload, error) {
 	return &u, nil
 }
 
-// ListByStatus lista uploads para a tela /admin/envios, opcionalmente
-// filtrados por status (vazio = todos), paginados por created_at desc.
-func (s *Store) ListByStatus(ctx context.Context, status string, limit, offset int) ([]models.Upload, error) {
-	var rows pgx.Rows
-	var err error
-	if status == "" {
-		rows, err = s.pool.Query(ctx, `SELECT `+selectFields+` FROM uploads ORDER BY created_at DESC LIMIT $1 OFFSET $2`, limit, offset)
-	} else {
-		rows, err = s.pool.Query(ctx, `SELECT `+selectFields+` FROM uploads WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`, status, limit, offset)
-	}
+// uploadsFilter é o WHERE comum de ListByStatus e CountByStatus: status
+// vazio = todos; query filtra título/artista ignorando maiúsculas e acentos.
+const uploadsFilter = `WHERE ($1 = '' OR status = $1)
+	AND ($2 = '' OR unaccent(title) ILIKE unaccent('%' || $2 || '%') OR unaccent(artist) ILIKE unaccent('%' || $2 || '%'))`
+
+// ListByStatus lista uploads por status (vazio = todos) e busca em
+// título/artista (vazia = sem filtro), mais recentes primeiro — usado por
+// /admin/envios.
+func (s *Store) ListByStatus(ctx context.Context, status, query string, limit, offset int) ([]models.Upload, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+selectFields+` FROM uploads `+uploadsFilter+`
+		ORDER BY created_at DESC LIMIT $3 OFFSET $4`, status, query, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("listando uploads: %w", err)
 	}
@@ -189,17 +190,11 @@ func (s *Store) ListByStatus(ctx context.Context, status string, limit, offset i
 	return out, rows.Err()
 }
 
-// CountByStatus conta uploads por status (vazio = todos) — usado pela
-// paginação de /admin/envios.
-func (s *Store) CountByStatus(ctx context.Context, status string) (int, error) {
+// CountByStatus conta uploads com o mesmo filtro de ListByStatus — usado
+// pela paginação de /admin/envios.
+func (s *Store) CountByStatus(ctx context.Context, status, query string) (int, error) {
 	var total int
-	var err error
-	if status == "" {
-		err = s.pool.QueryRow(ctx, `SELECT count(*) FROM uploads`).Scan(&total)
-	} else {
-		err = s.pool.QueryRow(ctx, `SELECT count(*) FROM uploads WHERE status = $1`, status).Scan(&total)
-	}
-	if err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM uploads `+uploadsFilter, status, query).Scan(&total); err != nil {
 		return 0, fmt.Errorf("contando uploads: %w", err)
 	}
 	return total, nil

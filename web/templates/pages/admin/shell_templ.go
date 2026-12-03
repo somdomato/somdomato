@@ -50,7 +50,7 @@ func Shell(title string, active string, player *components.PlayerData) templ.Com
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"grid gap-6 md:grid-cols-[180px_1fr]\"><nav hx-boost=\"true\" class=\"space-y-1 text-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"grid gap-6 md:grid-cols-[180px_minmax(0,1fr)]\"><nav hx-boost=\"true\" class=\"space-y-1 text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -98,7 +98,7 @@ func Shell(title string, active string, player *components.PlayerData) templ.Com
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<form method=\"POST\" action=\"/admin/logout\" class=\"pt-3\"><button type=\"submit\" class=\"w-full rounded-lg px-3 py-2 text-left text-red-400 hover:bg-white/5\">Sair</button></form></nav><div hx-boost=\"true\" hx-swap=\"innerHTML show:none\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<form method=\"POST\" action=\"/admin/logout\" class=\"pt-3\"><button type=\"submit\" class=\"w-full rounded-lg px-3 py-2 text-left text-red-400 hover:bg-white/5\">Sair</button></form></nav><div hx-boost=\"true\" hx-swap=\"innerHTML show:none\" class=\"min-w-0\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

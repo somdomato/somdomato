@@ -1,0 +1,28 @@
+[Unit]
+Description=Som do Mato - retransmissão para TikTok LIVE (ffmpeg -> RTMP)
+After=network-online.target icecast2-somdomato.service liquidsoap-somdomato.service
+Wants=network-online.target
+# Wants (não Requires): reiniciar Icecast/Liquidsoap não deve derrubar esta
+# unit em cascata; o ffmpeg reconecta ao mount sozinho ou a unit reinicia.
+Wants=icecast2-somdomato.service
+# Sem limite de reinícios: a chave do TikTok pode expirar ou a live cair, e a
+# unit deve continuar tentando até a chave ser atualizada.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+DynamicUser=true
+EnvironmentFile=/etc/default/somdomato-tiktok
+Environment=LANG=C.UTF-8
+RuntimeDirectory=somdomato-tiktok
+ExecStart=/usr/local/bin/somdomato-tiktok.sh
+Restart=always
+RestartSec=15
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

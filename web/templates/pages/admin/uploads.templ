@@ -11,6 +11,7 @@ import (
 // UploadsPageInfo carrega o estado de filtro/paginação da tela de envios.
 type UploadsPageInfo struct {
 	Status  string // "" = todos
+	Query   string // busca em título/artista ("" = sem filtro)
 	PerPage int
 	Page    int
 	Total   int
@@ -78,13 +79,13 @@ templ statusFilterOption(value, label, current string) {
 func uploadStatusBadgeClass(status string) string {
 	switch status {
 	case "approved":
-		return "bg-emerald-500/20 text-emerald-300"
+		return "bg-emerald-500/10 text-emerald-300 ring-emerald-400/20"
 	case "rejected":
-		return "bg-red-500/20 text-red-300"
+		return "bg-red-500/10 text-red-300 ring-red-400/20"
 	case "evaluating":
-		return "bg-amber-500/20 text-amber-300"
+		return "bg-amber-500/10 text-amber-300 ring-amber-400/20"
 	default:
-		return "bg-neutral-500/20 text-neutral-300"
+		return "bg-white/5 text-neutral-300 ring-white/10"
 	}
 }
 
@@ -174,11 +175,19 @@ templ UploadsList(list []models.Upload, csrfToken string, page UploadsPageInfo, 
 			Faixas baixadas via /enviar ou pelo download automático, aguardando ou já avaliadas pela IA (Groq) antes de entrar no catálogo.
 		</p>
 		@AutoDownloadPanel(auto, csrfToken)
-		<form class="mt-4 flex items-center gap-2 text-sm" hx-get="/admin/envios" hx-target="#uploads-table">
+		<form
+			class="mt-4 flex flex-wrap items-center gap-3 text-sm"
+			hx-get="/admin/envios"
+			hx-target="#uploads-table"
+			hx-trigger="input changed delay:300ms from:input[name=q], change from:select"
+		>
+			<div class="min-w-0 flex-1 basis-56">
+				@searchInput(page.Query, "Buscar envios...")
+			</div>
 			<label class="flex items-center gap-2">
 				Status
 				<span class="relative inline-block">
-					<select name="status" class="appearance-none rounded-lg bg-surface-raised py-1 pl-2 pr-9" hx-get="/admin/envios" hx-target="#uploads-table" hx-trigger="change">
+					<select name="status" class="appearance-none rounded-lg bg-surface-raised py-1 pl-2 pr-9">
 						for _, s := range uploadStatusOrder {
 							@statusFilterOption(s, uploadStatusLabels[s], page.Status)
 						}
@@ -193,72 +202,124 @@ templ UploadsList(list []models.Upload, csrfToken string, page UploadsPageInfo, 
 	}
 }
 
+templ uploadBadges(u models.Upload) {
+	<span class={ tblBadge, uploadStatusBadgeClass(string(u.Status)) }>
+		{ uploadStatusLabels[string(u.Status)] }
+	</span>
+	if u.Auto {
+		<span class={ tblBadge, "bg-sky-500/10 text-sky-300 ring-sky-400/20" } title="Baixada automaticamente pela rádio, não por um usuário">Auto</span>
+	}
+}
+
 templ UploadRow(u models.Upload, csrfToken string) {
-	<li id={ "upload-row-" + itoa64(u.ID) } class="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-		<div class="min-w-0">
-			<div class="flex items-center gap-2">
-				<span class="truncate">{ u.Title } — { u.Artist }</span>
-				<span class={ "shrink-0 rounded-full px-2 py-0.5 text-xs " + uploadStatusBadgeClass(string(u.Status)) }>
-					{ uploadStatusLabels[string(u.Status)] }
+	<tr id={ "upload-row-" + itoa64(u.ID) } class={ tblRow }>
+		<td class={ tblMainTd }>
+			<p class={ tblTitle } title={ u.Title }>{ u.Title }</p>
+			<p class={ tblSub, "md:hidden" }>
+				<span class="truncate">{ u.Artist }</span>
+			</p>
+			<p class={ tblSub, "text-neutral-500" }>
+				<span class="flex shrink-0 items-center gap-1 sm:hidden">
+					@uploadBadges(u)
 				</span>
-				if u.Auto {
-					<span class="shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 text-xs text-sky-300" title="Baixada automaticamente pela rádio, não por um usuário">Automático</span>
+				<span class="shrink-0 tabular-nums lg:hidden">{ fmtDateTime(u.CreatedAt) }</span>
+				if u.AIReason != nil && *u.AIReason != "" {
+					<span class="truncate" title={ *u.AIReason }>{ *u.AIReason }</span>
+				}
+			</p>
+		</td>
+		<td class={ tblTd, "hidden text-neutral-300 md:table-cell" } title={ u.Artist }><div class="max-w-[14rem] truncate">{ u.Artist }</div></td>
+		<td class={ tblTd, "hidden sm:table-cell" }>
+			<span class="flex items-center gap-1">
+				@uploadBadges(u)
+			</span>
+		</td>
+		<td class={ tblTd, "hidden text-xs tabular-nums text-neutral-400 lg:table-cell" }>{ fmtDateTime(u.CreatedAt) }</td>
+		<td class={ tblTd }>
+			<div class="flex items-center justify-end gap-0.5">
+				<a href={ templ.URL("/admin/envios/" + itoa64(u.ID)) } hx-swap="innerHTML show:window:top" title="Editar" aria-label={ "Editar " + u.Title } class={ actionBtn, "hover:bg-white/10 hover:text-white" }>
+					@pencilIcon()
+				</a>
+				if u.Status != "approved" {
+					<form hx-post={ "/admin/envios/" + itoa64(u.ID) + "/aprovar" } hx-target={ "#upload-row-" + itoa64(u.ID) } hx-swap="outerHTML">
+						<input type="hidden" name="csrf_token" value={ csrfToken }/>
+						<button type="submit" title="Aprovar" aria-label={ "Aprovar " + u.Title } class={ actionBtn, "text-brand-300 hover:bg-brand-500/15 hover:text-brand-200" }>
+							@checkIcon()
+						</button>
+					</form>
+				} else {
+					<span class={ actionSlot }></span>
+				}
+				if u.Status != "rejected" {
+					<form hx-post={ "/admin/envios/" + itoa64(u.ID) + "/negar" } hx-target={ "#upload-row-" + itoa64(u.ID) } hx-swap="outerHTML">
+						<input type="hidden" name="csrf_token" value={ csrfToken }/>
+						<button type="submit" title="Negar" aria-label={ "Negar " + u.Title } class={ actionBtn, "text-red-400/80 hover:bg-red-500/15 hover:text-red-300" }>
+							@xIcon()
+						</button>
+					</form>
+				} else {
+					<span class={ actionSlot }></span>
 				}
 			</div>
-			<p class="mt-0.5 text-xs text-neutral-500">{ fmtDateTime(u.CreatedAt) }</p>
-			if u.AIReason != nil && *u.AIReason != "" {
-				<p class="mt-0.5 truncate text-xs text-neutral-500">{ *u.AIReason }</p>
-			}
-		</div>
-		<div class="flex shrink-0 items-center gap-3">
-			<a href={ templ.URL("/admin/envios/" + itoa64(u.ID)) } hx-swap="innerHTML show:window:top" class="text-neutral-300 hover:underline">Editar</a>
-			if u.Status != "approved" {
-				<form hx-post={ "/admin/envios/" + itoa64(u.ID) + "/aprovar" } hx-target={ "#upload-row-" + itoa64(u.ID) } hx-swap="outerHTML">
-					<input type="hidden" name="csrf_token" value={ csrfToken }/>
-					<button type="submit" class="text-brand-300 hover:underline">Aprovar</button>
-				</form>
-			}
-			if u.Status != "rejected" {
-				<form hx-post={ "/admin/envios/" + itoa64(u.ID) + "/negar" } hx-target={ "#upload-row-" + itoa64(u.ID) } hx-swap="outerHTML">
-					<input type="hidden" name="csrf_token" value={ csrfToken }/>
-					<button type="submit" class="text-red-400 hover:underline">Negar</button>
-				</form>
-			}
-		</div>
-	</li>
+		</td>
+	</tr>
 }
 
 templ UploadsTable(list []models.Upload, csrfToken string, page UploadsPageInfo) {
-	<div class="mt-4 text-xs text-neutral-500">{ itoaInt(page.Total) } envio(s)</div>
-	if len(list) == 0 {
-		<p class="mt-4 text-sm text-neutral-500">Nenhum envio encontrado.</p>
-	} else {
-		<ul class="mt-2 divide-y divide-white/5 rounded-lg bg-surface-raised">
-			for _, u := range list {
-				@UploadRow(u, csrfToken)
-			}
-		</ul>
-	}
+	<div class={ tblMeta }>
+		<span>{ itoaInt(page.Total) } envio(s)</span>
+	</div>
+	<div class={ tblWrap }>
+		<table class={ tbl }>
+			<thead class={ tblHead }>
+				<tr>
+					<th class={ tblTh }>Música</th>
+					<th class={ tblTh, "hidden md:table-cell" }>Artista</th>
+					<th class={ tblTh, "hidden sm:table-cell" }>Status</th>
+					<th class={ tblTh, "hidden lg:table-cell" }>Enviado em</th>
+					<th class={ tblTh, "w-px text-right" }><span class="sr-only">Ações</span></th>
+				</tr>
+			</thead>
+			<tbody class={ tblBody }>
+				if len(list) == 0 {
+					<tr>
+						<td colspan="5" class={ tblEmpty }>
+							if page.Query != "" {
+								Nenhum envio encontrado para "{ page.Query }".
+							} else {
+								Nenhum envio encontrado.
+							}
+						</td>
+					</tr>
+				}
+				for _, u := range list {
+					@UploadRow(u, csrfToken)
+				}
+			</tbody>
+		</table>
+	</div>
 	if page.TotalPages() > 1 {
-		<div class="mt-4 flex items-center justify-center gap-3 text-sm">
+		<div class={ pagerWrap }>
 			if page.Page > 1 {
 				<form hx-get="/admin/envios" hx-target="#uploads-table">
 					<input type="hidden" name="status" value={ page.Status }/>
+					<input type="hidden" name="q" value={ page.Query }/>
 					<input type="hidden" name="page" value={ itoaInt(page.Page - 1) }/>
-					<button type="submit" class="rounded-lg bg-surface-raised px-3 py-1 hover:bg-surface-raised/70">Anterior</button>
+					<button type="submit" class={ pagerBtn }>Anterior</button>
 				</form>
 			} else {
-				<span class="rounded-lg px-3 py-1 text-neutral-600">Anterior</span>
+				<span class={ pagerOff }>Anterior</span>
 			}
-			<span class="text-neutral-400">Página { itoaInt(page.Page) } de { itoaInt(page.TotalPages()) }</span>
+			<span class={ pagerInfo }>Página { itoaInt(page.Page) } de { itoaInt(page.TotalPages()) }</span>
 			if page.Page < page.TotalPages() {
 				<form hx-get="/admin/envios" hx-target="#uploads-table">
 					<input type="hidden" name="status" value={ page.Status }/>
+					<input type="hidden" name="q" value={ page.Query }/>
 					<input type="hidden" name="page" value={ itoaInt(page.Page + 1) }/>
-					<button type="submit" class="rounded-lg bg-surface-raised px-3 py-1 hover:bg-surface-raised/70">Próxima</button>
+					<button type="submit" class={ pagerBtn }>Próxima</button>
 				</form>
 			} else {
-				<span class="rounded-lg px-3 py-1 text-neutral-600">Próxima</span>
+				<span class={ pagerOff }>Próxima</span>
 			}
 		</div>
 	}
@@ -269,7 +330,7 @@ templ UploadEdit(u models.Upload, csrfToken string, player *components.PlayerDat
 		<h1 class="text-xl font-bold">Editar envio</h1>
 		<p class="mt-1 text-sm text-neutral-500">
 			Status atual:
-			<span class={ "rounded-full px-2 py-0.5 text-xs " + uploadStatusBadgeClass(string(u.Status)) }>
+			<span class={ tblBadge, uploadStatusBadgeClass(string(u.Status)) }>
 				{ uploadStatusLabels[string(u.Status)] }
 			</span>
 			if u.Auto {

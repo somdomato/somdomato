@@ -205,6 +205,16 @@
   to { opacity: 1; transform: scale(1); }
 }
 
+/* Menu flutuante de gênero/rotação da tabela de músicas do admin (ver
+   static/js/admin.js). */
+@keyframes song-pick-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [role="listbox"][class*="song-pick-in"] { animation: none; }
+}
+
 /* Itens dos blocos "Próximas"/"Últimas"/"Top 10" (ver [data-flip-list] em
    songlist.templ + list-animations.js): quando o SSE troca o conteúdo, cada
    <li> reordenado desliza da posição antiga para a nova (flip-move) e cada

@@ -49,6 +49,9 @@
         postgres_password: "{{ app_env.POSTGRES_PASSWORD }}"
         jwt_secret: "{{ app_env.JWT_SECRET }}"
         radio_internal_token: "{{ app_env.RADIO_INTERNAL_TOKEN }}"
+        super_admin_name: "{{ app_env.SUPER_ADMIN_NAME | default('Super Admin', true) }}"
+        super_admin_email: "{{ app_env.SUPER_ADMIN_EMAIL | default('') }}"
+        super_admin_password: "{{ app_env.SUPER_ADMIN_PASSWORD | default('') }}"
         letsencrypt_email: "{{ app_env.LETSENCRYPT_EMAIL }}"
         cloudflare_api_token: "{{ app_env.CLOUDFLARE_API_TOKEN }}"
         icecast_admin_email: "{{ app_env.ICECAST_ADMIN_EMAIL }}"
@@ -63,6 +66,11 @@
         groq_model: "{{ app_env.GROQ_MODEL | default('openai/gpt-oss-20b') }}"
         # Formato dos arquivos de áudio novos (downloads de /enviar): ogg | mp3.
         audio_format: "{{ app_env.AUDIO_FORMAT | default('ogg') }}"
+        # Opcionais — retransmissão para TikTok LIVE. Sem TIKTOK_STREAM_KEY a
+        # unit somdomato-tiktok fica parada e desabilitada.
+        tiktok_rtmp_url: "{{ app_env.TIKTOK_RTMP_URL | default('') }}"
+        tiktok_stream_key: "{{ app_env.TIKTOK_STREAM_KEY | default('') }}"
+        tiktok_mount: "{{ app_env.TIKTOK_MOUNT | default('geral', true) }}"
       no_log: true
       tags: [always]
 
@@ -159,6 +167,9 @@
           JINGLES_DIR={{ music_dir }}/vinhetas
           JWT_SECRET={{ jwt_secret }}
           RADIO_INTERNAL_TOKEN={{ radio_internal_token }}
+          SUPER_ADMIN_NAME={{ super_admin_name }}
+          SUPER_ADMIN_EMAIL={{ super_admin_email }}
+          SUPER_ADMIN_PASSWORD={{ super_admin_password }}
           ICECAST_STATUS_URL=http://127.0.0.1:8000/status-json.xsl
           STREAM_BASE_URL=https://radio.{{ domain }}
           DEEZER_ARL={{ deezer_arl }}
@@ -460,6 +471,70 @@
       tags: [systemd]
 
     # =========================================================================
+    # TIKTOK LIVE (opcional) — ffmpeg lê um mount do Icecast, gera vídeo
+    # vertical com "tocando agora" e envia por RTMP. A chave do TikTok costuma
+    # mudar a cada live: atualize TIKTOK_STREAM_KEY no .env e rode
+    # `make provision-tags TAGS=tiktok`.
+    # =========================================================================
+    - name: Validar mount da retransmissão TikTok
+      ansible.builtin.assert:
+        that:
+          - tiktok_mount in (radio_genres | map(attribute='mountpoint') | list)
+          - tiktok_rtmp_url | length > 0
+        fail_msg: >-
+          TIKTOK_MOUNT deve ser um destes: {{ radio_genres | map(attribute='mountpoint') | join(', ') }};
+          e TIKTOK_RTMP_URL é obrigatório quando TIKTOK_STREAM_KEY está definido.
+        quiet: true
+      when: tiktok_stream_key | length > 0
+      tags: [tiktok]
+
+    - name: Instalar fontes usadas no vídeo da TikTok LIVE
+      ansible.builtin.apt:
+        name: fonts-dejavu-core
+        state: present
+      tags: [tiktok]
+
+    - name: Copiar script de retransmissão TikTok
+      ansible.builtin.copy:
+        src: usr/local/bin/somdomato-tiktok.sh
+        dest: /usr/local/bin/somdomato-tiktok.sh
+        mode: "0755"
+      notify: Restart TikTok
+      tags: [tiktok]
+
+    - name: Gerar configuração da retransmissão TikTok
+      ansible.builtin.copy:
+        dest: /etc/default/somdomato-tiktok
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          TIKTOK_RTMP_URL={{ tiktok_rtmp_url }}
+          TIKTOK_STREAM_KEY={{ tiktok_stream_key }}
+          TIKTOK_MOUNT={{ tiktok_mount }}
+          TIKTOK_LABEL={{ (radio_genres | selectattr('mountpoint', 'equalto', tiktok_mount) | map(attribute='label') | first) | default('Geral') }}
+          TIKTOK_SITE={{ domain }}
+      no_log: true
+      notify: Restart TikTok
+      tags: [tiktok]
+
+    - name: Copiar unit somdomato-tiktok.service
+      ansible.builtin.copy:
+        src: etc/systemd/system/somdomato-tiktok.service
+        dest: /etc/systemd/system/somdomato-tiktok.service
+        mode: "0644"
+      notify: Restart TikTok
+      tags: [tiktok]
+
+    - name: Habilitar/desabilitar retransmissão TikTok conforme TIKTOK_STREAM_KEY
+      ansible.builtin.systemd:
+        name: somdomato-tiktok.service
+        enabled: "{{ tiktok_stream_key | length > 0 }}"
+        state: "{{ 'started' if tiktok_stream_key | length > 0 else 'stopped' }}"
+        daemon_reload: true
+      tags: [tiktok]
+
+    # =========================================================================
     # DEPLOY (GitHub Actions) — sudo restrito para reiniciar a API
     # =========================================================================
     - name: Liberar sudo NOPASSWD para {{ deploy_user }} reiniciar somdomato-api
@@ -524,3 +599,7 @@
 
     - name: Reload systemd
       ansible.builtin.systemd: { daemon_reload: true }
+
+    - name: Restart TikTok
+      ansible.builtin.systemd: { name: somdomato-tiktok, state: restarted, daemon_reload: true }
+      when: tiktok_stream_key | length > 0

@@ -9,30 +9,23 @@ templ PermissionsList(matrix map[rbac.Role]map[rbac.Permission]bool, csrfToken s
 	@Shell("Permissões", "permissions", player) {
 		<h1 class="text-xl font-bold">Permissões por Papel</h1>
 		<p class="mt-1 text-sm text-neutral-400">Clique numa célula para conceder ou revogar a permissão daquele papel.</p>
-		<div class="mt-4 overflow-x-auto">
-			<table class="w-full text-left text-sm">
-				<thead class="text-xs uppercase text-neutral-500">
+		<div class={ tblWrap }>
+			<table class={ tbl }>
+				<thead class={ tblHead }>
 					<tr>
-						<th class="px-3 py-2">Permissão</th>
+						<th class={ tblTh, "w-full" }>Permissão</th>
 						for _, r := range rbac.AllRoles {
-							<th class="px-3 py-2 text-center">{ rbac.RoleLabels[r] }</th>
+							<th class={ tblTh, "text-center" }>{ rbac.RoleLabels[r] }</th>
 						}
 					</tr>
 				</thead>
-				<tbody class="divide-y divide-white/5">
+				<tbody class={ tblBody }>
 					for _, p := range rbac.AllPermissions {
-						<tr>
-							<td class="px-3 py-2 whitespace-nowrap">{ rbac.PermissionLabels[p] }</td>
+						<tr class={ tblRow }>
+							<td class={ tblTd, "text-neutral-200" }>{ rbac.PermissionLabels[p] }</td>
 							for _, r := range rbac.AllRoles {
-								<td class="px-3 py-2 text-center">
-									<form hx-post={ "/admin/permissoes/" + string(r) + "/" + string(p) + "/alternar" } hx-swap="none">
-										<input type="hidden" name="csrf_token" value={ csrfToken }/>
-										if matrix[r][p] {
-											<button type="submit" title="Concedida — clique para revogar" class="text-lg text-brand-300 hover:text-brand-200">✓</button>
-										} else {
-											<button type="submit" title="Não concedida — clique para conceder" class="text-lg text-neutral-700 hover:text-neutral-400">—</button>
-										}
-									</form>
+								<td class={ tblTd, "text-center" }>
+									@PermissionCell(r, p, matrix[r][p], csrfToken)
 								</td>
 							}
 						</tr>
@@ -41,4 +34,24 @@ templ PermissionsList(matrix map[rbac.Role]map[rbac.Permission]bool, csrfToken s
 			</table>
 		</div>
 	}
+}
+
+// PermissionCell é o botão de uma célula da matriz. O POST de alternar
+// devolve só este fragmento (hx-swap="outerHTML"), nunca a página inteira:
+// com a página inteira na resposta o htmx processa o hx-preserve do
+// #player-bar dela e "rouba" o player vivo para um fragmento descartado,
+// cortando a música.
+templ PermissionCell(r rbac.Role, p rbac.Permission, granted bool, csrfToken string) {
+	<form hx-post={ "/admin/permissoes/" + string(r) + "/" + string(p) + "/alternar" } hx-swap="outerHTML" hx-disabled-elt="find button" class="inline-flex">
+		<input type="hidden" name="csrf_token" value={ csrfToken }/>
+		if granted {
+			<button type="submit" title="Concedida — clique para revogar" aria-label="Concedida — clique para revogar" class="inline-flex h-7 w-7 items-center justify-center text-brand-300 transition hover:text-brand-200 disabled:opacity-50">
+				<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+			</button>
+		} else {
+			<button type="submit" title="Não concedida — clique para conceder" aria-label="Não concedida — clique para conceder" class="inline-flex h-7 w-7 items-center justify-center text-red-400/70 transition hover:text-red-300 disabled:opacity-50">
+				<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+			</button>
+		}
+	</form>
 }

@@ -263,7 +263,6 @@ func customDateValue(f StatsFilter, from bool) string {
 }
 
 // --- Página -----------------------------------------------------------------
-
 templ Stats(data StatsData, player *components.PlayerData) {
 	@Shell("Estatísticas", "stats", player) {
 		<div class="flex flex-wrap items-center justify-between gap-3">
@@ -653,7 +652,6 @@ templ topDays(days []models.DayStat) {
 }
 
 // --- Tabela por página ------------------------------------------------------
-
 templ pagesSection(data StatsData) {
 	<section class="rounded-xl bg-surface-raised p-4">
 		<div class="flex flex-wrap items-end justify-between gap-3">
@@ -782,7 +780,6 @@ templ PagesBody(data StatsData) {
 }
 
 // --- Histórico mensal -------------------------------------------------------
-
 templ monthsSection(data StatsData) {
 	<section class="rounded-xl bg-surface-raised p-4">
 		@chartHeader("Histórico mês a mês", "Todo o histórico, independente do período escolhido. O mês atual é comparado pela projeção no ritmo atual.")

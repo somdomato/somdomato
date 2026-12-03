@@ -144,6 +144,12 @@ type Config struct {
 	JWTSecret          string
 	InternalRadioToken string // header X-Internal-Token exigido pelas rotas /internal/*
 
+	// Super admin inicial: criado no boot se não houver nenhum usuário com
+	// papel super_admin (ver auth.Store.EnsureSuperAdmin). Vazios = não cria.
+	SuperAdminName     string
+	SuperAdminEmail    string
+	SuperAdminPassword string
+
 	// Icecast (para poll de ouvintes)
 	IcecastStatusURL string
 
@@ -184,6 +190,9 @@ func Load() (*Config, error) {
 		JinglesDir:         getEnv("JINGLES_DIR", "/var/music/sdm/vinhetas"),
 		JWTSecret:          os.Getenv("JWT_SECRET"),
 		InternalRadioToken: os.Getenv("RADIO_INTERNAL_TOKEN"),
+		SuperAdminName:     getEnv("SUPER_ADMIN_NAME", "Super Admin"),
+		SuperAdminEmail:    os.Getenv("SUPER_ADMIN_EMAIL"),
+		SuperAdminPassword: os.Getenv("SUPER_ADMIN_PASSWORD"),
 		IcecastStatusURL:   getEnv("ICECAST_STATUS_URL", "http://localhost:8000/status-json.xsl"),
 		LiquidsoapSkipURL:  getEnv("LIQUIDSOAP_SKIP_URL", "http://127.0.0.1:8081/skip"),
 		StreamBaseURL:      getEnv("STREAM_BASE_URL", "https://radio.somdomato.com"),

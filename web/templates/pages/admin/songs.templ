@@ -10,12 +10,65 @@ import (
 	"github.com/somdomato/somdomato/web/templates/components"
 )
 
-// SongsPageInfo carrega o estado de paginação da tela de músicas do admin.
+// SongsPageInfo carrega o estado de paginação/ordenação da tela de músicas
+// do admin.
 type SongsPageInfo struct {
 	Query   string
 	PerPage int // 0 = "Tudo" (sem paginação)
 	Page    int
 	Total   int
+	Sort    string // chave de songs.AdminSortColumns
+	Dir     string // "asc" ou "desc"
+}
+
+// SongsDefaultSort é a ordenação padrão da lista (mais recentes primeiro).
+const SongsDefaultSort = "created"
+
+// SongsDefaultDir é a direção usada ao clicar pela primeira vez numa
+// coluna: texto em ordem alfabética, números/datas do maior para o menor.
+func SongsDefaultDir(sort string) string {
+	switch sort {
+	case "title", "artist", "genre":
+		return "asc"
+	default:
+		return "desc"
+	}
+}
+
+// songsQuery monta a query string da lista com o estado atual, trocando
+// página e ordenação pelos valores informados.
+func songsQuery(p SongsPageInfo, page int, sort, dir string) string {
+	v := url.Values{}
+	v.Set("q", p.Query)
+	v.Set("per_page", strconv.Itoa(p.PerPage))
+	v.Set("page", strconv.Itoa(page))
+	v.Set("sort", sort)
+	v.Set("dir", dir)
+	return v.Encode()
+}
+
+// songsSortURL é o link do cabeçalho de uma coluna: na coluna já ativa,
+// inverte a direção; em outra, usa a direção padrão dela. Volta à página 1.
+func songsSortURL(p SongsPageInfo, key string) string {
+	dir := SongsDefaultDir(key)
+	if p.Sort == key {
+		if p.Dir == "asc" {
+			dir = "desc"
+		} else {
+			dir = "asc"
+		}
+	}
+	return "/admin/musicas?" + songsQuery(p, 1, key, dir)
+}
+
+func songsAriaSort(p SongsPageInfo, key string) string {
+	if p.Sort != key {
+		return "none"
+	}
+	if p.Dir == "asc" {
+		return "ascending"
+	}
+	return "descending"
 }
 
 // TotalPages retorna o número de páginas, ou 1 quando PerPage é 0 ("Tudo").
@@ -33,9 +86,8 @@ func (p SongsPageInfo) TotalPages() int {
 templ SongsList(songsList []models.Song, query, csrfToken string, page SongsPageInfo, player *components.PlayerData) {
 	@Shell("Músicas", "songs", player) {
 		<h1 class="text-xl font-bold">Músicas</h1>
-		<form class="mt-4" hx-get="/admin/musicas" hx-target="#songs-table" hx-trigger="input changed delay:300ms">
-			<input type="search" name="q" value={ query } placeholder="Buscar..."
-				class="w-full rounded-lg bg-surface-raised px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"/>
+		<form class="mt-4" hx-get="/admin/musicas" hx-target="#songs-table" hx-trigger="input changed delay:300ms" hx-include="#songs-state">
+			@searchInput(query, "Buscar...")
 		</form>
 		<div id="songs-table">
 			@SongsTable(songsList, csrfToken, page)
@@ -47,11 +99,7 @@ templ SongsList(songsList []models.Song, query, csrfToken string, page SongsPage
 // para dentro do link "Editar", para que o fragmento do modal (e o POST de
 // salvar) devolvam a tabela na mesma página/posição em que o admin estava.
 func songEditQueryString(page SongsPageInfo) string {
-	v := url.Values{}
-	v.Set("q", page.Query)
-	v.Set("per_page", strconv.Itoa(page.PerPage))
-	v.Set("page", strconv.Itoa(page.Page))
-	return v.Encode()
+	return songsQuery(page, page.Page, page.Sort, page.Dir)
 }
 
 // rotationOptionLabel exibe o peso numérico ao lado do nome da rotação, já
@@ -64,9 +112,6 @@ func rotationOptionLabel(r string) string {
 	}
 	return r + " (peso " + strconv.Itoa(weight) + ")"
 }
-
-// songActionBtn é a base dos botões de ação (ícones) de cada linha da tabela.
-const songActionBtn = "inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
 
 // rotationBadgeClass dá uma cor para cada nível de rotação na tabela, do
 // apagado (inativo) ao mais quente (ultrapesada).
@@ -89,6 +134,27 @@ func rotationBadgeClass(r string) string {
 	}
 }
 
+// songsSortTh é um cabeçalho clicável que ordena a lista pela coluna key.
+templ songsSortTh(p SongsPageInfo, key, class, title string) {
+	<th class={ tblTh, class } title={ title } aria-sort={ songsAriaSort(p, key) }>
+		<button
+			type="button"
+			hx-get={ songsSortURL(p, key) }
+			hx-target="#songs-table"
+			class={ "inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-neutral-200", templ.KV("text-brand-300", p.Sort == key) }
+		>
+			{ children... }
+			if p.Sort == key {
+				if p.Dir == "asc" {
+					<span aria-hidden="true">▲</span>
+				} else {
+					<span aria-hidden="true">▼</span>
+				}
+			}
+		</button>
+	</th>
+}
+
 templ songsPerPageOption(value int, label string, current int) {
 	if value == current {
 		<option value={ itoaInt(value) } selected>{ label }</option>
@@ -97,8 +163,62 @@ templ songsPerPageOption(value int, label string, current int) {
 	}
 }
 
+templ heartIcon(class string) {
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class={ class } aria-hidden="true"><path d="m9.653 16.915-.005-.003-.019-.01a20.759 20.759 0 0 1-1.162-.682 22.045 22.045 0 0 1-2.582-1.9C4.045 12.733 2 10.352 2 7.5a4.5 4.5 0 0 1 8-2.828A4.5 4.5 0 0 1 18 7.5c0 2.852-2.044 5.233-3.885 6.82a22.049 22.049 0 0 1-3.744 2.582l-.019.01-.005.003h-.002a.739.739 0 0 1-.69.001l-.002-.001Z"></path></svg>
+}
+
+templ playIcon(class string) {
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class={ class } aria-hidden="true"><path d="M6.3 2.84A1.5 1.5 0 0 0 4 4.11v11.78a1.5 1.5 0 0 0 2.3 1.27l9.344-5.891a1.5 1.5 0 0 0 0-2.538L6.3 2.841Z"></path></svg>
+}
+
+templ pencilIcon() {
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" aria-hidden="true"><path d="m5.433 13.917 1.262-3.155A4 4 0 0 1 7.58 9.42l6.92-6.918a2.121 2.121 0 0 1 3 3l-6.92 6.918c-.383.383-.84.685-1.343.886l-3.154 1.262a.5.5 0 0 1-.65-.65Z"></path><path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0 0 10 3H4.75A2.75 2.75 0 0 0 2 5.75v9.5A2.75 2.75 0 0 0 4.75 18h9.5A2.75 2.75 0 0 0 17 15.25V10a.75.75 0 0 0-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5Z"></path></svg>
+}
+
+templ trashIcon() {
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" aria-hidden="true"><path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z" clip-rule="evenodd"></path></svg>
+}
+
+templ checkIcon() {
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd"></path></svg>
+}
+
+templ xIcon() {
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"></path></svg>
+}
+
+// songStats é o resumo de curtidas/reproduções mostrado na linha secundária
+// da música no celular, onde as colunas próprias ficam escondidas.
+templ songStats(s models.Song) {
+	<span class="inline-flex shrink-0 items-center gap-2 tabular-nums text-neutral-500">
+		<span class="inline-flex items-center gap-0.5" title="Curtidas">
+			@heartIcon("h-3 w-3 text-rose-400/80")
+			{ itoaInt(s.LikesCount) }
+		</span>
+		<span class="inline-flex items-center gap-0.5" title="Reproduções">
+			@playIcon("h-3 w-3 text-brand-400/80")
+			{ itoaInt(s.PlaysCount) }
+		</span>
+	</span>
+}
+
 templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) {
-	<div class="mt-4 flex items-center justify-between text-xs text-neutral-500">
+	// Estado atual da lista: incluído pela busca (hx-include) para manter
+	// ordenação e tamanho de página, e lido pelo admin.js para salvar em
+	// localStorage.
+	<div
+		id="songs-state"
+		hidden
+		data-per-page={ itoaInt(page.PerPage) }
+		data-page={ itoaInt(page.Page) }
+		data-sort={ page.Sort }
+		data-dir={ page.Dir }
+	>
+		<input type="hidden" name="per_page" value={ itoaInt(page.PerPage) }/>
+		<input type="hidden" name="sort" value={ page.Sort }/>
+		<input type="hidden" name="dir" value={ page.Dir }/>
+	</div>
+	<div class={ tblMeta }>
 		<span>{ itoaInt(page.Total) } música(s)</span>
 		<form
 			hx-get="/admin/musicas"
@@ -107,6 +227,8 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 			class="flex items-center gap-2"
 		>
 			<input type="hidden" name="q" value={ page.Query }/>
+			<input type="hidden" name="sort" value={ page.Sort }/>
+			<input type="hidden" name="dir" value={ page.Dir }/>
 			<label class="flex items-center gap-2">
 				Por página
 				<span class="relative inline-block">
@@ -122,21 +244,38 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 			</label>
 		</form>
 	</div>
-	<div class="mt-2 overflow-x-auto rounded-xl border border-white/10 bg-surface-raised">
-		<table class="w-full text-left text-sm">
-			<thead class="border-b border-white/10 bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+	@songPickTemplates()
+	<div class={ tblWrap }>
+		<table class={ tbl }>
+			<thead class={ tblHead }>
 				<tr>
-					<th class="px-4 py-3">Música</th>
-					<th class="hidden px-4 py-3 md:table-cell">Artista</th>
-					<th class="hidden px-4 py-3 sm:table-cell">Gênero</th>
-					<th class="hidden px-4 py-3 sm:table-cell">Rotação</th>
-					<th class="px-4 py-3 text-right"><span class="sr-only">Ações</span></th>
+					@songsSortTh(page, "title", "", "Ordenar por música") {
+						Música
+					}
+					@songsSortTh(page, "artist", "hidden md:table-cell", "Ordenar por artista") {
+						Artista
+					}
+					@songsSortTh(page, "genre", "hidden lg:table-cell", "Ordenar por gênero") {
+						Gênero
+					}
+					@songsSortTh(page, "rotation", "hidden sm:table-cell", "Ordenar por rotação") {
+						Rotação
+					}
+					@songsSortTh(page, "likes", "hidden w-14 text-center sm:table-cell", "Curtidas") {
+						@heartIcon("h-3 w-3")
+						<span class="sr-only">Curtidas</span>
+					}
+					@songsSortTh(page, "plays", "hidden w-14 text-center sm:table-cell", "Reproduções") {
+						@playIcon("h-3 w-3")
+						<span class="sr-only">Reproduções</span>
+					}
+					<th class={ tblTh, "w-px text-right" }><span class="sr-only">Ações</span></th>
 				</tr>
 			</thead>
-			<tbody class="divide-y divide-white/5">
+			<tbody class={ tblBody }>
 				if len(songsList) == 0 {
 					<tr>
-						<td colspan="5" class="px-4 py-10 text-center text-sm text-neutral-500">
+						<td colspan="7" class={ tblEmpty }>
 							if page.Query != "" {
 								Nenhuma música encontrada para "{ page.Query }".
 							} else {
@@ -146,46 +285,80 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 					</tr>
 				}
 				for _, s := range songsList {
-					<tr id={ "song-row-" + itoa64(s.ID) } class="group transition-colors hover:bg-white/[0.03]">
-						<td class="max-w-0 px-4 py-2.5 md:max-w-xs">
-							<div class="flex min-w-0 items-center gap-3">
-								<span class="cover h-10 w-10 shrink-0 rounded-md ring-1 ring-white/10">
-									<img src={ songCoverSrc(s.Cover) } alt="" loading="lazy" decoding="async"/>
-								</span>
-								<div class="min-w-0">
-									<p class="truncate font-medium text-neutral-100" title={ s.Title }>{ s.Title }</p>
-									<p class="truncate text-xs text-neutral-400 md:hidden">{ s.Artist }</p>
+					<tr id={ "song-row-" + itoa64(s.ID) } data-song-id={ itoa64(s.ID) } class={ tblRow, "data-previewing:bg-brand-500/[0.06]" }>
+						<td class={ tblMainTd }>
+							<div class="flex min-w-0 items-center gap-2.5">
+								@songCoverPreview(s)
+								<div class="min-w-0 flex-1">
+									<p class={ tblTitle }>
+										@songEditable(s, "title", s.Title, "Título")
+									</p>
+									<p class={ tblSub, "md:hidden" }>
+										<span class="min-w-0">
+											@songEditable(s, "artist", s.Artist, "Artista")
+										</span>
+										<span class="sm:hidden">
+											@songStats(s)
+										</span>
+									</p>
 								</div>
 							</div>
 						</td>
-						<td class="hidden max-w-[14rem] truncate px-4 py-2.5 text-neutral-300 md:table-cell" title={ s.Artist }>{ s.Artist }</td>
-						<td class="hidden px-4 py-2.5 sm:table-cell">
-							<span class="inline-flex items-center rounded-md bg-white/5 px-2 py-0.5 text-xs font-medium text-neutral-300 ring-1 ring-inset ring-white/10">
-								{ config.Genre(s.Genre).Label() }
-							</span>
+						<td class={ tblTd, "hidden text-neutral-300 md:table-cell" }>
+							<div class="max-w-[12rem] xl:max-w-[14rem]">
+								@songEditable(s, "artist", s.Artist, "Artista")
+							</div>
 						</td>
-						<td class="hidden px-4 py-2.5 sm:table-cell">
-							<span title={ rotationOptionLabel(s.Rotation) } class={ "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset", rotationBadgeClass(s.Rotation) }>
+						<td class={ tblTd, "hidden lg:table-cell" }>
+							<button
+								type="button"
+								data-song-pick="genre"
+								data-value={ s.Genre }
+								data-tone={ genreBadgeClass }
+								aria-haspopup="listbox"
+								aria-expanded="false"
+								aria-label={ "Gênero de " + s.Title + ": " + config.Genre(s.Genre).Label() }
+								class={ tblBadge, songPickBtn, genreBadgeClass }
+							>
+								<span data-pick-label class="truncate">{ config.Genre(s.Genre).Label() }</span>
+								@chevronIcon()
+							</button>
+						</td>
+						<td class={ tblTd, "hidden sm:table-cell" }>
+							<button
+								type="button"
+								data-song-pick="rotation"
+								data-value={ s.Rotation }
+								data-tone={ rotationBadgeClass(s.Rotation) }
+								aria-haspopup="listbox"
+								aria-expanded="false"
+								aria-label={ "Rotação de " + s.Title + ": " + s.Rotation }
+								title={ rotationOptionLabel(s.Rotation) }
+								class={ tblBadge, songPickBtn, rotationBadgeClass(s.Rotation) }
+							>
 								<span class="h-1.5 w-1.5 rounded-full bg-current opacity-80"></span>
-								{ s.Rotation }
-							</span>
+								<span data-pick-label>{ s.Rotation }</span>
+								@chevronIcon()
+							</button>
 						</td>
-						<td class="px-4 py-2.5">
-							<div class="flex items-center justify-end gap-1">
+						<td class={ tblTd, "hidden text-center tabular-nums text-neutral-300 sm:table-cell" }>{ itoaInt(s.LikesCount) }</td>
+						<td class={ tblTd, "hidden text-center tabular-nums text-neutral-300 sm:table-cell" }>{ itoaInt(s.PlaysCount) }</td>
+						<td class={ tblTd }>
+							<div class="flex items-center justify-end gap-0.5">
 								<button
 									type="button"
 									hx-get={ "/admin/musicas/" + itoa64(s.ID) + "?" + songEditQueryString(page) }
 									hx-target="#song-edit-dialog-content"
 									title="Editar"
 									aria-label={ "Editar " + s.Title }
-									class={ songActionBtn, "hover:bg-white/10 hover:text-white" }
+									class={ actionBtn, "hover:bg-white/10 hover:text-white" }
 								>
-									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="m5.433 13.917 1.262-3.155A4 4 0 0 1 7.58 9.42l6.92-6.918a2.121 2.121 0 0 1 3 3l-6.92 6.918c-.383.383-.84.685-1.343.886l-3.154 1.262a.5.5 0 0 1-.65-.65Z"></path><path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0 0 10 3H4.75A2.75 2.75 0 0 0 2 5.75v9.5A2.75 2.75 0 0 0 4.75 18h9.5A2.75 2.75 0 0 0 17 15.25V10a.75.75 0 0 0-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5Z"></path></svg>
+									@pencilIcon()
 								</button>
 								<form hx-post={ "/admin/musicas/" + itoa64(s.ID) + "/tocar" } hx-swap="none">
 									<input type="hidden" name="csrf_token" value={ csrfToken }/>
-									<button type="submit" title="Tocar agora" aria-label={ "Tocar " + s.Title } class={ songActionBtn, "text-brand-300 hover:bg-brand-500/15 hover:text-brand-200" }>
-										<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M6.3 2.84A1.5 1.5 0 0 0 4 4.11v11.78a1.5 1.5 0 0 0 2.3 1.27l9.344-5.891a1.5 1.5 0 0 0 0-2.538L6.3 2.841Z"></path></svg>
+									<button type="submit" title="Tocar agora" aria-label={ "Tocar " + s.Title } class={ actionBtn, "text-brand-300 hover:bg-brand-500/15 hover:text-brand-200" }>
+										@playIcon("h-4 w-4")
 									</button>
 								</form>
 								<form
@@ -195,8 +368,8 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 									hx-confirm={ "Apagar \"" + s.Title + "\" — " + s.Artist + "? O arquivo de áudio também será removido do disco." }
 								>
 									<input type="hidden" name="csrf_token" value={ csrfToken }/>
-									<button type="submit" title="Excluir" aria-label={ "Excluir " + s.Title } class={ songActionBtn, "text-red-400/80 hover:bg-red-500/15 hover:text-red-300" }>
-										<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z" clip-rule="evenodd"></path></svg>
+									<button type="submit" title="Excluir" aria-label={ "Excluir " + s.Title } class={ actionBtn, "text-red-400/80 hover:bg-red-500/15 hover:text-red-300" }>
+										@trashIcon()
 									</button>
 								</form>
 							</div>
@@ -207,27 +380,31 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 		</table>
 	</div>
 	if page.PerPage > 0 && page.TotalPages() > 1 {
-		<div class="mt-4 flex items-center justify-center gap-3 text-sm">
+		<div class={ pagerWrap }>
 			if page.Page > 1 {
 				<form hx-get="/admin/musicas" hx-target="#songs-table">
 					<input type="hidden" name="q" value={ page.Query }/>
 					<input type="hidden" name="per_page" value={ itoaInt(page.PerPage) }/>
 					<input type="hidden" name="page" value={ itoaInt(page.Page - 1) }/>
-					<button type="submit" class="rounded-lg bg-surface-raised px-3 py-1 hover:bg-surface-raised/70">Anterior</button>
+					<input type="hidden" name="sort" value={ page.Sort }/>
+					<input type="hidden" name="dir" value={ page.Dir }/>
+					<button type="submit" class={ pagerBtn }>Anterior</button>
 				</form>
 			} else {
-				<span class="rounded-lg px-3 py-1 text-neutral-600">Anterior</span>
+				<span class={ pagerOff }>Anterior</span>
 			}
-			<span class="text-neutral-400">Página { itoaInt(page.Page) } de { itoaInt(page.TotalPages()) }</span>
+			<span class={ pagerInfo }>Página { itoaInt(page.Page) } de { itoaInt(page.TotalPages()) }</span>
 			if page.Page < page.TotalPages() {
 				<form hx-get="/admin/musicas" hx-target="#songs-table">
 					<input type="hidden" name="q" value={ page.Query }/>
 					<input type="hidden" name="per_page" value={ itoaInt(page.PerPage) }/>
 					<input type="hidden" name="page" value={ itoaInt(page.Page + 1) }/>
-					<button type="submit" class="rounded-lg bg-surface-raised px-3 py-1 hover:bg-surface-raised/70">Próxima</button>
+					<input type="hidden" name="sort" value={ page.Sort }/>
+					<input type="hidden" name="dir" value={ page.Dir }/>
+					<button type="submit" class={ pagerBtn }>Próxima</button>
 				</form>
 			} else {
-				<span class="rounded-lg px-3 py-1 text-neutral-600">Próxima</span>
+				<span class={ pagerOff }>Próxima</span>
 			}
 		</div>
 	}
@@ -299,6 +476,8 @@ templ SongEditFields(s models.Song, csrfToken string, page SongsPageInfo, inModa
 			<input type="hidden" name="q" value={ page.Query }/>
 			<input type="hidden" name="per_page" value={ strconv.Itoa(page.PerPage) }/>
 			<input type="hidden" name="page" value={ strconv.Itoa(page.Page) }/>
+			<input type="hidden" name="sort" value={ page.Sort }/>
+			<input type="hidden" name="dir" value={ page.Dir }/>
 			@songEditFormBody(s, csrfToken, true)
 		</form>
 	} else {
@@ -410,3 +589,94 @@ templ songEditFormBody(s models.Song, csrfToken string, inModal bool) {
 		<button type="submit" class="mt-6 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-500">Salvar alterações</button>
 	}
 }
+
+// Classes dos controles de edição direta na tabela (ver static/js/admin.js).
+const (
+	// songPickBtn transforma o badge de gênero/rotação num botão que abre o
+	// menu de opções.
+	songPickBtn = "max-w-[9rem] cursor-pointer select-none transition hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 aria-expanded:ring-brand-500/60 data-saving:animate-pulse data-saving:pointer-events-none"
+	// genreBadgeClass é o tom neutro do badge de gênero.
+	genreBadgeClass = "bg-white/5 text-neutral-300 ring-white/10"
+	// songEditableClass é o texto editável (contenteditable) de título e
+	// artista: parece texto comum, ganha um contorno suave no hover e vira
+	// um campo de verdade no foco (quebrando linha em vez de cortar).
+	songEditableClass = "-mx-1 inline-block max-w-full cursor-text truncate rounded px-1 align-top outline-none transition hover:bg-white/5 hover:ring-1 hover:ring-inset hover:ring-white/10 focus:whitespace-normal focus:break-words focus:bg-surface focus:text-neutral-100 focus:ring-1 focus:ring-inset focus:ring-brand-500/60 data-saving:opacity-60 data-error:ring-1 data-error:ring-red-500/70"
+)
+
+// songEditable é um título/artista editável direto na tabela: Enter ou sair
+// do campo salva, Esc desfaz (ver static/js/admin.js).
+templ songEditable(s models.Song, field, value, label string) {
+	<span
+		data-song-edit={ field }
+		contenteditable="plaintext-only"
+		spellcheck="false"
+		role="textbox"
+		aria-label={ label + " — clique para editar" }
+		title={ value }
+		class={ songEditableClass }
+	>{ value }</span>
+}
+
+// songCoverPreview é a capa da linha com o botão de prévia por cima: aparece
+// ao passar o mouse (sempre visível em telas de toque) e toca a música só
+// no navegador de quem clicou (GET /admin/musicas/{id}/audio).
+templ songCoverPreview(s models.Song) {
+	<span class="group/cover relative shrink-0">
+		<span class={ tblCover }>
+			<img src={ songCoverSrc(s.Cover) } alt="" loading="lazy" decoding="async"/>
+		</span>
+		<button
+			type="button"
+			data-song-preview={ "/admin/musicas/" + itoa64(s.ID) + "/audio" }
+			aria-pressed="false"
+			aria-label={ "Ouvir prévia de " + s.Title }
+			title="Ouvir prévia (só para você)"
+			class="absolute inset-0 flex items-center justify-center overflow-hidden rounded-md bg-black/55 text-white opacity-0 ring-1 ring-inset ring-white/10 backdrop-blur-[1px] transition group-hover/cover:opacity-100 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-brand-400 pointer-coarse:bg-black/35 pointer-coarse:opacity-100 aria-pressed:bg-black/45 aria-pressed:opacity-100"
+		>
+			<svg data-icon-play xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 drop-shadow" aria-hidden="true"><path d="M6.3 2.84A1.5 1.5 0 0 0 4 4.11v11.78a1.5 1.5 0 0 0 2.3 1.27l9.344-5.891a1.5 1.5 0 0 0 0-2.538L6.3 2.841Z"></path></svg>
+			<svg data-icon-pause xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="hidden h-4 w-4 drop-shadow" aria-hidden="true"><path d="M5.75 3a.75.75 0 0 0-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 0 0 .75-.75V3.75A.75.75 0 0 0 7.25 3h-1.5ZM12.75 3a.75.75 0 0 0-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 0 0 .75-.75V3.75a.75.75 0 0 0-.75-.75h-1.5Z"></path></svg>
+			<svg data-icon-loading xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="hidden h-4 w-4 animate-spin" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"></circle><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>
+			<span data-preview-progress class="absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-brand-400"></span>
+		</button>
+	</span>
+}
+
+templ chevronIcon() {
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="-mr-0.5 h-3 w-3 shrink-0 opacity-60" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"></path></svg>
+}
+
+// songPickTemplates são as opções dos menus de gênero e rotação. O JS clona
+// o <template> num menu flutuante preso ao <body> (position: fixed), para
+// que ele nunca fique cortado pela rolagem da tabela nem por baixo de
+// outros elementos da página.
+templ songPickTemplates() {
+	<template id="song-pick-genre">
+		for _, g := range config.AllGenres {
+			<button type="button" role="option" data-value={ string(g) } data-label={ g.Label() } data-tone={ genreBadgeClass } class={ songPickOption }>
+				<span class="h-1.5 w-1.5 rounded-full bg-neutral-500"></span>
+				<span class="flex-1">{ g.Label() }</span>
+				<span data-pick-check class="text-brand-300">
+					@checkIcon()
+				</span>
+			</button>
+		}
+	</template>
+	<template id="song-pick-rotation">
+		for _, r := range []string{"inativo", "ultraleve", "leve", "normal", "pesado", "ultrapesada"} {
+			<button type="button" role="option" data-value={ r } data-label={ r } data-title={ rotationOptionLabel(r) } data-tone={ rotationBadgeClass(r) } class={ songPickOption }>
+				<span class={ tblBadge, rotationBadgeClass(r) }>
+					<span class="h-1.5 w-1.5 rounded-full bg-current opacity-80"></span>
+					{ r }
+				</span>
+				<span class="flex-1 text-right text-[11px] tabular-nums text-neutral-500">peso { strconv.Itoa(config.RotationWeights[config.RotationType(r)]) }</span>
+				<span data-pick-check class="text-brand-300">
+					@checkIcon()
+				</span>
+			</button>
+		}
+	</template>
+}
+
+// songPickOption é cada item do menu de gênero/rotação; o item atual ganha
+// aria-selected (destaque + ✓).
+const songPickOption = "group/opt flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-neutral-200 outline-none transition hover:bg-white/[0.06] focus-visible:bg-white/[0.08] aria-selected:bg-brand-500/10 aria-selected:text-white [&:not([aria-selected=true])_[data-pick-check]]:invisible"

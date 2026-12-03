@@ -1,0 +1,29 @@
+package admin
+
+// searchInput é o campo de busca das listas do admin (/admin/musicas,
+// /admin/pedidos, /admin/envios), com um botão "limpar" dentro dele. O
+// botão some com o campo vazio (peer-placeholder-shown) e o clique é
+// tratado em static/js/admin.js ([data-search-clear]), que dispara "input"
+// para o htmx do <form> em volta refazer a busca. A busca em si ignora
+// maiúsculas e acentos no servidor (unaccent + ILIKE).
+templ searchInput(value, placeholder string) {
+	<div class="relative">
+		<input
+			type="search"
+			name="q"
+			value={ value }
+			placeholder={ placeholder }
+			autocomplete="off"
+			class="peer w-full rounded-lg bg-surface-raised py-2 pl-4 pr-10 text-sm outline-none focus:ring-2 focus:ring-brand-500 [&::-webkit-search-cancel-button]:appearance-none"
+		/>
+		<button
+			type="button"
+			data-search-clear
+			title="Limpar busca"
+			aria-label="Limpar busca"
+			class="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-neutral-300 transition hover:bg-white/20 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 peer-placeholder-shown:hidden"
+		>
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-3.5 w-3.5" aria-hidden="true"><path d="M5.28 4.22a.75.75 0 0 0-1.06 1.06L6.94 8l-2.72 2.72a.75.75 0 1 0 1.06 1.06L8 9.06l2.72 2.72a.75.75 0 1 0 1.06-1.06L9.06 8l2.72-2.72a.75.75 0 0 0-1.06-1.06L8 6.94 5.28 4.22Z"></path></svg>
+		</button>
+	</div>
+}

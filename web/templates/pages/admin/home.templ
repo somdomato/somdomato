@@ -47,7 +47,6 @@ templ HomeSettings(p HomeSettingsPage, player *components.PlayerData) {
 		if p.Error != "" {
 			<p class="mt-3 text-sm text-red-400">{ p.Error }</p>
 		}
-
 		<form method="POST" action="/admin/pagina-inicial/exibicao" class="mt-4 rounded-xl bg-surface-raised p-4 text-sm ring-1 ring-white/5 sm:p-5">
 			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
 			<h2 class="font-semibold">Exibição</h2>
@@ -58,13 +57,19 @@ templ HomeSettings(p HomeSettingsPage, player *components.PlayerData) {
 			<div class="mt-4 flex flex-wrap items-end gap-3">
 				<label>
 					Tempo de cada banner (segundos)
-					<input type="number" name="interval_seconds" min={ itoaInt(p.MinInterval) } max={ itoaInt(p.MaxInterval) } value={ itoaInt(p.IntervalSeconds) } required
-						class="mt-1 block w-24 rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-white/10"/>
+					<input
+						type="number"
+						name="interval_seconds"
+						min={ itoaInt(p.MinInterval) }
+						max={ itoaInt(p.MaxInterval) }
+						value={ itoaInt(p.IntervalSeconds) }
+						required
+						class="mt-1 block w-24 rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-white/10"
+					/>
 				</label>
 				<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Salvar</button>
 			</div>
 		</form>
-
 		<section id="banners" class="mt-8 scroll-mt-24">
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<h2 class="text-lg font-bold">Banners</h2>
@@ -75,7 +80,6 @@ templ HomeSettings(p HomeSettingsPage, player *components.PlayerData) {
 			<p class="mt-1 text-xs text-neutral-500">
 				A moldura do slider segue a proporção do primeiro banner; imagens com outra proporção aparecem inteiras, sobre um fundo desfocado delas mesmas — nada é esticado nem cortado. Para o melhor resultado use a mesma proporção em todos (ex.: 1920×600). JPEG e PNG são otimizados para WebP automaticamente.
 			</p>
-
 			<form method="POST" action="/admin/banners/enviar" enctype="multipart/form-data" class="mt-4">
 				<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
 				<label class="group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-white/10 bg-surface-raised/50 px-4 py-6 text-center text-sm transition hover:border-brand-500/50 hover:bg-surface-raised">
@@ -88,14 +92,19 @@ templ HomeSettings(p HomeSettingsPage, player *components.PlayerData) {
 					</span>
 					<span class="font-semibold text-neutral-200">Escolher imagens</span>
 					<span class="text-xs text-neutral-500">JPEG, PNG, WebP ou GIF · mín. 200px · até 10MB cada, 40MB por envio</span>
-					<input type="file" name="files" multiple required accept="image/jpeg,image/png,image/webp,image/gif"
-						class="mt-1 block max-w-full text-xs text-neutral-400 file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-neutral-100"/>
+					<input
+						type="file"
+						name="files"
+						multiple
+						required
+						accept="image/jpeg,image/png,image/webp,image/gif"
+						class="mt-1 block max-w-full text-xs text-neutral-400 file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-neutral-100"
+					/>
 				</label>
 				<div class="mt-2 flex justify-end">
 					<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Enviar</button>
 				</div>
 			</form>
-
 			if len(p.Banners) == 0 {
 				<p class="mt-6 text-sm text-neutral-400">Nenhum banner enviado ainda. Sem banners ativos, o slider não aparece na home.</p>
 			} else {
@@ -144,13 +153,26 @@ templ bannerCard(b BannerItem, i, total int, csrf string) {
 			<input type="hidden" name="csrf_token" value={ csrf }/>
 			<label class="block">
 				<span class="text-xs text-neutral-400">Descrição (texto alternativo)</span>
-				<input type="text" name="title" value={ b.Title } maxlength="140" placeholder="Ex.: Show de sábado no Parque"
-					class="mt-1 block w-full rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-white/10"/>
+				<input
+					type="text"
+					name="title"
+					value={ b.Title }
+					maxlength="140"
+					placeholder="Ex.: Show de sábado no Parque"
+					class="mt-1 block w-full rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-white/10"
+				/>
 			</label>
 			<label class="block">
 				<span class="text-xs text-neutral-400">Link ao clicar (opcional)</span>
-				<input type="text" name="link_url" value={ b.LinkURL } maxlength="500" inputmode="url" placeholder="https://… ou /pedidos"
-					class="mt-1 block w-full rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-white/10"/>
+				<input
+					type="text"
+					name="link_url"
+					value={ b.LinkURL }
+					maxlength="500"
+					inputmode="url"
+					placeholder="https://… ou /pedidos"
+					class="mt-1 block w-full rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-white/10"
+				/>
 			</label>
 			<div class="flex justify-end">
 				<button type="submit" class="rounded-lg bg-white/5 px-3 py-1.5 text-sm font-semibold text-neutral-100 ring-1 ring-inset ring-white/10 hover:bg-white/10">Salvar dados</button>
@@ -190,8 +212,13 @@ templ bannerMoveButton(id int64, dir, label, glyph string, disabled bool, csrf s
 	<form method="POST" action={ templ.SafeURL("/admin/banners/" + itoa64(id) + "/mover") }>
 		<input type="hidden" name="csrf_token" value={ csrf }/>
 		<input type="hidden" name="dir" value={ dir }/>
-		<button type="submit" title={ label } aria-label={ label } disabled?={ disabled }
-			class="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-300 ring-1 ring-inset ring-white/10 hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-30">
+		<button
+			type="submit"
+			title={ label }
+			aria-label={ label }
+			disabled?={ disabled }
+			class="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-300 ring-1 ring-inset ring-white/10 hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+		>
 			{ glyph }
 		</button>
 	</form>

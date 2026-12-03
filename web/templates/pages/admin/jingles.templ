@@ -66,7 +66,6 @@ templ JinglesList(p JinglesPage, player *components.PlayerData) {
 		if p.Error != "" {
 			<p class="mt-3 text-sm text-red-400">{ p.Error }</p>
 		}
-
 		if p.Commercial != nil {
 			@commercialSettingsForm(*p.Commercial, p.CSRFToken)
 		} else {
@@ -74,23 +73,32 @@ templ JinglesList(p JinglesPage, player *components.PlayerData) {
 				<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
 				<label class="text-sm">
 					Intervalo (músicas entre vinhetas)
-					<input type="number" min="1" name="interval" value={ itoaInt(p.Interval) }
-						class="mt-1 block w-24 rounded-lg bg-surface-raised px-3 py-2"/>
+					<input
+						type="number"
+						min="1"
+						name="interval"
+						value={ itoaInt(p.Interval) }
+						class="mt-1 block w-24 rounded-lg bg-surface-raised px-3 py-2"
+					/>
 				</label>
 				<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white">Salvar</button>
 			</form>
 		}
-
 		<form method="POST" action={ templ.SafeURL(p.BasePath + "/enviar") } enctype="multipart/form-data" class="mt-6 flex flex-wrap items-end gap-2">
 			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
 			<label class="text-sm">
 				Enviar arquivos (MP3 ou OGG, até 50MB por envio)
-				<input type="file" name="files" multiple required accept=".mp3,.ogg,audio/mpeg,audio/ogg"
-					class="mt-1 block text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-surface-raised file:px-3 file:py-2 file:text-neutral-100"/>
+				<input
+					type="file"
+					name="files"
+					multiple
+					required
+					accept=".mp3,.ogg,audio/mpeg,audio/ogg"
+					class="mt-1 block text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-surface-raised file:px-3 file:py-2 file:text-neutral-100"
+				/>
 			</label>
 			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white">Enviar</button>
 		</form>
-
 		if len(p.Items) == 0 {
 			<p class="mt-6 text-sm text-neutral-400">Nenhum arquivo enviado ainda.</p>
 		} else {
@@ -146,15 +154,29 @@ templ commercialSettingsForm(c CommercialConfig, csrfToken string) {
 			<label class="flex flex-wrap items-center gap-2">
 				<input type="radio" name="mode" value="songs" class="accent-brand-500" checked?={ c.Mode == "songs" }/>
 				A cada
-				<input type="number" name="every_songs" min="1" max={ itoaInt(c.MaxSongs) } value={ itoaInt(c.EverySongs) } required
-					class="w-20 rounded-lg bg-surface-raised/70 px-2 py-1 ring-1 ring-white/10"/>
+				<input
+					type="number"
+					name="every_songs"
+					min="1"
+					max={ itoaInt(c.MaxSongs) }
+					value={ itoaInt(c.EverySongs) }
+					required
+					class="w-20 rounded-lg bg-surface-raised/70 px-2 py-1 ring-1 ring-white/10"
+				/>
 				músicas
 			</label>
 			<label class="flex flex-wrap items-center gap-2">
 				<input type="radio" name="mode" value="minutes" class="accent-brand-500" checked?={ c.Mode == "minutes" }/>
 				A cada
-				<input type="number" name="every_minutes" min="1" max={ itoaInt(c.MaxMinutes) } value={ itoaInt(c.EveryMinutes) } required
-					class="w-20 rounded-lg bg-surface-raised/70 px-2 py-1 ring-1 ring-white/10"/>
+				<input
+					type="number"
+					name="every_minutes"
+					min="1"
+					max={ itoaInt(c.MaxMinutes) }
+					value={ itoaInt(c.EveryMinutes) }
+					required
+					class="w-20 rounded-lg bg-surface-raised/70 px-2 py-1 ring-1 ring-white/10"
+				/>
 				minutos
 			</label>
 			<p class="text-xs text-neutral-500">No modo por minutos, o comercial entra no fim da música em andamento.</p>
@@ -174,27 +196,26 @@ templ commercialSettingsForm(c CommercialConfig, csrfToken string) {
 			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white">Salvar</button>
 		</div>
 	</form>
-
 	<h2 class="mt-6 text-sm font-semibold">Situação por rádio</h2>
-	<div class="mt-2 overflow-x-auto">
-		<table class="w-full text-left text-sm">
-			<thead class="text-xs text-neutral-500">
+	<div class={ tblWrap }>
+		<table class={ tbl }>
+			<thead class={ tblHead }>
 				<tr>
-					<th class="px-3 py-1 font-normal">Rádio</th>
-					<th class="px-3 py-1 font-normal">Músicas desde o último</th>
-					<th class="px-3 py-1 font-normal">Minutos desde o último</th>
-					<th class="px-3 py-1 font-normal">Último comercial</th>
+					<th class={ tblTh }>Rádio</th>
+					<th class={ tblTh, tblNum } title="Músicas desde o último comercial">Músicas</th>
+					<th class={ tblTh, tblNum } title="Minutos desde o último comercial">Minutos</th>
+					<th class={ tblTh, "hidden sm:table-cell" }>Último comercial</th>
 				</tr>
 			</thead>
-			<tbody class="divide-y divide-white/5">
+			<tbody class={ tblBody }>
 				for _, s := range c.Streams {
-					<tr>
-						<td class="px-3 py-1">{ s.Label }</td>
-						<td class="px-3 py-1">{ itoaInt(s.SongsSince) }</td>
-						<td class="px-3 py-1">{ itoaInt(s.MinutesSince) }</td>
-						<td class="px-3 py-1">
+					<tr class={ tblRow }>
+						<td class={ tblTd, "text-neutral-100" }>{ s.Label }</td>
+						<td class={ tblTd, tblNum, "text-neutral-300" }>{ itoaInt(s.SongsSince) }</td>
+						<td class={ tblTd, tblNum, "text-neutral-300" }>{ itoaInt(s.MinutesSince) }</td>
+						<td class={ tblMainTd, "hidden text-neutral-300 sm:table-cell" }>
 							if s.LastTitle != "" {
-								{ s.LastTitle }
+								<p class="truncate" title={ s.LastTitle }>{ s.LastTitle }</p>
 							} else {
 								<span class="text-neutral-500">—</span>
 							}

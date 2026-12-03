@@ -140,3 +140,36 @@ func HasPermission(perms []string, want rbac.Permission) bool {
 	}
 	return false
 }
+
+// --- Bootstrap --------------------------------------------------------
+
+// EnsureSuperAdmin cria um usuário super_admin com os dados informados se
+// ainda não existir nenhum. Roda a cada boot e é idempotente: com um
+// super_admin já cadastrado (ou o e-mail já usado por outro usuário) não
+// faz nada. Retorna true quando criou o usuário.
+func (s *Store) EnsureSuperAdmin(ctx context.Context, name, email, password string) (bool, error) {
+	var exists bool
+	if err := s.pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM users WHERE role = $1)`, string(rbac.RoleSuperAdmin)).Scan(&exists); err != nil {
+		return false, fmt.Errorf("verificando super_admin: %w", err)
+	}
+	if exists {
+		return false, nil
+	}
+
+	hash, err := HashPassword(password)
+	if err != nil {
+		return false, err
+	}
+	// O WHERE NOT EXISTS repete a checagem na mesma instrução para não
+	// criar dois super_admins se dois processos subirem ao mesmo tempo.
+	tag, err := s.pool.Exec(ctx, `
+		INSERT INTO users (name, email, password_hash, role)
+		SELECT $1, $2, $3, $4
+		WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = $4)
+		ON CONFLICT (email) DO NOTHING`, name, email, hash, string(rbac.RoleSuperAdmin))
+	if err != nil {
+		return false, fmt.Errorf("criando super_admin: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}

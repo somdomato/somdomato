@@ -57,6 +57,8 @@ func main() {
 	}
 	defer pool.Close()
 
+	ensureSuperAdmin(ctx, cfg, auth.NewStore(pool), log)
+
 	protectionsStore := protections.NewStore(pool)
 	queueStore := queue.NewStore(pool, protectionsStore)
 	hub := sse.NewHub()
@@ -166,4 +168,22 @@ func newOggTranscoder(cfg *config.Config, log *slog.Logger) *audiofile.Transcode
 		return nil
 	}
 	return t
+}
+
+// ensureSuperAdmin garante que exista ao menos um super_admin, criando-o a
+// partir de SUPER_ADMIN_* quando a tabela não tiver nenhum. Falha aqui não
+// derruba o boot: o resto da rádio funciona sem painel.
+func ensureSuperAdmin(ctx context.Context, cfg *config.Config, store *auth.Store, log *slog.Logger) {
+	if cfg.SuperAdminEmail == "" || cfg.SuperAdminPassword == "" {
+		log.Warn("SUPER_ADMIN_EMAIL/SUPER_ADMIN_PASSWORD não configurados — super admin inicial não será criado")
+		return
+	}
+	created, err := store.EnsureSuperAdmin(ctx, cfg.SuperAdminName, cfg.SuperAdminEmail, cfg.SuperAdminPassword)
+	if err != nil {
+		log.Error("garantindo super admin inicial", "error", err)
+		return
+	}
+	if created {
+		log.Info("super admin inicial criado", "email", cfg.SuperAdminEmail)
+	}
 }

@@ -6,28 +6,81 @@ import "github.com/somdomato/somdomato/web/templates/components"
 // evita que o template (pacote não-internal) precise importar
 // api/internal/requests.
 type PendingRequestRow struct {
-	RequestID   int64
-	SongTitle   string
-	SongArtist  string
+	RequestID  int64
+	Position   int // posição na fila completa, mesmo com a lista filtrada
+	SongTitle  string
+	SongArtist string
+	SongCover  string
 }
 
-templ RequestsList(pending []PendingRequestRow, csrfToken string, player *components.PlayerData) {
+templ RequestsList(pending []PendingRequestRow, csrfToken, query string, player *components.PlayerData) {
 	@Shell("Pedidos", "requests", player) {
 		<h1 class="text-xl font-bold">Fila de pedidos</h1>
-		if len(pending) == 0 {
-			<p class="mt-4 text-sm text-neutral-500">Nenhum pedido pendente.</p>
-		} else {
-			<ul class="mt-4 divide-y divide-white/5 rounded-lg bg-surface-raised">
-				for _, r := range pending {
-					<li class="flex items-center justify-between px-4 py-2 text-sm">
-						<span>{ r.SongTitle } — { r.SongArtist }</span>
-						<form hx-post={ "/admin/pedidos/" + itoa64(r.RequestID) + "/remover" } hx-target="closest li" hx-swap="outerHTML">
-							<input type="hidden" name="csrf_token" value={ csrfToken }/>
-							<button type="submit" class="text-red-400 hover:underline">Remover</button>
-						</form>
-					</li>
-				}
-			</ul>
-		}
+		<form class="mt-4" hx-get="/admin/pedidos" hx-target="#requests-table" hx-trigger="input changed delay:300ms">
+			@searchInput(query, "Buscar na fila...")
+		</form>
+		<div id="requests-table">
+			@RequestsTable(pending, csrfToken, query)
+		</div>
 	}
+}
+
+templ RequestsTable(pending []PendingRequestRow, csrfToken, query string) {
+	<div class={ tblMeta }>
+		<span>{ itoaInt(len(pending)) } pedido(s) pendente(s)</span>
+	</div>
+	<div class={ tblWrap }>
+		<table class={ tbl }>
+			<thead class={ tblHead }>
+				<tr>
+					<th class={ tblTh, tblNum, "w-px" }>#</th>
+					<th class={ tblTh }>Música</th>
+					<th class={ tblTh, "hidden md:table-cell" }>Artista</th>
+					<th class={ tblTh, "w-px text-right" }><span class="sr-only">Ações</span></th>
+				</tr>
+			</thead>
+			<tbody class={ tblBody }>
+				if len(pending) == 0 {
+					<tr>
+						<td colspan="4" class={ tblEmpty }>
+							if query != "" {
+								Nenhum pedido encontrado para "{ query }".
+							} else {
+								Nenhum pedido pendente.
+							}
+						</td>
+					</tr>
+				}
+				for _, r := range pending {
+					<tr class={ tblRow }>
+						<td class={ tblTd, tblNum, "text-xs text-neutral-500" }>{ itoaInt(r.Position) }</td>
+						<td class={ tblMainTd }>
+							<div class="flex min-w-0 items-center gap-2.5">
+								<span class={ tblCover }>
+									<img src={ songCoverSrc(r.SongCover) } alt="" loading="lazy" decoding="async"/>
+								</span>
+								<div class="min-w-0 flex-1">
+									<p class={ tblTitle } title={ r.SongTitle }>{ r.SongTitle }</p>
+									<p class={ tblSub, "md:hidden" }>
+										<span class="truncate">{ r.SongArtist }</span>
+									</p>
+								</div>
+							</div>
+						</td>
+						<td class={ tblTd, "hidden text-neutral-300 md:table-cell" } title={ r.SongArtist }><div class="max-w-[14rem] truncate">{ r.SongArtist }</div></td>
+						<td class={ tblTd }>
+							<div class="flex items-center justify-end gap-0.5">
+								<form hx-post={ "/admin/pedidos/" + itoa64(r.RequestID) + "/remover" } hx-target="closest tr" hx-swap="outerHTML">
+									<input type="hidden" name="csrf_token" value={ csrfToken }/>
+									<button type="submit" title="Remover da fila" aria-label={ "Remover pedido " + r.SongTitle } class={ actionBtn, "text-red-400/80 hover:bg-red-500/15 hover:text-red-300" }>
+										@trashIcon()
+									</button>
+								</form>
+							</div>
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
 }

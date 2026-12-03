@@ -74,16 +74,30 @@ func (s *Store) Remove(ctx context.Context, requestID int64) error {
 
 type PendingRequest struct {
 	RequestID int64
-	Song      models.Song
+	// Position é a posição do pedido na fila completa (1 = próximo), mesmo
+	// quando a lista vem filtrada por SearchPending.
+	Position int
+	Song     models.Song
 }
 
 func (s *Store) ListPending(ctx context.Context) ([]PendingRequest, error) {
+	return s.SearchPending(ctx, "")
+}
+
+// SearchPending lista os pedidos pendentes cuja música tem `query` no
+// título ou no artista, ignorando maiúsculas e acentos ("voce" encontra
+// "Você"); query vazia devolve a fila inteira.
+func (s *Store) SearchPending(ctx context.Context, query string) ([]PendingRequest, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT r.id, s.id, s.title, s.artist, `+cover.FallbackSQL+`, s.path
-		FROM requests r
-		JOIN songs s ON s.id = r.song_id
-		LEFT JOIN artist_covers ac ON ac.artist_name = s.artist
-		ORDER BY r."order" ASC, r.created_at ASC`)
+		SELECT id, position, song_id, title, artist, cover, path FROM (
+			SELECT r.id, row_number() OVER (ORDER BY r."order" ASC, r.created_at ASC) AS position,
+			       s.id AS song_id, s.title, s.artist, `+cover.FallbackSQL+` AS cover, s.path
+			FROM requests r
+			JOIN songs s ON s.id = r.song_id
+			LEFT JOIN artist_covers ac ON ac.artist_name = s.artist
+		) q
+		WHERE $1 = '' OR unaccent(title) ILIKE unaccent('%' || $1 || '%') OR unaccent(artist) ILIKE unaccent('%' || $1 || '%')
+		ORDER BY position`, query)
 	if err != nil {
 		return nil, fmt.Errorf("listando pedidos pendentes: %w", err)
 	}
@@ -92,7 +106,7 @@ func (s *Store) ListPending(ctx context.Context) ([]PendingRequest, error) {
 	var out []PendingRequest
 	for rows.Next() {
 		var p PendingRequest
-		if err := rows.Scan(&p.RequestID, &p.Song.ID, &p.Song.Title, &p.Song.Artist, &p.Song.Cover, &p.Song.Path); err != nil {
+		if err := rows.Scan(&p.RequestID, &p.Position, &p.Song.ID, &p.Song.Title, &p.Song.Artist, &p.Song.Cover, &p.Song.Path); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

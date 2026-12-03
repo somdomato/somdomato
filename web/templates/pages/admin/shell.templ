@@ -13,7 +13,7 @@ import (
 // painel.
 templ Shell(title string, active string, player *components.PlayerData) {
 	@templates.Layout("Admin · "+title, player, true) {
-		<div class="grid gap-6 md:grid-cols-[180px_1fr]">
+		<div class="grid gap-6 md:grid-cols-[180px_minmax(0,1fr)]">
 			<nav hx-boost="true" class="space-y-1 text-sm">
 				@navLink("/admin", "Painel", active == "dashboard")
 				@navLink("/admin/musicas", "Músicas", active == "songs")
@@ -34,7 +34,7 @@ templ Shell(title string, active string, player *components.PlayerData) {
 			// via hx-boost: a resposta troca só o <body> e o #player-bar
 			// (hx-preserve) fica intacto, então a música não para ao salvar.
 			// show:none mantém a rolagem onde estava em vez de pular pro topo.
-			<div hx-boost="true" hx-swap="innerHTML show:none">
+			<div hx-boost="true" hx-swap="innerHTML show:none" class="min-w-0">
 				{ children... }
 			</div>
 		</div>

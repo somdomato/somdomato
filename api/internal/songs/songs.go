@@ -354,13 +354,37 @@ func (s *Store) RenameArtist(ctx context.Context, oldName, newName string) error
 	return nil
 }
 
-// ListPaged é usado pela tela de administração de músicas. limit <= 0
+// AdminSortColumns mapeia as chaves de ordenação aceitas na tela de admin
+// de músicas para a expressão SQL correspondente. Só chaves daqui chegam ao
+// ORDER BY (nunca texto vindo da requisição).
+var AdminSortColumns = map[string]string{
+	"title":  "lower(s.title)",
+	"artist": "lower(s.artist)",
+	"genre":  "s.genre",
+	"rotation": `CASE s.rotation WHEN 'inativo' THEN 0 WHEN 'ultraleve' THEN 1 WHEN 'leve' THEN 2
+		WHEN 'normal' THEN 3 WHEN 'pesado' THEN 4 WHEN 'ultrapesada' THEN 5 ELSE 6 END`,
+	"likes":   "s.likes_count",
+	"plays":   "(SELECT count(*) FROM queue_entries q WHERE q.song_id = s.id AND q.status = 'played')",
+	"created": "s.created_at",
+}
+
+// ListPaged é usado pela tela de administração de músicas. A busca ignora
+// maiúsculas e acentos ("voce" encontra "Você"). limit <= 0
 // significa "sem limite" (retorna todos os resultados a partir de offset).
-func (s *Store) ListPaged(ctx context.Context, query string, limit, offset int) ([]models.Song, error) {
+// sort é uma chave de AdminSortColumns (inválida = "created"); desc inverte.
+func (s *Store) ListPaged(ctx context.Context, query, sort string, desc bool, limit, offset int) ([]models.Song, error) {
+	expr, ok := AdminSortColumns[sort]
+	if !ok {
+		expr = AdminSortColumns["created"]
+	}
+	dir := "ASC"
+	if desc {
+		dir = "DESC"
+	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+selectFields+` `+selectFrom+`
-		WHERE $1 = '' OR s.title ILIKE '%' || $1 || '%' OR s.artist ILIKE '%' || $1 || '%'
-		ORDER BY s.created_at DESC LIMIT NULLIF($2, 0) OFFSET $3`, query, limit, offset)
+		WHERE $1 = '' OR unaccent(s.title) ILIKE unaccent('%' || $1 || '%') OR unaccent(s.artist) ILIKE unaccent('%' || $1 || '%')
+		ORDER BY `+expr+` `+dir+`, s.id `+dir+` LIMIT NULLIF($2, 0) OFFSET $3`, query, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("listando músicas (admin): %w", err)
 	}
@@ -374,7 +398,7 @@ func (s *Store) CountFiltered(ctx context.Context, query string) (int, error) {
 	var total int
 	err := s.pool.QueryRow(ctx, `
 		SELECT count(*) FROM songs
-		WHERE $1 = '' OR title ILIKE '%' || $1 || '%' OR artist ILIKE '%' || $1 || '%'`, query).Scan(&total)
+		WHERE $1 = '' OR unaccent(title) ILIKE unaccent('%' || $1 || '%') OR unaccent(artist) ILIKE unaccent('%' || $1 || '%')`, query).Scan(&total)
 	if err != nil {
 		return 0, fmt.Errorf("contando músicas (admin): %w", err)
 	}
@@ -409,6 +433,34 @@ func (s *Store) Update(ctx context.Context, id int64, in UpdateInput) error {
 		WHERE id = $8`, in.Title, in.Artist, in.Genre, in.Rotation, in.TimeSlots, in.AllowedInGeneral, in.Path, id)
 	if err != nil {
 		return fmt.Errorf("atualizando música: %w", err)
+	}
+	return nil
+}
+
+// InlineFields são as colunas que o admin pode alterar uma a uma direto na
+// tabela de /admin/musicas (ver UpdateField). O nome da coluna vem sempre
+// deste mapa, nunca da requisição, então pode ir direto no SQL.
+var InlineFields = map[string]string{
+	"title":    "title",
+	"artist":   "artist",
+	"genre":    "genre",
+	"rotation": "rotation",
+}
+
+// UpdateField altera só uma coluna da música (ver InlineFields). Diferente
+// de Update, não reescreve as demais colunas: duas edições simultâneas em
+// campos diferentes da mesma música não se sobrescrevem.
+func (s *Store) UpdateField(ctx context.Context, id int64, field, value string) error {
+	col, ok := InlineFields[field]
+	if !ok {
+		return fmt.Errorf("campo inválido: %q", field)
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE songs SET `+col+` = $1 WHERE id = $2`, value, id)
+	if err != nil {
+		return fmt.Errorf("atualizando %s da música: %w", field, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
 	}
 	return nil
 }
