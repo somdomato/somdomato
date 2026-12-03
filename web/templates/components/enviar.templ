@@ -35,7 +35,7 @@ templ EnviarResultRow(item EnviarSearchItem, csrfToken string) {
 			<p class="truncate text-sm font-medium">{ item.Title }</p>
 			<p class="truncate text-xs text-neutral-400">{ item.Artist } · { formatDuration(item.Duration) }</p>
 		</div>
-		<form hx-post="/enviar/baixar" hx-target={ "#track-" + item.ID } hx-swap="outerHTML">
+		<form hx-post="/enviar/baixar" hx-target="closest li" hx-swap="outerHTML">
 			<input type="hidden" name="track_id" value={ item.ID }/>
 			<input type="hidden" name="title" value={ item.Title }/>
 			<input type="hidden" name="artist" value={ item.Artist }/>

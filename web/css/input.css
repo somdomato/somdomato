@@ -295,6 +295,64 @@ dialog[data-modal][open] {
   overflow: hidden;
 }
 
+/* Modais de Pedidos/Enviar (pedidosModal/enviarModal em layout.templ):
+   altura fixa para o modal não "pular" conforme os resultados da busca
+   chegam, entrada suave e, em telas pequenas, bottom sheet ocupando a
+   largura toda (o espaço abaixo do header com player é curto demais para
+   uma busca com lista de resultados). */
+dialog[data-modal].modal-tall {
+  height: min(var(--modal-max-h, 80vh), 42rem);
+}
+dialog[data-modal-sheet][open] {
+  animation: modal-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+dialog[data-modal-sheet][open]::backdrop {
+  animation: modal-fade 220ms ease-out;
+}
+html:has(dialog[data-modal-sheet][open]) {
+  overflow: hidden;
+}
+@keyframes modal-pop {
+  from { opacity: 0; transform: translate(-50%, -47%) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@keyframes modal-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (max-width: 639px) {
+  dialog[data-modal][data-modal-sheet] {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-width: 100%;
+    height: 90dvh;
+    max-height: 90dvh;
+    border-bottom: 0;
+    border-radius: 1rem 1rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  dialog[data-modal-sheet][open] {
+    animation-name: modal-sheet-up;
+    animation-duration: 280ms;
+  }
+  dialog[data-modal-sheet] .modal-grabber {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[data-modal-sheet][open],
+  dialog[data-modal-sheet][open]::backdrop {
+    animation: none;
+  }
+}
+
 /* Chat recolhível (<details> em components/chat.templ): abre/fecha com
    altura animada onde há suporte a ::details-content + interpolate-size
    (Chromium 131+); nos demais navegadores o corpo só aparece com fade. */

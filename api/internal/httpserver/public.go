@@ -26,6 +26,7 @@ var songVoteLimiter = newIPRateLimiter(20, time.Minute)
 func registerPublicRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("GET /{$}", handleHome(app))
 	mux.HandleFunc("GET /pedidos", handlePedidos(app))
+	mux.HandleFunc("GET /pedidos/modal", handlePedidosModal(app))
 	mux.HandleFunc("GET /pedidos/buscar", handlePedidosBuscar(app))
 	mux.HandleFunc("POST /pedidos/solicitar", withRateLimit(publicRequestLimiter, requireCSRF(handlePedidosSolicitar(app))))
 	mux.HandleFunc("GET /artistas", handleArtistas(app))
@@ -302,17 +303,35 @@ func handlePedidos(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		trackPageView(app, w, r, r.URL.Path)
 		token := ensureCSRFCookie(w, r)
-		pending, _ := app.Requests.ListPending(r.Context())
-
-		var pendingItems []components.SongListItem
-		for _, p := range pending {
-			pendingItems = append(pendingItems, components.SongListItem{ID: p.Song.ID, Title: p.Song.Title, Artist: p.Song.Artist, Cover: p.Song.Cover})
-		}
-
 		render(w, pages.Pedidos(pages.PedidosData{
-			Player: buildPlayerData(r.Context(), app, config.DefaultGenre), CSRFToken: token, Pending: pendingItems, IsAdmin: isAdminRequest(app, r),
+			Player: buildPlayerData(r.Context(), app, config.DefaultGenre), CSRFToken: token, Pending: pendingRequestItems(r.Context(), app), IsAdmin: isAdminRequest(app, r),
 		}))
 	}
+}
+
+// handlePedidosModal devolve só o painel de pedidos (sem layout) para o
+// modal aberto pelo menu — rota paralela a GET /pedidos. Conta como visita
+// a "/pedidos" nas estatísticas, já que é a mesma funcionalidade.
+func handlePedidosModal(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if redirectNonHTMXModal(w, r, "/pedidos") {
+			return
+		}
+		trackPageView(app, w, r, "/pedidos")
+		token := ensureCSRFCookie(w, r)
+		render(w, components.PedidosPanel(components.PedidosPanelData{
+			IDPrefix: "pedidos-modal", CSRFToken: token, Pending: pendingRequestItems(r.Context(), app),
+		}))
+	}
+}
+
+func pendingRequestItems(ctx context.Context, app *App) []components.SongListItem {
+	pending, _ := app.Requests.ListPending(ctx)
+	var items []components.SongListItem
+	for _, p := range pending {
+		items = append(items, components.SongListItem{ID: p.Song.ID, Title: p.Song.Title, Artist: p.Song.Artist, Cover: p.Song.Cover})
+	}
+	return items
 }
 
 func handlePedidosBuscar(app *App) http.HandlerFunc {

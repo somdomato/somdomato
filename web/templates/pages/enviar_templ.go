@@ -22,23 +22,8 @@ type EnviarData struct {
 	IsAdmin   bool
 }
 
-// enviarSearchTrigger dispara a busca assim que a página carrega quando o
-// campo já vem preenchido (deep link de /pedidos com "?q=" — ver
-// SearchNoResults em components/songlist.templ), além dos triggers normais
-// de digitação. O "delay" é o debounce: só busca após 500ms sem digitar
-// (cada busca pode virar dezenas de consultas de gênero no Deezer).
-func enviarSearchTrigger(query string) string {
-	if query == "" {
-		return "input changed delay:500ms, search"
-	}
-	return "load, input changed delay:500ms, search"
-}
-
-// Enviar: a busca pode levar alguns segundos (cada página dispara consultas
-// de gênero no Deezer, espaçadas pelo throttle), então o hx-indicator do
-// formulário marca com .htmx-request o próprio formulário (spinner no
-// campo), #search-status (mensagem "Buscando…") e #search-results
-// (resultados antigos esmaecidos) enquanto a requisição está em andamento.
+// Enviar é a versão em página de components.EnviarPanel — o mesmo painel
+// também abre em modal pelo menu (ver templates/layout.templ).
 func Enviar(data EnviarData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -68,43 +53,13 @@ func Enviar(data EnviarData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"text-xl font-bold\">Manda tua música pra rádio</h1><p class=\"mt-1 text-sm text-neutral-400\">Busque na internet e peça o download. Toda música passa por uma avaliação automática antes de entrar no ar — pode levar alguns minutos.</p><form id=\"enviar-search-form\" class=\"group relative mt-4\" hx-get=\"/enviar/buscar\" hx-target=\"#search-results\" hx-trigger=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"text-xl font-bold\">Manda tua música pra rádio</h1><p class=\"mt-1 mb-4 text-sm text-neutral-400\">Busque na internet e peça o download. Toda música passa por uma avaliação automática antes de entrar no ar — pode levar alguns minutos.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(enviarSearchTrigger(data.Query)).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/pages/enviar.templ`, Line: 46, Col: 47}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" hx-sync=\"this:replace\" hx-indicator=\"#enviar-search-form, #search-status, #search-results\" onsubmit=\"event.preventDefault()\"><input type=\"search\" name=\"q\" value=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(data.Query).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/pages/enviar.templ`, Line: 54, Col: 22}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" placeholder=\"Buscar por título ou artista...\" class=\"w-full rounded-lg bg-surface-raised py-2 pl-4 pr-10 text-sm outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer\"> <svg class=\"pointer-events-none absolute right-3 top-1/2 hidden h-4 w-4 -translate-y-1/2 animate-spin text-brand-300 group-[.htmx-request]:block\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-6.219-8.56\"></path></svg></form><p id=\"search-status\" class=\"mt-3 hidden items-center gap-2 px-1 text-sm text-neutral-400 [&.htmx-request]:flex\" role=\"status\" aria-live=\"polite\"><svg class=\"h-4 w-4 animate-spin text-brand-300\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-6.219-8.56\"></path></svg> Buscando músicas… isso pode levar alguns segundos.</p><ul id=\"search-results\" class=\"mt-3 divide-y divide-white/5 rounded-lg bg-surface-raised transition-opacity [&.htmx-request]:opacity-50\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			for _, item := range data.Results {
-				templ_7745c5c3_Err = components.EnviarResultRow(item, data.CSRFToken).Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</ul>")
+			templ_7745c5c3_Err = components.EnviarPanel(components.EnviarPanelData{
+				IDPrefix: "enviar", CSRFToken: data.CSRFToken, Query: data.Query, Results: data.Results,
+			}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

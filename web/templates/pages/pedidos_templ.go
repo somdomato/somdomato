@@ -23,6 +23,8 @@ type PedidosData struct {
 	IsAdmin   bool
 }
 
+// Pedidos é a versão em página de components.PedidosPanel — o mesmo painel
+// também abre em modal pelo menu (ver templates/layout.templ).
 func Pedidos(data PedidosData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -52,34 +54,13 @@ func Pedidos(data PedidosData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"text-xl font-bold\">Peça sua música</h1><p class=\"mt-1 text-sm text-neutral-400\">Vale só para a rádio Geral.</p><form class=\"mt-4\" hx-get=\"/pedidos/buscar\" hx-target=\"#search-results\" hx-trigger=\"input changed delay:300ms, search\" onsubmit=\"event.preventDefault()\"><input type=\"search\" name=\"q\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"text-xl font-bold\">Peça sua música</h1><p class=\"mt-1 mb-4 text-sm text-neutral-400\">Vale só para a rádio Geral.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(data.Query).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/pages/pedidos.templ`, Line: 26, Col: 22}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" placeholder=\"Buscar por título ou artista...\" class=\"w-full rounded-lg bg-surface-raised px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500\"></form><ul id=\"search-results\" class=\"mt-3 divide-y divide-white/5 rounded-lg bg-surface-raised\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			for _, item := range data.Results {
-				templ_7745c5c3_Err = components.SearchResultRow(item, data.CSRFToken).Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</ul>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = components.SongList("Fila de pedidos", data.Pending, "Nenhum pedido pendente no momento.").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.PedidosPanel(components.PedidosPanelData{
+				IDPrefix: "pedidos", CSRFToken: data.CSRFToken, Query: data.Query, Results: data.Results, Pending: data.Pending,
+			}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

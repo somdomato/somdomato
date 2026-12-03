@@ -447,7 +447,7 @@ func Header(player *components.PlayerData, isAdmin bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" alt=\"Som do Mato\" class=\"h-8 w-auto sm:h-10\"> <span class=\"text-lg md:text-2xl font-bold\">Som do Mato</span></a><nav class=\"scrollbar-hide flex w-full max-w-full justify-center gap-4 overflow-x-auto whitespace-nowrap text-sm font-medium text-neutral-300 sm:w-auto sm:justify-start sm:gap-4 sm:text-sm sm:font-normal\"><a href=\"/\" class=\"hover:text-brand-300\">Início</a> <a href=\"/pedidos\" class=\"hover:text-brand-300\">Pedidos</a> <a href=\"/enviar\" class=\"hover:text-brand-300\">Enviar música</a> <a href=\"/artistas\" class=\"hover:text-brand-300\">Artistas</a> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" alt=\"Som do Mato\" class=\"h-8 w-auto sm:h-10\"> <span class=\"text-lg md:text-2xl font-bold\">Som do Mato</span></a><nav class=\"scrollbar-hide flex w-full max-w-full justify-center gap-4 overflow-x-auto whitespace-nowrap text-sm font-medium text-neutral-300 sm:w-auto sm:justify-start sm:gap-4 sm:text-sm sm:font-normal\"><a href=\"/\" class=\"hover:text-brand-300\">Início</a> <a href=\"/pedidos\" data-modal-link=\"pedidos-modal\" class=\"hover:text-brand-300\">Pedidos</a> <a href=\"/enviar\" data-modal-link=\"enviar-modal\" class=\"hover:text-brand-300\">Enviar música</a> <a href=\"/artistas\" class=\"hover:text-brand-300\">Artistas</a> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -578,7 +578,7 @@ func Footer() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "\" alt=\"Som do Mato\" class=\"h-8 w-auto\"> <span class=\"text-lg font-bold text-neutral-100\">Som do Mato</span></a><p class=\"max-w-xs text-sm leading-relaxed text-neutral-400\">A rádio sertaneja da galera. Peça sua música, descubra novos artistas e ouça o melhor do sertanejo, 24 horas por dia.</p><div class=\"mt-1 flex items-center gap-3\"><a href=\"https://facebook.com/somdomato\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Facebook\" class=\"flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M13.5 21v-7.5H16l.4-3H13.5V8.4c0-.87.24-1.46 1.5-1.46H16.5V4.35C16.24 4.31 15.32 4.24 14.24 4.24c-2.24 0-3.78 1.37-3.78 3.88V10.5H8v3H10.46V21h3.04z\"></path></svg></a> <a href=\"https://x.com/radiosomdomato\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"X\" class=\"flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M18.9 3H21.6l-5.9 6.75L22.6 21h-5.4l-4.24-5.55L8.1 21H5.4l6.3-7.2L5.4 3h5.53l3.83 5.07L18.9 3zm-.95 16.2h1.5L8.1 4.7H6.5l11.45 14.5z\"></path></svg></a></div></div><div class=\"flex flex-col gap-3\"><h3 class=\"text-sm font-semibold uppercase tracking-wider text-neutral-200\">Navegar</h3><nav class=\"flex flex-col gap-2 text-sm text-neutral-400\"><a href=\"/\" class=\"transition hover:text-brand-300\">Início</a> <a href=\"/pedidos\" class=\"transition hover:text-brand-300\">Pedidos</a> <a href=\"/enviar\" class=\"transition hover:text-brand-300\">Enviar música</a> <a href=\"/artistas\" class=\"transition hover:text-brand-300\">Artistas</a></nav></div><div class=\"flex flex-col gap-3\"><h3 class=\"text-sm font-semibold uppercase tracking-wider text-neutral-200\">Comunidade</h3><nav class=\"flex flex-col gap-2 text-sm text-neutral-400\"><a href=\"/enviar\" class=\"transition hover:text-brand-300\">Envie sua música</a> <a href=\"/pedidos\" class=\"transition hover:text-brand-300\">Faça um pedido</a> <a href=\"/artistas\" class=\"transition hover:text-brand-300\">Descubra artistas</a></nav></div><div class=\"flex flex-col gap-3\"><h3 class=\"text-sm font-semibold uppercase tracking-wider text-neutral-200\">Sobre</h3><nav class=\"flex flex-col gap-2 text-sm text-neutral-400\"><button type=\"button\" data-modal-open=\"terms-modal\" class=\"text-left transition hover:text-brand-300\">Termos de uso</button> <button type=\"button\" data-modal-open=\"privacy-modal\" class=\"text-left transition hover:text-brand-300\">Privacidade</button> <button type=\"button\" data-modal-open=\"contact-modal\" class=\"text-left transition hover:text-brand-300\">Contato</button></nav></div></div><div class=\"border-t border-white/10\"><div class=\"mx-auto flex max-w-5xl flex-col-reverse items-center gap-2 px-4 py-5 text-xs text-neutral-500 sm:flex-row sm:justify-between\"><span>&copy; 2011-")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "\" alt=\"Som do Mato\" class=\"h-8 w-auto\"> <span class=\"text-lg font-bold text-neutral-100\">Som do Mato</span></a><p class=\"max-w-xs text-sm leading-relaxed text-neutral-400\">A rádio sertaneja da galera. Peça sua música, descubra novos artistas e ouça o melhor do sertanejo, 24 horas por dia.</p><div class=\"mt-1 flex items-center gap-3\"><a href=\"https://facebook.com/somdomato\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Facebook\" class=\"flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M13.5 21v-7.5H16l.4-3H13.5V8.4c0-.87.24-1.46 1.5-1.46H16.5V4.35C16.24 4.31 15.32 4.24 14.24 4.24c-2.24 0-3.78 1.37-3.78 3.88V10.5H8v3H10.46V21h3.04z\"></path></svg></a> <a href=\"https://x.com/radiosomdomato\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"X\" class=\"flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M18.9 3H21.6l-5.9 6.75L22.6 21h-5.4l-4.24-5.55L8.1 21H5.4l6.3-7.2L5.4 3h5.53l3.83 5.07L18.9 3zm-.95 16.2h1.5L8.1 4.7H6.5l11.45 14.5z\"></path></svg></a></div></div><div class=\"flex flex-col gap-3\"><h3 class=\"text-sm font-semibold uppercase tracking-wider text-neutral-200\">Navegar</h3><nav class=\"flex flex-col gap-2 text-sm text-neutral-400\"><a href=\"/\" class=\"transition hover:text-brand-300\">Início</a> <a href=\"/pedidos\" data-modal-link=\"pedidos-modal\" class=\"transition hover:text-brand-300\">Pedidos</a> <a href=\"/enviar\" data-modal-link=\"enviar-modal\" class=\"transition hover:text-brand-300\">Enviar música</a> <a href=\"/artistas\" class=\"transition hover:text-brand-300\">Artistas</a></nav></div><div class=\"flex flex-col gap-3\"><h3 class=\"text-sm font-semibold uppercase tracking-wider text-neutral-200\">Comunidade</h3><nav class=\"flex flex-col gap-2 text-sm text-neutral-400\"><a href=\"/enviar\" data-modal-link=\"enviar-modal\" class=\"transition hover:text-brand-300\">Envie sua música</a> <a href=\"/pedidos\" data-modal-link=\"pedidos-modal\" class=\"transition hover:text-brand-300\">Faça um pedido</a> <a href=\"/artistas\" class=\"transition hover:text-brand-300\">Descubra artistas</a></nav></div><div class=\"flex flex-col gap-3\"><h3 class=\"text-sm font-semibold uppercase tracking-wider text-neutral-200\">Sobre</h3><nav class=\"flex flex-col gap-2 text-sm text-neutral-400\"><button type=\"button\" data-modal-open=\"terms-modal\" class=\"text-left transition hover:text-brand-300\">Termos de uso</button> <button type=\"button\" data-modal-open=\"privacy-modal\" class=\"text-left transition hover:text-brand-300\">Privacidade</button> <button type=\"button\" data-modal-open=\"contact-modal\" class=\"text-left transition hover:text-brand-300\">Contato</button></nav></div></div><div class=\"border-t border-white/10\"><div class=\"mx-auto flex max-w-5xl flex-col-reverse items-center gap-2 px-4 py-5 text-xs text-neutral-500 sm:flex-row sm:justify-between\"><span>&copy; 2011-")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -607,6 +607,14 @@ func Footer() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templ_7745c5c3_Err = pedidosModal().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = enviarModal().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<script src=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -614,7 +622,7 @@ func Footer() templ.Component {
 		var templ_7745c5c3_Var32 string
 		templ_7745c5c3_Var32, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/static/js/footer-modals.js?v=" + web.AssetVersion()).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 212, Col: 68}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 214, Col: 68}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var32)
 		if templ_7745c5c3_Err != nil {
@@ -647,33 +655,83 @@ func modalHeader(title string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = modalHeaderWithSubtitle(title, "").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// modalHeaderWithSubtitle é o modalHeader com uma linha de apoio abaixo do
+// título — usado nos modais de Pedidos e Enviar.
+func modalHeaderWithSubtitle(title, subtitle string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<div class=\"relative sticky top-0 z-10 flex items-center justify-between gap-4 rounded-t-2xl border-b border-brand-500/20 bg-surface-raised px-5 py-4 sm:px-6\"><div class=\"absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-brand-600 to-brand-400\"></div><div class=\"flex min-w-0 items-center gap-3\"><img src=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var34 string
-		templ_7745c5c3_Var34, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/static/images/logotipo.svg?v=" + web.AssetVersion()).ResolveURL(ctx)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 221, Col: 67}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var34)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\" alt=\"\" class=\"h-7 w-auto shrink-0 sm:h-8\"><h2 class=\"truncate text-lg font-bold text-neutral-100 sm:text-xl\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
 		var templ_7745c5c3_Var35 string
-		templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.JoinStringErrs(title)
+		templ_7745c5c3_Var35, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/static/images/logotipo.svg?v=" + web.AssetVersion()).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 222, Col: 77}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 229, Col: 67}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var35))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var35)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</h2></div><button type=\"button\" data-modal-close aria-label=\"Fechar\" class=\"flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-5 w-5\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M6 6l12 12M18 6L6 18\"></path></svg></button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\" alt=\"\" class=\"h-7 w-auto shrink-0 sm:h-8\"><div class=\"min-w-0\"><h2 class=\"truncate text-lg font-bold text-neutral-100 sm:text-xl\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var36 string
+		templ_7745c5c3_Var36, templ_7745c5c3_Err = templ.JoinStringErrs(title)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 231, Col: 78}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var36))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</h2>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if subtitle != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<p class=\"truncate text-xs text-neutral-400 sm:text-sm\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var37 string
+			templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.JoinStringErrs(subtitle)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 233, Col: 71}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var37))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "</div></div><button type=\"button\" data-modal-close aria-label=\"Fechar\" class=\"flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-5 w-5\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M6 6l12 12M18 6L6 18\"></path></svg></button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -703,7 +761,7 @@ func termsModal() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<dialog id=\"terms-modal\" data-modal class=\"w-[92vw] max-w-2xl rounded-2xl border border-brand-500/20 bg-surface-raised p-0 text-neutral-100 shadow-2xl shadow-black/50 backdrop:bg-black/70 backdrop:backdrop-blur-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<dialog id=\"terms-modal\" data-modal class=\"w-[92vw] max-w-2xl rounded-2xl border border-brand-500/20 bg-surface-raised p-0 text-neutral-100 shadow-2xl shadow-black/50 backdrop:bg-black/70 backdrop:backdrop-blur-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -711,7 +769,7 @@ func termsModal() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<div class=\"modal-scroll min-h-0 space-y-4 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-neutral-300 sm:px-6\"><p>Bem-vindo à Som do Mato! Ao acessar o site ou ouvir nossa transmissão, você concorda com os termos abaixo. Eles existem para manter a rádio um lugar bacana para todo mundo.</p><div><h3 class=\"mb-1 font-semibold text-neutral-100\">1. O que é a Som do Mato</h3><p>Somos uma rádio online sertaneja, no ar 24 horas por dia, com pedidos de música, envio de faixas por artistas e ouvintes, e conteúdo sobre o universo sertanejo.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">2. Pedidos e envio de músicas</h3><p>Ao enviar um pedido ou uma música, você declara que tem o direito de compartilhar aquele conteúdo. O envio não garante execução na programação — a curadoria é feita pela equipe da rádio, que pode recusar ou remover qualquer material a seu critério.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">3. Propriedade intelectual</h3><p>A marca, o logotipo e a identidade visual da Som do Mato nos pertencem. As músicas transmitidas pertencem aos respectivos artistas, compositores e gravadoras — a rádio realiza execução pública desse conteúdo, não reivindica autoria sobre ele.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">4. Disponibilidade</h3><p>Fazemos o possível para manter o streaming no ar sem interrupções, mas instabilidades técnicas podem acontecer. Não garantimos disponibilidade ininterrupta do serviço.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">5. Uso adequado</h3><p>Pedimos que pedidos, comentários e envios sejam feitos com respeito — sem conteúdo ofensivo, discurso de ódio ou spam. Reservamo-nos o direito de moderar ou bloquear o uso indevido do site.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">6. Alterações</h3><p>Estes termos podem ser atualizados de tempos em tempos. Ao continuar usando o site após uma mudança, você concorda com a versão vigente.</p></div><p class=\"text-neutral-400\">Dúvidas sobre estes termos? Fale com a gente pelo <button type=\"button\" data-modal-open=\"contact-modal\" class=\"text-brand-300 underline underline-offset-2 hover:text-brand-200\">canal de contato</button>.</p></div></dialog>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<div class=\"modal-scroll min-h-0 space-y-4 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-neutral-300 sm:px-6\"><p>Bem-vindo à Som do Mato! Ao acessar o site ou ouvir nossa transmissão, você concorda com os termos abaixo. Eles existem para manter a rádio um lugar bacana para todo mundo.</p><div><h3 class=\"mb-1 font-semibold text-neutral-100\">1. O que é a Som do Mato</h3><p>Somos uma rádio online sertaneja, no ar 24 horas por dia, com pedidos de música, envio de faixas por artistas e ouvintes, e conteúdo sobre o universo sertanejo.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">2. Pedidos e envio de músicas</h3><p>Ao enviar um pedido ou uma música, você declara que tem o direito de compartilhar aquele conteúdo. O envio não garante execução na programação — a curadoria é feita pela equipe da rádio, que pode recusar ou remover qualquer material a seu critério.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">3. Propriedade intelectual</h3><p>A marca, o logotipo e a identidade visual da Som do Mato nos pertencem. As músicas transmitidas pertencem aos respectivos artistas, compositores e gravadoras — a rádio realiza execução pública desse conteúdo, não reivindica autoria sobre ele.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">4. Disponibilidade</h3><p>Fazemos o possível para manter o streaming no ar sem interrupções, mas instabilidades técnicas podem acontecer. Não garantimos disponibilidade ininterrupta do serviço.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">5. Uso adequado</h3><p>Pedimos que pedidos, comentários e envios sejam feitos com respeito — sem conteúdo ofensivo, discurso de ódio ou spam. Reservamo-nos o direito de moderar ou bloquear o uso indevido do site.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">6. Alterações</h3><p>Estes termos podem ser atualizados de tempos em tempos. Ao continuar usando o site após uma mudança, você concorda com a versão vigente.</p></div><p class=\"text-neutral-400\">Dúvidas sobre estes termos? Fale com a gente pelo <button type=\"button\" data-modal-open=\"contact-modal\" class=\"text-brand-300 underline underline-offset-2 hover:text-brand-200\">canal de contato</button>.</p></div></dialog>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -736,7 +794,7 @@ func privacyModal() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<dialog id=\"privacy-modal\" data-modal class=\"w-[92vw] max-w-2xl rounded-2xl border border-brand-500/20 bg-surface-raised p-0 text-neutral-100 shadow-2xl shadow-black/50 backdrop:bg-black/70 backdrop:backdrop-blur-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<dialog id=\"privacy-modal\" data-modal class=\"w-[92vw] max-w-2xl rounded-2xl border border-brand-500/20 bg-surface-raised p-0 text-neutral-100 shadow-2xl shadow-black/50 backdrop:bg-black/70 backdrop:backdrop-blur-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -744,7 +802,7 @@ func privacyModal() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<div class=\"modal-scroll min-h-0 space-y-4 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-neutral-300 sm:px-6\"><p>Sua privacidade importa pra gente. Esta política explica quais dados coletamos na Som do Mato e como usamos essas informações.</p><div><h3 class=\"mb-1 font-semibold text-neutral-100\">1. Dados que coletamos</h3><p>Nome ou apelido e mensagem quando você faz um pedido de música; e-mail e informações da faixa quando você envia uma música; e dados básicos de navegação (como página acessada e horário) para estatísticas de uso.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">2. Como usamos</h3><p>Para exibir pedidos na programação, avaliar envios de músicas, responder contatos e entender como o site é usado, para melhorá-lo.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">3. Cookies</h3><p>Usamos cookies e armazenamento local apenas para o funcionamento do site (como manter o player tocando entre páginas) e para métricas básicas de audiência. Não usamos cookies para publicidade de terceiros.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">4. Compartilhamento</h3><p>Não vendemos seus dados. Compartilhamos informações apenas com provedores essenciais para operar o site e o streaming (como hospedagem), e apenas na medida necessária para o serviço funcionar.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">5. Segurança</h3><p>Adotamos medidas razoáveis para proteger os dados armazenados contra acesso não autorizado.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">6. Seus direitos</h3><p>Você pode solicitar acesso, correção ou exclusão dos seus dados a qualquer momento, entrando em contato pelo e-mail informado na seção de contato.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">7. Alterações</h3><p>Esta política pode ser atualizada periodicamente. A versão mais recente estará sempre disponível aqui.</p></div></div></dialog>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<div class=\"modal-scroll min-h-0 space-y-4 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-neutral-300 sm:px-6\"><p>Sua privacidade importa pra gente. Esta política explica quais dados coletamos na Som do Mato e como usamos essas informações.</p><div><h3 class=\"mb-1 font-semibold text-neutral-100\">1. Dados que coletamos</h3><p>Nome ou apelido e mensagem quando você faz um pedido de música; e-mail e informações da faixa quando você envia uma música; e dados básicos de navegação (como página acessada e horário) para estatísticas de uso.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">2. Como usamos</h3><p>Para exibir pedidos na programação, avaliar envios de músicas, responder contatos e entender como o site é usado, para melhorá-lo.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">3. Cookies</h3><p>Usamos cookies e armazenamento local apenas para o funcionamento do site (como manter o player tocando entre páginas) e para métricas básicas de audiência. Não usamos cookies para publicidade de terceiros.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">4. Compartilhamento</h3><p>Não vendemos seus dados. Compartilhamos informações apenas com provedores essenciais para operar o site e o streaming (como hospedagem), e apenas na medida necessária para o serviço funcionar.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">5. Segurança</h3><p>Adotamos medidas razoáveis para proteger os dados armazenados contra acesso não autorizado.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">6. Seus direitos</h3><p>Você pode solicitar acesso, correção ou exclusão dos seus dados a qualquer momento, entrando em contato pelo e-mail informado na seção de contato.</p></div><div><h3 class=\"mb-1 font-semibold text-neutral-100\">7. Alterações</h3><p>Esta política pode ser atualizada periodicamente. A versão mais recente estará sempre disponível aqui.</p></div></div></dialog>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -769,7 +827,7 @@ func contactModal() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<dialog id=\"contact-modal\" data-modal class=\"w-[92vw] max-w-md rounded-2xl border border-brand-500/20 bg-surface-raised p-0 text-neutral-100 shadow-2xl shadow-black/50 backdrop:bg-black/70 backdrop:backdrop-blur-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<dialog id=\"contact-modal\" data-modal class=\"w-[92vw] max-w-md rounded-2xl border border-brand-500/20 bg-surface-raised p-0 text-neutral-100 shadow-2xl shadow-black/50 backdrop:bg-black/70 backdrop:backdrop-blur-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -777,20 +835,313 @@ func contactModal() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div class=\"modal-scroll min-h-0 space-y-5 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-neutral-300 sm:px-6\"><p>Quer mandar um recado, sugestão ou dúvida pra Som do Mato? Fala com a gente por aqui:</p><a href=\"mailto:contato@somdomato.com\" class=\"flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition hover:border-brand-500/40 hover:bg-brand-500/10\"><span class=\"flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-500/20 text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M4 6h16v12H4z\"></path> <path d=\"M4 7l8 6 8-6\"></path></svg></span> <span><span class=\"block font-medium text-neutral-100\">E-mail</span> <span class=\"block text-neutral-400\">contato@somdomato.com</span></span></a><div class=\"flex items-center gap-3\"><a href=\"https://facebook.com/somdomato\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Facebook\" class=\"flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M13.5 21v-7.5H16l.4-3H13.5V8.4c0-.87.24-1.46 1.5-1.46H16.5V4.35C16.24 4.31 15.32 4.24 14.24 4.24c-2.24 0-3.78 1.37-3.78 3.88V10.5H8v3H10.46V21h3.04z\"></path></svg></a> <a href=\"https://x.com/radiosomdomato\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"X\" class=\"flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M18.9 3H21.6l-5.9 6.75L22.6 21h-5.4l-4.24-5.55L8.1 21H5.4l6.3-7.2L5.4 3h5.53l3.83 5.07L18.9 3zm-.95 16.2h1.5L8.1 4.7H6.5l11.45 14.5z\"></path></svg></a> <span class=\"text-xs text-neutral-500\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<div class=\"modal-scroll min-h-0 space-y-5 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-neutral-300 sm:px-6\"><p>Quer mandar um recado, sugestão ou dúvida pra Som do Mato? Fala com a gente por aqui:</p><a href=\"mailto:contato@somdomato.com\" class=\"flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition hover:border-brand-500/40 hover:bg-brand-500/10\"><span class=\"flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-500/20 text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M4 6h16v12H4z\"></path> <path d=\"M4 7l8 6 8-6\"></path></svg></span> <span><span class=\"block font-medium text-neutral-100\">E-mail</span> <span class=\"block text-neutral-400\">contato@somdomato.com</span></span></a><div class=\"flex items-center gap-3\"><a href=\"https://facebook.com/somdomato\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Facebook\" class=\"flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M13.5 21v-7.5H16l.4-3H13.5V8.4c0-.87.24-1.46 1.5-1.46H16.5V4.35C16.24 4.31 15.32 4.24 14.24 4.24c-2.24 0-3.78 1.37-3.78 3.88V10.5H8v3H10.46V21h3.04z\"></path></svg></a> <a href=\"https://x.com/radiosomdomato\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"X\" class=\"flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M18.9 3H21.6l-5.9 6.75L22.6 21h-5.4l-4.24-5.55L8.1 21H5.4l6.3-7.2L5.4 3h5.53l3.83 5.07L18.9 3zm-.95 16.2h1.5L8.1 4.7H6.5l11.45 14.5z\"></path></svg></a> <span class=\"text-xs text-neutral-500\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var39 string
-		templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs("@somdomato")
+		var templ_7745c5c3_Var41 string
+		templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.JoinStringErrs("@somdomato")
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 340, Col: 57}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 353, Col: 57}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var41))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "</span></div><p class=\"text-xs text-neutral-500\">Respondemos o mais rápido possível — geralmente em até 2 dias úteis.</p></div></dialog>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</span></div><p class=\"text-xs text-neutral-500\">Respondemos o mais rápido possível — geralmente em até 2 dias úteis.</p></div></dialog>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// pedidosModal e enviarModal são a versão em modal de /pedidos e /enviar
+// (as páginas continuam funcionando — links diretos, nova aba, sem JS). Os
+// links do menu levam data-modal-link: com JS, footer-modals.js abre o
+// modal em vez de navegar e carrega o painel de data-modal-src na primeira
+// abertura (o painel precisa do token CSRF e da fila atual, então não vai
+// pré-renderizado em toda página). Em telas pequenas viram bottom sheet
+// (data-modal-sheet, ver input.css).
+func pedidosModal() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<dialog id=\"pedidos-modal\" data-modal data-modal-sheet data-modal-src=\"/pedidos/modal\" aria-labelledby=\"pedidos-modal-title\" class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var43 = []any{remoteModalClass}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var43...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var44 string
+			templ_7745c5c3_Var44, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var43).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var44)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = remoteModalHeader("pedidos-modal-title", "Peça sua música", "Vale só para a rádio Geral.", "/pedidos").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<div data-modal-body class=\"modal-scroll min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = remoteModalSkeleton().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "</div></dialog>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func enviarModal() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<dialog id=\"enviar-modal\" data-modal data-modal-sheet data-modal-src=\"/enviar/modal\" aria-labelledby=\"enviar-modal-title\" class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var46 = []any{remoteModalClass}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var46...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var47 string
+			templ_7745c5c3_Var47, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var46).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var47)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = remoteModalHeader("enviar-modal-title", "Manda tua música pra rádio", "Busque na internet e peça o download — passa por uma avaliação automática.", "/enviar").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<div data-modal-body class=\"modal-scroll min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = remoteModalSkeleton().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "</div></dialog>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+const remoteModalClass = "modal-tall w-[92vw] max-w-xl rounded-2xl border border-brand-500/20 bg-surface p-0 text-neutral-100 shadow-2xl shadow-black/50 backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+
+// remoteModalHeader: mesmo visual de modalHeader, com um atalho para a
+// versão em página (pageURL) ao lado do botão de fechar.
+func remoteModalHeader(id, title, subtitle, pageURL string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "<div class=\"relative z-10 flex shrink-0 items-center justify-between gap-3 rounded-t-2xl border-b border-brand-500/20 bg-surface-raised px-5 py-4 sm:px-6\"><div class=\"absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-brand-600 to-brand-400\"></div><div class=\"modal-grabber absolute left-1/2 top-2 hidden h-1 w-10 -translate-x-1/2 rounded-full bg-white/20\" aria-hidden=\"true\"></div><div class=\"flex min-w-0 items-center gap-3\"><span class=\"flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/15 ring-1 ring-brand-500/30\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var49 string
+		templ_7745c5c3_Var49, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/static/images/logotipo.svg?v=" + web.AssetVersion()).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 395, Col: 68}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var49)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "\" alt=\"\" class=\"h-6 w-auto\"></span><div class=\"min-w-0\"><h2 id=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var50 string
+		templ_7745c5c3_Var50, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 398, Col: 15}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var50)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "\" class=\"truncate text-base font-bold text-neutral-100 sm:text-lg\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var51 string
+		templ_7745c5c3_Var51, templ_7745c5c3_Err = templ.JoinStringErrs(title)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 398, Col: 90}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var51))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "</h2><p class=\"line-clamp-2 text-xs text-neutral-400\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var52 string
+		templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(subtitle)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 399, Col: 63}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var52))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "</p></div></div><div class=\"flex shrink-0 items-center gap-1\"><a href=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var53 string
+		templ_7745c5c3_Var53, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(pageURL)).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 403, Col: 35}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var53)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "\" title=\"Abrir em página\" aria-label=\"Abrir em página\" class=\"hidden h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300 sm:flex\"><svg class=\"h-4 w-4\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 4h6v6\"></path> <path d=\"M20 4l-9 9\"></path> <path d=\"M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5\"></path></svg></a> <button type=\"button\" data-modal-close aria-label=\"Fechar\" class=\"flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-brand-500/20 hover:text-brand-300\"><svg class=\"h-5 w-5\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M6 6l12 12M18 6L6 18\"></path></svg></button></div></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// remoteModalSkeleton ocupa o corpo do modal até o painel chegar (e volta
+// a aparecer, com o botão de tentar de novo, se o carregamento falhar —
+// ver footer-modals.js).
+func remoteModalSkeleton() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "<div class=\"animate-pulse\" aria-hidden=\"true\"><div class=\"h-11 rounded-xl bg-white/5\"></div><div class=\"mt-6 h-3 w-32 rounded bg-white/5\"></div><div class=\"mt-3 space-y-px overflow-hidden rounded-xl\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for range 4 {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "<div class=\"flex items-center gap-3 bg-surface-raised px-4 py-2.5\"><div class=\"h-10 w-10 rounded-md bg-white/5\"></div><div class=\"flex-1 space-y-2\"><div class=\"h-3 w-2/3 rounded bg-white/10\"></div><div class=\"h-2.5 w-1/3 rounded bg-white/5\"></div></div></div>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, "</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -817,20 +1168,20 @@ func CSRFField(token string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<input type=\"hidden\" name=\"csrf_token\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, "<input type=\"hidden\" name=\"csrf_token\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var41 string
-		templ_7745c5c3_Var41, templ_7745c5c3_Err = templruntime.NewAttributeExpression(token).Resolve(ctx)
+		var templ_7745c5c3_Var56 string
+		templ_7745c5c3_Var56, templ_7745c5c3_Err = templruntime.NewAttributeExpression(token).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 350, Col: 53}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/layout.templ`, Line: 443, Col: 53}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var41)
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var56)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

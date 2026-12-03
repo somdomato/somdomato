@@ -52,3 +52,97 @@ document.querySelectorAll("dialog[data-modal]").forEach((dialog) => {
 window.addEventListener("resize", () => {
 	document.querySelectorAll("dialog[data-modal][open]").forEach(positionModal);
 });
+
+// Modais de Pedidos/Enviar (pedidosModal/enviarModal em templates/layout.templ):
+// rota paralela às páginas /pedidos e /enviar. Os links com data-modal-link
+// continuam sendo links normais (href real) — sem JS, com Ctrl/Cmd/Shift,
+// botão do meio ou já estando na própria página, a navegação acontece como
+// sempre. No clique simples, o modal abre no lugar e o painel é carregado de
+// data-modal-src na primeira abertura. O listener é de captura no document
+// para rodar antes do hx-boost do header (que também intercepta o clique).
+// O guard evita listeners duplicados quando o hx-boost reexecuta o script.
+if (!window.__sdmRemoteModals) {
+	window.__sdmRemoteModals = true;
+
+	const desktop = window.matchMedia("(min-width: 640px)");
+
+	const focusSearch = (dialog) => {
+		if (!desktop.matches) return; // no celular, não abre o teclado sozinho
+		dialog.querySelector('[data-modal-body] input[type="search"]')?.focus();
+	};
+
+	const showLoadError = (dialog, query) => {
+		const body = dialog.querySelector("[data-modal-body]");
+		body.innerHTML = "";
+		const box = document.createElement("div");
+		box.className = "flex flex-col items-center gap-3 px-4 py-10 text-center text-sm text-neutral-400";
+		box.textContent = "Não foi possível carregar agora.";
+		const retry = document.createElement("button");
+		retry.type = "button";
+		retry.className = "rounded-full bg-brand-600 px-4 py-1.5 text-xs font-medium text-white transition hover:bg-brand-500";
+		retry.textContent = "Tentar de novo";
+		retry.addEventListener("click", () => loadPanel(dialog, query));
+		box.appendChild(retry);
+		body.appendChild(box);
+	};
+
+	const loadPanel = (dialog, query) => {
+		const body = dialog.querySelector("[data-modal-body]");
+		let url = dialog.dataset.modalSrc;
+		if (query) url += "?q=" + encodeURIComponent(query);
+		dialog.dataset.loaded = "loading";
+		return htmx
+			.ajax("GET", url, { target: body, swap: "innerHTML" })
+			.catch(() => {})
+			.then(() => {
+				if (body.querySelector("[data-panel]")) {
+					dialog.dataset.loaded = "true";
+					focusSearch(dialog);
+				} else {
+					delete dialog.dataset.loaded;
+					showLoadError(dialog, query);
+				}
+			});
+	};
+
+	const openRemoteModal = (dialog, query) => {
+		document.querySelectorAll("dialog[data-modal][open]").forEach((d) => {
+			if (d !== dialog) d.close();
+		});
+		positionModal(dialog);
+		if (!dialog.open) dialog.showModal();
+
+		const state = dialog.dataset.loaded;
+		if (!state) {
+			loadPanel(dialog, query);
+			return;
+		}
+		if (state !== "true") return;
+		if (query) {
+			const input = dialog.querySelector('[data-modal-body] input[type="search"]');
+			if (input && input.value !== query) {
+				input.value = query;
+				htmx.trigger(input.form, "search");
+			}
+		}
+		focusSearch(dialog);
+	};
+
+	document.addEventListener(
+		"click",
+		(evt) => {
+			const link = evt.target.closest("a[data-modal-link]");
+			if (!link || !window.htmx) return;
+			if (evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;
+			// Já na página equivalente (ex.: /pedidos), sem termo a repassar:
+			// deixa navegar normalmente em vez de abrir um modal duplicado.
+			if (link.pathname === location.pathname && !link.dataset.modalQuery) return;
+			const dialog = document.getElementById(link.dataset.modalLink);
+			if (!dialog || !dialog.dataset.modalSrc) return;
+			evt.preventDefault();
+			evt.stopImmediatePropagation();
+			openRemoteModal(dialog, link.dataset.modalQuery || "");
+		},
+		true,
+	);
+}

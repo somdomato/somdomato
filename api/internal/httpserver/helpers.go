@@ -71,3 +71,19 @@ func queueSetCurrentParams(genre string, songID int64, wasRequestedFallback bool
 func (a *App) backgroundContext() context.Context {
 	return context.Background()
 }
+
+// redirectNonHTMXModal manda para a página equivalente quem abre uma rota
+// de modal (/pedidos/modal, /enviar/modal) direto no navegador: elas só
+// devolvem o painel, sem layout, e só fazem sentido carregadas pelo htmx.
+func redirectNonHTMXModal(w http.ResponseWriter, r *http.Request, page string) bool {
+	w.Header().Add("Vary", "HX-Request")
+	if r.Header.Get("HX-Request") == "true" {
+		return false
+	}
+	target := page
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+	return true
+}

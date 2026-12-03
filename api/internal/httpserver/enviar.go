@@ -48,6 +48,7 @@ const enviarDownloadGlobalKey = "global"
 
 func registerEnviarRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("GET /enviar", handleEnviar(app))
+	mux.HandleFunc("GET /enviar/modal", handleEnviarModal(app))
 	mux.HandleFunc("GET /enviar/buscar", handleEnviarBuscar(app))
 	mux.HandleFunc("POST /enviar/baixar", requireCSRF(handleEnviarBaixar(app)))
 	mux.HandleFunc("GET /enviar/progresso/{jobId}", handleEnviarProgresso(app))
@@ -60,6 +61,23 @@ func handleEnviar(app *App) http.HandlerFunc {
 		query := strings.TrimSpace(r.URL.Query().Get("q"))
 		render(w, pages.Enviar(pages.EnviarData{
 			Player: buildPlayerData(r.Context(), app, config.DefaultGenre), CSRFToken: token, IsAdmin: isAdminRequest(app, r), Query: query,
+		}))
+	}
+}
+
+// handleEnviarModal devolve só o painel de envio (sem layout) para o modal
+// aberto pelo menu — rota paralela a GET /enviar, inclusive o "?q=" que
+// já dispara a busca ao carregar.
+func handleEnviarModal(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if redirectNonHTMXModal(w, r, "/enviar") {
+			return
+		}
+		trackPageView(app, w, r, "/enviar")
+		token := ensureCSRFCookie(w, r)
+		query := strings.TrimSpace(r.URL.Query().Get("q"))
+		render(w, components.EnviarPanel(components.EnviarPanelData{
+			IDPrefix: "enviar-modal", CSRFToken: token, Query: query,
 		}))
 	}
 }

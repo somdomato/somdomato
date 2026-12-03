@@ -191,7 +191,7 @@ templ SearchResultRow(item SongListItem, csrfToken string) {
 			<p class="truncate text-sm font-medium">{ item.Title }</p>
 			<p class="truncate text-xs text-neutral-400">{ item.Artist }</p>
 		</div>
-		<form hx-post="/pedidos/solicitar" hx-target={ "#song-" + itoa(item.ID) } hx-swap="outerHTML">
+		<form hx-post="/pedidos/solicitar" hx-target="closest li" hx-swap="outerHTML">
 			<input type="hidden" name="song_id" value={ itoa(item.ID) }/>
 			<input type="hidden" name="csrf_token" value={ csrfToken }/>
 			<button type="submit" class="rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-500">
@@ -203,11 +203,13 @@ templ SearchResultRow(item SongListItem, csrfToken string) {
 
 // SearchNoResults aparece quando a busca de pedidos não encontra nada na
 // biblioteca local — oferece um link para pedir o download da mesma busca
-// em /enviar, já com o termo preenchido.
+// em /enviar, já com o termo preenchido. Com JS, o link abre o modal de
+// envio com a mesma busca (data-modal-link/data-modal-query, ver
+// static/js/footer-modals.js) em vez de navegar.
 templ SearchNoResults(query string) {
 	<li class="px-4 py-3 text-sm text-neutral-400">
 		Nenhuma música encontrada para "{ query }".
-		<a href={ templ.URL("/enviar?q=" + url.QueryEscape(query)) } class="text-brand-400 underline hover:text-brand-300">
+		<a href={ templ.URL("/enviar?q=" + url.QueryEscape(query)) } data-modal-link="enviar-modal" data-modal-query={ query } class="text-brand-400 underline hover:text-brand-300">
 			Buscar para baixar
 		</a>
 	</li>
@@ -228,7 +230,7 @@ templ ArtistSongRow(item SongListItem, csrfToken string, isAdmin bool) {
 			</a>
 			<form
 				hx-post={ "/admin/musicas/" + itoa(item.ID) + "/remover" }
-				hx-target={ "#song-" + itoa(item.ID) }
+				hx-target="closest li"
 				hx-swap="outerHTML"
 				hx-confirm={ "Apagar \"" + item.Title + "\" — " + item.Artist + "? O arquivo de áudio também será removido do disco." }
 			>
@@ -238,7 +240,7 @@ templ ArtistSongRow(item SongListItem, csrfToken string, isAdmin bool) {
 				</button>
 			</form>
 		}
-		<form hx-post="/pedidos/solicitar" hx-target={ "#song-" + itoa(item.ID) } hx-swap="outerHTML">
+		<form hx-post="/pedidos/solicitar" hx-target="closest li" hx-swap="outerHTML">
 			<input type="hidden" name="song_id" value={ itoa(item.ID) }/>
 			<input type="hidden" name="csrf_token" value={ csrfToken }/>
 			<button type="submit" class="shrink-0 rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-500">
