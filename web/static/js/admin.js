@@ -608,6 +608,7 @@
 			preview.audio.load();
 		}
 		cancelAnimationFrame(preview.raf);
+		preview.raf = 0;
 		preview.audio = null;
 		paintPreview();
 		preview.src = "";

@@ -47,13 +47,14 @@ document.querySelectorAll("[data-share]").forEach((root) => {
 	// Compartilha só a faixa escolhida (atual OU próxima) — nunca as duas
 	// juntas, para o texto não ficar ambíguo sobre qual delas o link leva a ouvir.
 	//
-	// Usa "♪" (nota musical simples, U+266A) em vez de um emoji: emoji
-	// multi-byte como 🎵 vira um quadrado/"�" ilegível em várias fontes e
-	// apps (inclusive na prévia de link do WhatsApp), enquanto "♪" é um
-	// único code point com suporte quase universal.
+	// Prefixo 🌳🎶 (árvore, símbolo da rádio, + notas musicais) como emoji
+	// nativo do sistema. Escrito como escape \u{...} para não depender da
+	// codificação com que o .js é servido/lido — emoji literal no fonte já
+	// virou "�" quando o arquivo foi decodificado sem UTF-8.
+	const SHARE_PREFIX = "\u{1F333}\u{1F3B6}";
 	const buildShareText = (track, isNext) => {
 		const verb = isNext ? "vai tocar a seguir na" : "está tocando agora na";
-		return `♪ ${track.title} – ${track.artist} ${verb} ${radioName()}`;
+		return `${SHARE_PREFIX} ${track.title} – ${track.artist} ${verb} ${radioName()}`;
 	};
 
 	const pickedTrack = (now, next) => (pickNextInput?.checked && next ? next : now);

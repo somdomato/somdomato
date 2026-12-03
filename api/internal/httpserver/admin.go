@@ -768,6 +768,14 @@ func removeArtistCoverFile(app *App, coverPath string) {
 	if !ok {
 		return
 	}
+	// A edição de uma música pode copiar a capa para outro nome de artista
+	// (ver songs.carryArtistCover), deixando dois nomes no mesmo arquivo:
+	// só apaga quando mais ninguém aponta para ele.
+	var shared bool
+	if err := app.Pool.QueryRow(context.Background(),
+		`SELECT EXISTS (SELECT 1 FROM artist_covers WHERE cover_path = $1)`, coverPath).Scan(&shared); err != nil || shared {
+		return
+	}
 	if err := os.Remove(filepath.Join(app.Cfg.CoversDir, rel)); err != nil && !os.IsNotExist(err) {
 		app.Log.Warn("removendo arquivo de capa antigo", "error", err)
 	}

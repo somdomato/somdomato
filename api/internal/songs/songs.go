@@ -4,6 +4,7 @@ package songs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -428,11 +429,77 @@ type UpdateInput struct {
 }
 
 func (s *Store) Update(ctx context.Context, id int64, in UpdateInput) error {
-	_, err := s.pool.Exec(ctx, `
-		UPDATE songs SET title = $1, artist = $2, genre = $3, rotation = $4, time_slots = $5, allowed_in_general = $6, path = $7
-		WHERE id = $8`, in.Title, in.Artist, in.Genre, in.Rotation, in.TimeSlots, in.AllowedInGeneral, in.Path, id)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("atualizando música: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var oldArtist string
+	if err := tx.QueryRow(ctx, `SELECT artist FROM songs WHERE id = $1 FOR UPDATE`, id).Scan(&oldArtist); err != nil {
+		return fmt.Errorf("atualizando música: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE songs SET title = $1, artist = $2, genre = $3, rotation = $4, time_slots = $5, allowed_in_general = $6, path = $7
+		WHERE id = $8`, in.Title, in.Artist, in.Genre, in.Rotation, in.TimeSlots, in.AllowedInGeneral, in.Path, id); err != nil {
+		return fmt.Errorf("atualizando música: %w", err)
+	}
+	if err := carryArtistCover(ctx, tx, oldArtist, in.Artist); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("atualizando música: %w", err)
+	}
+	return nil
+}
+
+// carryArtistCover leva a capa do artista (artist_covers, ligada só pelo
+// nome livre de songs.artist) para o nome novo quando a edição de uma
+// música troca o artista dela — sem isso, corrigir "Fulano e Beltrano" para
+// "Fulano & Beltrano" fazia a música cair no logotipo padrão. Deve rodar na
+// mesma transação, depois do UPDATE em songs. Não faz nada se o nome novo
+// já tem capa própria. Se o nome antigo ficou sem músicas, a linha é
+// movida (mesmo efeito de RenameArtist); senão é copiada, e os dois nomes
+// passam a apontar para o mesmo arquivo.
+func carryArtistCover(ctx context.Context, tx pgx.Tx, oldName, newName string) error {
+	if oldName == newName {
+		return nil
+	}
+	var newHasCover bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM artist_covers WHERE artist_name = $1 AND cover_path IS NOT NULL AND cover_path <> '')`,
+		newName).Scan(&newHasCover); err != nil {
+		return fmt.Errorf("levando capa do artista: %w", err)
+	}
+	if newHasCover {
+		return nil
+	}
+	var oldHasCover, oldHasSongs bool
+	if err := tx.QueryRow(ctx, `
+		SELECT
+			EXISTS (SELECT 1 FROM artist_covers WHERE artist_name = $1 AND cover_path IS NOT NULL AND cover_path <> ''),
+			EXISTS (SELECT 1 FROM songs WHERE artist = $1)`, oldName).Scan(&oldHasCover, &oldHasSongs); err != nil {
+		return fmt.Errorf("levando capa do artista: %w", err)
+	}
+	if !oldHasCover {
+		return nil
+	}
+	// Linha sem capa do nome novo (só tentativas da busca automática) dá
+	// lugar à capa herdada.
+	if _, err := tx.Exec(ctx, `DELETE FROM artist_covers WHERE artist_name = $1`, newName); err != nil {
+		return fmt.Errorf("levando capa do artista: %w", err)
+	}
+	if !oldHasSongs {
+		if _, err := tx.Exec(ctx, `UPDATE artist_covers SET artist_name = $1, updated_at = now() WHERE artist_name = $2`, newName, oldName); err != nil {
+			return fmt.Errorf("levando capa do artista: %w", err)
+		}
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO artist_covers (artist_name, cover_path, source, is_manual, attempts, last_attempt_at)
+		SELECT $1, cover_path, source, is_manual, attempts, last_attempt_at
+		FROM artist_covers WHERE artist_name = $2`, newName, oldName); err != nil {
+		return fmt.Errorf("levando capa do artista: %w", err)
 	}
 	return nil
 }
@@ -455,12 +522,29 @@ func (s *Store) UpdateField(ctx context.Context, id int64, field, value string) 
 	if !ok {
 		return fmt.Errorf("campo inválido: %q", field)
 	}
-	tag, err := s.pool.Exec(ctx, `UPDATE songs SET `+col+` = $1 WHERE id = $2`, value, id)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("atualizando %s da música: %w", field, err)
 	}
-	if tag.RowsAffected() == 0 {
-		return pgx.ErrNoRows
+	defer tx.Rollback(ctx)
+
+	var oldArtist string
+	if err := tx.QueryRow(ctx, `SELECT artist FROM songs WHERE id = $1 FOR UPDATE`, id).Scan(&oldArtist); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return pgx.ErrNoRows
+		}
+		return fmt.Errorf("atualizando %s da música: %w", field, err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE songs SET `+col+` = $1 WHERE id = $2`, value, id); err != nil {
+		return fmt.Errorf("atualizando %s da música: %w", field, err)
+	}
+	if col == "artist" {
+		if err := carryArtistCover(ctx, tx, oldArtist, value); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("atualizando %s da música: %w", field, err)
 	}
 	return nil
 }
