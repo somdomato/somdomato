@@ -94,7 +94,7 @@ func main() {
 		ArtistCoverResolver: artistCoverResolver,
 		Deezer:              deezerClient,
 		Settings:            settingsStore,
-		AutoDownload:        autodownload.New(deezerClient, uploadsStore, settingsStore, cfg.UploadsDir, log),
+		AutoDownload:        autodownload.New(deezerClient, uploadsStore, songsStore, settingsStore, cfg.UploadsDir, log),
 		Banners:             banners.NewStore(pool),
 	}
 

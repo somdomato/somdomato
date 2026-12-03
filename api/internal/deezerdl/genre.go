@@ -18,15 +18,11 @@ const sertanejoGenreID = 80
 // gênero amplo de música brasileira. FilterSertanejo aceita os dois para não
 // esconder sertanejo da busca. O preço é deixar passar outros estilos
 // brasileiros, que a avaliação por IA (internal/groqeval) barra depois.
-// AlbumIsSertanejoStrict continua exigindo o 80.
+// ClassifyAlbum distingue os dois para o download automático decidir.
 const brazilianGenreID = 75
 
 // searchGenreOK diz se um gênero conta como sertanejo para FilterSertanejo.
 func searchGenreOK(id int) bool { return id == sertanejoGenreID || id == brazilianGenreID }
-
-// strictGenreOK diz se um gênero conta como sertanejo para
-// AlbumIsSertanejoStrict.
-func strictGenreOK(id int) bool { return id == sertanejoGenreID }
 
 // genreLookupConcurrency limita as consultas simultâneas ao Deezer: a API
 // pública tolera ~50 requisições a cada 5s por IP.
@@ -178,22 +174,63 @@ func albumIsSertanejo(ctx context.Context, albumID int64) (bool, error) {
 	return sertanejo || !known, nil
 }
 
-// AlbumIsSertanejoStrict exige evidência positiva: só devolve true se o
-// Deezer classifica o álbum como Sertanejo. Ao contrário de FilterSertanejo
-// (fail-open, pensado para não esconder resultados de busca), aqui gênero
-// desconhecido ou erro de consulta reprovam — usado pelo download
-// automático, que não tem um humano escolhendo a faixa.
-func AlbumIsSertanejoStrict(ctx context.Context, albumID int64) (bool, error) {
+// AlbumClass é a classificação de gênero de um álbum, do ponto de vista do
+// download automático.
+type AlbumClass int
+
+const (
+	// AlbumOther: gênero desconhecido ou de outro estilo.
+	AlbumOther AlbumClass = iota
+	// AlbumBrazilian: só o gênero amplo de música brasileira (75) — é como
+	// o sertanejo aparece quando a consulta sai de fora do Brasil, mas também
+	// cobre funk, pagode etc. Sozinho não prova nada.
+	AlbumBrazilian
+	// AlbumSertanejo: o Deezer classifica o álbum como Sertanejo (80).
+	AlbumSertanejo
+)
+
+// ClassifyAlbum exige evidência positiva, sem o fail-open de
+// FilterSertanejo: gênero desconhecido vira AlbumOther e erro de consulta é
+// devolvido. Usado pelo download automático, que não tem um humano
+// escolhendo a faixa e decide, com outros sinais, se aceita AlbumBrazilian.
+func ClassifyAlbum(ctx context.Context, albumID int64) (AlbumClass, error) {
 	if albumID <= 0 {
-		return false, nil
+		return AlbumOther, nil
 	}
-	sertanejo, _, err := albumGenre(ctx, albumID, strictGenreOK)
-	return sertanejo, err
+	ids, err := albumGenreIDs(ctx, albumID)
+	if err != nil {
+		return AlbumOther, err
+	}
+	class := AlbumOther
+	for _, id := range ids {
+		switch id {
+		case sertanejoGenreID:
+			return AlbumSertanejo, nil
+		case brazilianGenreID:
+			class = AlbumBrazilian
+		}
+	}
+	return class, nil
 }
 
 // albumGenre consulta o álbum e diz se algum gênero dele é aceito por ok e
 // se algum gênero (qualquer um) é conhecido.
 func albumGenre(ctx context.Context, albumID int64, ok func(int) bool) (sertanejo, known bool, err error) {
+	ids, err := albumGenreIDs(ctx, albumID)
+	if err != nil {
+		return false, false, err
+	}
+	for _, id := range ids {
+		if ok(id) {
+			return true, true, nil
+		}
+	}
+	return false, len(ids) > 0, nil
+}
+
+// albumGenreIDs devolve os gêneros conhecidos (id > 0) do álbum: o
+// principal (genre_id) seguido da lista completa.
+func albumGenreIDs(ctx context.Context, albumID int64) ([]int, error) {
 	var data struct {
 		GenreID int `json:"genre_id"`
 		Genres  struct {
@@ -203,24 +240,18 @@ func albumGenre(ctx context.Context, albumID int64, ok func(int) bool) (sertanej
 		} `json:"genres"`
 	}
 	if err := deezerGet(ctx, fmt.Sprintf("https://api.deezer.com/album/%d", albumID), &data); err != nil {
-		return false, false, err
+		return nil, err
 	}
-
-	if ok(data.GenreID) {
-		return true, true, nil
-	}
+	var ids []int
 	if data.GenreID > 0 {
-		known = true
+		ids = append(ids, data.GenreID)
 	}
 	for _, g := range data.Genres.Data {
-		if ok(g.ID) {
-			return true, true, nil
-		}
 		if g.ID > 0 {
-			known = true
+			ids = append(ids, g.ID)
 		}
 	}
-	return false, known, nil
+	return ids, nil
 }
 
 // artistHasSertanejo devolve true se algum álbum do artista é Sertanejo (ver

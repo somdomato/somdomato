@@ -3,6 +3,10 @@ package deezerdl
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
+
+	"github.com/somdomato/somdomato/api/slug"
 )
 
 // Artist é um artista da API pública do Deezer.
@@ -14,7 +18,7 @@ type Artist struct {
 // SertanejoArtists lista os artistas em destaque no gênero Sertanejo do
 // Deezer. A lista mistura alguns artistas de outros gêneros (é baseada em
 // popularidade), então quem usa deve confirmar o gênero de cada faixa —
-// ver AlbumIsSertanejoStrict.
+// ver ClassifyAlbum.
 func SertanejoArtists(ctx context.Context) ([]Artist, error) {
 	var data struct {
 		Data []struct {
@@ -80,4 +84,39 @@ func ArtistTopTracks(ctx context.Context, artistID int64, limit int) ([]SearchRe
 		})
 	}
 	return out, nil
+}
+
+// ArtistKey normaliza um nome de artista para comparação: sem acentos, sem
+// caixa, sem pontuação e com "&" e "e" equivalentes ("Felipe e Rodrigo" ==
+// "Felipe & Rodrigo"). Nome só com símbolos vira "".
+func ArtistKey(name string) string {
+	s := "-" + slug.Make(name) + "-"
+	s = strings.ReplaceAll(s, "-e-", "-")
+	return strings.Trim(s, "-")
+}
+
+// FindArtist procura no Deezer o artista com exatamente esse nome (ver
+// ArtistKey). A busca devolve artistas parecidos/relacionados, então só um
+// nome equivalente conta; found=false se nenhum dos primeiros bate.
+func FindArtist(ctx context.Context, name string) (artist Artist, found bool, err error) {
+	key := ArtistKey(name)
+	if key == "" {
+		return Artist{}, false, nil
+	}
+	var data struct {
+		Data []struct {
+			ID   int64  `json:"id"`
+			Name string `json:"name"`
+		} `json:"data"`
+	}
+	u := "https://api.deezer.com/search/artist?limit=5&q=" + url.QueryEscape(name)
+	if err := deezerGet(ctx, u, &data); err != nil {
+		return Artist{}, false, err
+	}
+	for _, a := range data.Data {
+		if a.ID > 0 && ArtistKey(a.Name) == key {
+			return Artist{ID: a.ID, Name: a.Name}, true, nil
+		}
+	}
+	return Artist{}, false, nil
 }
