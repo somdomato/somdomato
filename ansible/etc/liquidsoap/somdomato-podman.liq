@@ -12,50 +12,83 @@ internal_token = environment.get("RADIO_INTERNAL_TOKEN")
 
 live = input.harbor("aovivo", port=8010, user="dj", password="hackme-dev-only")
 
+# Conversa com a API pelo cliente HTTP e pelo parser JSON nativos, sem
+# curl/jq: no Liquidsoap 2.3, process.read.lines/process.run perdem o stdout
+# de forma intermitente (≈30% das chamadas, mesmo sem concorrência). Com
+# curl+jq isso fazia o path vir vazio, a faixa já servida pela API era
+# descartada (virava "skipped") e comerciais/vinhetas sumiam da rádio.
+
+# Escapa aspas/barras para os valores entre aspas do protocolo annotate:.
+def annotate_value(s) =
+  s = string.replace(pattern="\\\\", fun (_) -> "\\\\", s)
+  string.replace(pattern="\"", fun (_) -> "\\\"", s)
+end
+
 def next(genre) =
   def request_function() =
     api_url = "#{api_base}/internal/music?genre=#{genre}"
-    result = process.read.lines(
-      "curl -s --max-time 10 -H 'X-Internal-Token: #{internal_token}' '#{api_url}'"
-    )
-    json = list.hd(default="", result)
-
-    path = list.hd(default="", process.read.lines("printf '%s' #{process.quote(json)} | jq -r '.path'"))
-    title = list.hd(default="", process.read.lines("printf '%s' #{process.quote(json)} | jq -r '.title'"))
-    artist = list.hd(default="", process.read.lines("printf '%s' #{process.quote(json)} | jq -r '.artist'"))
-    song_id = list.hd(default="", process.read.lines("printf '%s' #{process.quote(json)} | jq -r '.id'"))
-    was_requested = list.hd(default="0", process.read.lines("printf '%s' #{process.quote(json)} | jq -r 'if .wasRequested then \"1\" else \"0\" end'"))
-    is_jingle = list.hd(default="0", process.read.lines("printf '%s' #{process.quote(json)} | jq -r 'if .isJingle then \"1\" else \"0\" end'"))
-
-    if path == "" or path == "null" then
-      log("[#{genre}] Nenhuma música retornada pela API - aguardando 5s")
+    resp = http.get(timeout=10., headers=[("X-Internal-Token", internal_token)], api_url)
+    if resp.status_code != 200 then
+      log("[#{genre}] API respondeu HTTP #{resp.status_code} - aguardando 5s")
       null()
     else
-      uri = "annotate:title=\"#{title}\",artist=\"#{artist}\",song_id=\"#{song_id}\",was_requested=\"#{was_requested}\",is_jingle=\"#{is_jingle}\":#{path}"
-      req = request.create(uri)
-      req
+      try
+        let json.parse (track :
+          {
+            id?: int,
+            title?: string,
+            artist?: string,
+            path?: string,
+            isJingle?: bool,
+            wasRequested?: bool
+          }
+        ) = resp
+        path = track.path ?? ""
+        if path == "" then
+          log("[#{genre}] Nenhuma música retornada pela API - aguardando 5s")
+          null()
+        else
+          title = annotate_value(track.title ?? "")
+          artist = annotate_value(track.artist ?? "")
+          song_id = string(track.id ?? 0)
+          was_requested = if track.wasRequested ?? false then "1" else "0" end
+          is_jingle = if track.isJingle ?? false then "1" else "0" end
+          uri = "annotate:title=\"#{title}\",artist=\"#{artist}\",song_id=\"#{song_id}\",was_requested=\"#{was_requested}\",is_jingle=\"#{is_jingle}\":#{path}"
+          request.create(uri)
+        end
+      catch err do
+        log("[#{genre}] Resposta inválida da API: #{err.message} - aguardando 5s")
+        null()
+      end
     end
   end
 
   request.dynamic(id="next_#{genre}", retry_delay=5.0, timeout=60.0, request_function)
 end
 
+# Confirma à API que a faixa começou. Fora do clock (thread.run): on_track
+# roda na thread de streaming, compartilhada pelas cinco rádios — uma chamada
+# bloqueante aqui (API lenta ou reiniciando no deploy) congelaria todas as
+# streams. Tenta até 5 vezes, a cada 2s, para não perder a troca durante um
+# restart da API; a API ignora confirmações duplicadas ou já superadas (ver
+# queue.ErrStaleConfirmation), então repetir é seguro.
 def notify_started(genre, m) =
   song_id = m["song_id"]
   was_requested = m["was_requested"]
   is_jingle = m["is_jingle"]
-  if song_id != "" and song_id != "null" and is_jingle != "1" then
+  if song_id != "" and song_id != "0" and song_id != "null" and is_jingle != "1" then
     api_url = "#{api_base}/internal/music/started?songId=#{song_id}&genre=#{genre}&wasRequested=#{was_requested}"
-    log("[#{genre}] Notificando início: songId=#{song_id}")
-    # Fora do clock: on_track roda na thread de streaming, compartilhada
-    # pelas cinco rádios — um curl bloqueante aqui (API lenta ou reiniciando
-    # no deploy) congelava todas as streams até a API responder.
-    # --retry: se a API estiver reiniciando (deploy) a troca não se perde;
-    # a API ignora confirmações duplicadas ou já superadas (ver
-    # queue.ErrStaleConfirmation), então repetir é seguro.
-    thread.run(fun () -> ignore(process.read.lines(
-      "curl -s --max-time 10 --retry 4 --retry-delay 2 --retry-connrefused -X POST -H 'X-Internal-Token: #{internal_token}' '#{api_url}'"
-    )))
+    def rec attempt(n) =
+      resp = http.post(timeout=10., data="", headers=[("X-Internal-Token", internal_token)], api_url)
+      if resp.status_code != 200 then
+        if n < 5 then
+          thread.run(delay=2., fun () -> attempt(n + 1))
+        else
+          log("[#{genre}] Falha ao notificar início de songId=#{song_id}: HTTP #{resp.status_code}")
+        end
+      end
+    end
+    thread.run(fun () -> attempt(1))
   end
 end
 
