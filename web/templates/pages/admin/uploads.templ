@@ -211,7 +211,7 @@ templ UploadRow(u models.Upload, csrfToken string) {
 			}
 		</div>
 		<div class="flex shrink-0 items-center gap-3">
-			<a href={ templ.URL("/admin/envios/" + itoa64(u.ID)) } class="text-neutral-300 hover:underline">Editar</a>
+			<a href={ templ.URL("/admin/envios/" + itoa64(u.ID)) } hx-swap="innerHTML show:window:top" class="text-neutral-300 hover:underline">Editar</a>
 			if u.Status != "approved" {
 				<form hx-post={ "/admin/envios/" + itoa64(u.ID) + "/aprovar" } hx-target={ "#upload-row-" + itoa64(u.ID) } hx-swap="outerHTML">
 					<input type="hidden" name="csrf_token" value={ csrfToken }/>

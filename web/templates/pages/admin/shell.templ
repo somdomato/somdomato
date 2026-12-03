@@ -30,7 +30,11 @@ templ Shell(title string, active string, player *components.PlayerData) {
 					<button type="submit" class="w-full rounded-lg px-3 py-2 text-left text-red-400 hover:bg-white/5">Sair</button>
 				</form>
 			</nav>
-			<div>
+			// Formulários do painel (POST comum, inclusive upload multipart) vão
+			// via hx-boost: a resposta troca só o <body> e o #player-bar
+			// (hx-preserve) fica intacto, então a música não para ao salvar.
+			// show:none mantém a rolagem onde estava em vez de pular pro topo.
+			<div hx-boost="true" hx-swap="innerHTML show:none">
 				{ children... }
 			</div>
 		</div>
