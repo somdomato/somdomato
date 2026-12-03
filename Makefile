@@ -118,8 +118,10 @@ fmt: ## Formata todo o código Go
 vet: templ ## go vet
 	go vet ./...
 
+# -p 1: as suítes de integração (queue, songs) usam o mesmo DATABASE_URL e
+# fazem TRUNCATE nas mesmas tabelas — pacotes em paralelo se atropelam.
 test: templ ## Roda os testes (integração de queue/protections precisa de DATABASE_URL)
-	go test ./...
+	go test -p 1 ./...
 
 lint: fmt vet ## Formata e roda vet
 
