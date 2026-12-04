@@ -77,7 +77,10 @@ document.querySelectorAll("[data-share]").forEach((root) => {
 		const text = buildShareText(track, track === next);
 		const fullMessage = `${text}\n${url}`;
 
-		whatsappLink.href = `https://wa.me/?text=${encodeURIComponent(fullMessage)}`;
+		// api.whatsapp.com/send direto, não wa.me: o redirect do wa.me
+		// recodifica o texto e troca emoji fora do BMP (🌳🎶) por U+FFFD
+		// ("�"), o que também estraga a prévia do link no WhatsApp.
+		whatsappLink.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(fullMessage)}`;
 		facebookLink.href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(text)}`;
 		xLink.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
 
