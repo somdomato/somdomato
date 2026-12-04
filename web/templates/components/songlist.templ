@@ -22,6 +22,10 @@ type SongListItem struct {
 	// 'played') — mostrado nos três blocos (Últimas/Próximas/Top 10), ver
 	// songs.Store.PlayCounts e songs.Store.ListTopRequested.
 	PlayCount int
+	// Path é a URL da página da música (/artistas/{artista}/{musica}) — só
+	// preenchido onde há link para ela (ver artistSongItems em
+	// httpserver/song_page.go).
+	Path string
 }
 
 // playCountBadge mostra quantas vezes a música já tocou — usado nos três
@@ -212,41 +216,6 @@ templ SearchNoResults(query string) {
 		<a href={ templ.URL("/enviar?q=" + url.QueryEscape(query)) } data-modal-link="enviar-modal" data-modal-query={ query } class="text-brand-400 underline hover:text-brand-300">
 			Buscar para baixar
 		</a>
-	</li>
-}
-
-// ArtistSongRow é usado em /artistas/{artist} — igual ao SearchResultRow
-// (botão de pedir via HTMX), mas com um link "Editar" e um botão "Excluir"
-// para admins logados que levam direto às ações equivalentes do painel.
-templ ArtistSongRow(item SongListItem, csrfToken string, isAdmin bool) {
-	<li class="flex items-center gap-3 px-4 py-2" id={ "song-" + itoa(item.ID) }>
-		<span class="cover h-10 w-10 shrink-0 rounded-md ring-1 ring-white/5"><img src={ item.Cover } alt={ item.Title } decoding="async"/></span>
-		<div class="min-w-0 flex-1">
-			<p class="truncate text-sm font-medium">{ item.Title }</p>
-		</div>
-		if isAdmin {
-			<a href={ templ.URL("/admin/musicas/" + itoa(item.ID)) } class="shrink-0 text-xs font-medium text-neutral-400 hover:text-neutral-200 hover:underline">
-				Editar
-			</a>
-			<form
-				hx-post={ "/admin/musicas/" + itoa(item.ID) + "/remover" }
-				hx-target="closest li"
-				hx-swap="outerHTML"
-				hx-confirm={ "Apagar \"" + item.Title + "\" — " + item.Artist + "? O arquivo de áudio também será removido do disco." }
-			>
-				<input type="hidden" name="csrf_token" value={ csrfToken }/>
-				<button type="submit" class="shrink-0 text-xs font-medium text-red-400 hover:underline">
-					Excluir
-				</button>
-			</form>
-		}
-		<form hx-post="/pedidos/solicitar" hx-target="closest li" hx-swap="outerHTML">
-			<input type="hidden" name="song_id" value={ itoa(item.ID) }/>
-			<input type="hidden" name="csrf_token" value={ csrfToken }/>
-			<button type="submit" class="shrink-0 rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-500">
-				Pedir
-			</button>
-		</form>
 	</li>
 }
 

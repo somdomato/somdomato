@@ -1,0 +1,367 @@
+// Prévia de músicas do catálogo, independente da rádio: os botões de play de
+// /artistas/{artista} e da página da música tocam o arquivo da faixa
+// (/music/file/{id}) num <audio> próprio, fora do DOM.
+//
+// Marcação (ver components/preview.templ):
+//   [data-preview="<id>"]    container de uma faixa; recebe data-preview-state
+//                            = idle | loading | playing | paused
+//     data-preview-src / -title / -artist / -cover
+//     [data-preview-toggle]  botão play/pausa
+//     [data-preview-seek]    <input type=range> de 0 a 1000 (opcional)
+//     [data-preview-current] / [data-preview-duration]  tempos (opcional)
+//   O progresso vai em --pv-progress (0..1) no próprio container.
+//
+// Um único <audio> para o site todo: tocar outra faixa troca a fonte. Tocar a
+// prévia pausa a rádio, e dar play na rádio (ou em qualquer outro <audio>)
+// pausa a prévia — nunca há dois áudios ao mesmo tempo.
+//
+// Este script vem dentro do <main> das páginas que têm prévia, então roda de
+// novo a cada navegação via hx-boost: a guarda abaixo só ressincroniza a UI
+// nova com o áudio que já existe.
+(() => {
+	if (window.sdmPreview) {
+		window.sdmPreview.sync();
+		return;
+	}
+
+	const audio = new Audio();
+	audio.preload = "none";
+	const volumeStorageKey = "sdm-volume"; // mesmo volume do player da rádio
+	let currentId = null;
+	let state = "idle";
+	let seeking = false;
+	let savedMetadata = null;
+
+	const applyVolume = () => {
+		const v = Number(localStorage.getItem(volumeStorageKey));
+		audio.volume = Number.isFinite(v) && localStorage.getItem(volumeStorageKey) !== null ? Math.min(Math.max(v, 0), 1) : 0.8;
+	};
+
+	const formatTime = (s) => {
+		if (!Number.isFinite(s) || s < 0) return "0:00";
+		const m = Math.floor(s / 60);
+		const sec = Math.floor(s % 60);
+		return `${m}:${String(sec).padStart(2, "0")}`;
+	};
+
+	const containers = (id) => (id == null ? [] : document.querySelectorAll(`[data-preview="${CSS.escape(String(id))}"]`));
+
+	const label = (el, playing) => {
+		const title = el.dataset.previewTitle || "música";
+		return playing ? `Pausar ${title}` : `Ouvir ${title}`;
+	};
+
+	const paintProgress = () => {
+		const duration = audio.duration;
+		const ratio = Number.isFinite(duration) && duration > 0 ? audio.currentTime / duration : 0;
+		containers(currentId).forEach((el) => {
+			el.style.setProperty("--pv-progress", String(ratio));
+			el.querySelectorAll("[data-preview-seek]").forEach((seek) => {
+				if (!seeking) seek.value = String(Math.round(ratio * 1000));
+				seek.disabled = !(Number.isFinite(duration) && duration > 0);
+			});
+			el.querySelectorAll("[data-preview-current]").forEach((t) => (t.textContent = formatTime(audio.currentTime)));
+			el.querySelectorAll("[data-preview-duration]").forEach((t) => {
+				if (Number.isFinite(duration)) t.textContent = formatTime(duration);
+			});
+		});
+	};
+
+	const resetContainer = (el) => {
+		el.dataset.previewState = "idle";
+		el.style.setProperty("--pv-progress", "0");
+		el.querySelectorAll("[data-preview-toggle]").forEach((b) => {
+			b.setAttribute("aria-label", label(el, false));
+			b.setAttribute("aria-pressed", "false");
+		});
+		el.querySelectorAll("[data-preview-seek]").forEach((seek) => {
+			seek.value = "0";
+			seek.disabled = true;
+		});
+		el.querySelectorAll("[data-preview-current]").forEach((t) => (t.textContent = "0:00"));
+	};
+
+	// Repinta todos os containers da página: o da faixa atual com o estado
+	// do áudio, os demais como parados.
+	const sync = () => {
+		document.querySelectorAll("[data-preview]").forEach((el) => {
+			if (el.dataset.preview !== String(currentId)) {
+				if (el.dataset.previewState !== "idle") resetContainer(el);
+				return;
+			}
+			el.dataset.previewState = state;
+			el.querySelectorAll("[data-preview-toggle]").forEach((b) => {
+				const playing = state === "playing" || state === "loading";
+				b.setAttribute("aria-label", label(el, playing));
+				b.setAttribute("aria-pressed", String(playing));
+			});
+		});
+		paintProgress();
+	};
+
+	const setState = (next) => {
+		state = next;
+		sync();
+		if ("mediaSession" in navigator && currentId != null) {
+			navigator.mediaSession.playbackState = next === "playing" ? "playing" : "paused";
+		}
+	};
+
+	// Pausa a rádio (se estiver tocando/carregando) clicando no próprio botão
+	// do player — assim o player.js mantém seu estado e ícones coerentes.
+	const pauseRadio = () => {
+		const root = window.sdmPlayerRoot;
+		if (root?.isConnected && root.dataset.state && root.dataset.state !== "idle") {
+			root.querySelector("[data-player-toggle]")?.click();
+		}
+	};
+
+	const setMediaSession = (el) => {
+		if (!("mediaSession" in navigator) || !window.MediaMetadata) return;
+		if (savedMetadata === null) savedMetadata = navigator.mediaSession.metadata || undefined;
+		const cover = el.dataset.previewCover;
+		navigator.mediaSession.metadata = new MediaMetadata({
+			title: el.dataset.previewTitle || "",
+			artist: el.dataset.previewArtist || "",
+			album: "Som do Mato",
+			artwork: cover ? [{ src: new URL(cover, location.href).href }] : [],
+		});
+	};
+
+	const restoreMediaSession = () => {
+		if (!("mediaSession" in navigator) || savedMetadata === null) return;
+		navigator.mediaSession.metadata = savedMetadata || null;
+		savedMetadata = null;
+	};
+
+	const stop = () => {
+		audio.pause();
+		audio.removeAttribute("src");
+		audio.load();
+		const prev = currentId;
+		currentId = null;
+		state = "idle";
+		containers(prev).forEach(resetContainer);
+		restoreMediaSession();
+	};
+
+	const play = (el) => {
+		const id = el.dataset.preview;
+		if (id !== String(currentId)) {
+			stop();
+			currentId = id;
+			audio.src = el.dataset.previewSrc;
+			setMediaSession(el);
+		}
+		applyVolume();
+		pauseRadio();
+		setState("loading");
+		audio.play().catch((err) => {
+			if (err.name === "AbortError") return; // trocou de faixa no meio
+			setState(audio.currentTime > 0 ? "paused" : "idle");
+		});
+	};
+
+	const toggle = (el) => {
+		if (el.dataset.preview === String(currentId) && !audio.paused) {
+			audio.pause();
+		} else {
+			play(el);
+		}
+	};
+
+	audio.addEventListener("waiting", () => setState("loading"));
+	audio.addEventListener("playing", () => setState("playing"));
+	audio.addEventListener("pause", () => {
+		if (currentId != null && audio.src) setState("paused");
+	});
+	audio.addEventListener("timeupdate", paintProgress);
+	audio.addEventListener("durationchange", paintProgress);
+	audio.addEventListener("loadedmetadata", paintProgress);
+	audio.addEventListener("ended", () => {
+		const prev = currentId;
+		stop();
+		// Na página do artista, segue para a próxima faixa da lista (como
+		// um álbum); fora dela, só para.
+		const list = document.querySelector("[data-preview-autonext]");
+		if (!list || prev == null) return;
+		const items = [...list.querySelectorAll("[data-preview]")];
+		const i = items.findIndex((el) => el.dataset.preview === prev);
+		if (i >= 0 && items[i + 1]) play(items[i + 1]);
+	});
+	audio.addEventListener("error", () => {
+		if (!audio.src || currentId == null) return;
+		const prev = currentId;
+		stop();
+		containers(prev).forEach((el) => {
+			el.dataset.previewError = "true";
+			window.setTimeout(() => delete el.dataset.previewError, 2500);
+		});
+	});
+
+	if ("mediaSession" in navigator) {
+		try {
+			// Os handlers ficam com a rádio quando a prévia não está ativa:
+			// só reagimos se há uma faixa de prévia carregada.
+			navigator.mediaSession.setActionHandler("seekto", (d) => {
+				if (currentId != null && Number.isFinite(d.seekTime)) audio.currentTime = d.seekTime;
+			});
+		} catch {}
+	}
+
+	// Qualquer outro <audio>/<video> que comece a tocar (a rádio, o
+	// preview de vinhetas do admin...) pausa a prévia. "play" não borbulha,
+	// por isso a captura.
+	document.addEventListener(
+		"play",
+		(event) => {
+			if (event.target !== audio && currentId != null && !audio.paused) audio.pause();
+		},
+		true,
+	);
+
+	document.addEventListener("click", (event) => {
+		// "Ouvir tudo" da página do artista: começa pela primeira faixa da
+		// lista (o "ended" segue para as próximas); se já há uma faixa da
+		// lista tocando, funciona como play/pausa dela.
+		const all = event.target.closest("[data-preview-playall]");
+		if (all) {
+			const list = document.querySelector("[data-preview-autonext]");
+			const items = list ? [...list.querySelectorAll("[data-preview]")] : [];
+			const current = items.find((el) => el.dataset.preview === String(currentId));
+			if (current) toggle(current);
+			else if (items[0]) play(items[0]);
+			return;
+		}
+		const btn = event.target.closest("[data-preview-toggle]");
+		if (!btn) return;
+		const el = btn.closest("[data-preview]");
+		if (!el) return;
+		event.preventDefault();
+		toggle(el);
+	});
+
+	document.addEventListener("input", (event) => {
+		const seek = event.target.closest?.("[data-preview-seek]");
+		if (!seek) return;
+		const el = seek.closest("[data-preview]");
+		if (!el || el.dataset.preview !== String(currentId)) return;
+		seeking = true;
+		const ratio = Number(seek.value) / 1000;
+		el.style.setProperty("--pv-progress", String(ratio));
+		el.querySelectorAll("[data-preview-current]").forEach((t) => (t.textContent = formatTime(ratio * audio.duration)));
+	});
+	document.addEventListener("change", (event) => {
+		const seek = event.target.closest?.("[data-preview-seek]");
+		if (!seek) return;
+		seeking = false;
+		const el = seek.closest("[data-preview]");
+		if (!el || el.dataset.preview !== String(currentId) || !Number.isFinite(audio.duration)) return;
+		audio.currentTime = (Number(seek.value) / 1000) * audio.duration;
+	});
+
+	// Atalho de teclado na página da música: espaço toca/pausa a faixa
+	// principal (fora de campos de texto e botões, que já tratam o espaço).
+	document.addEventListener("keydown", (event) => {
+		if (event.code !== "Space" || event.repeat) return;
+		if (event.target.closest("input, textarea, select, button, a, [contenteditable]")) return;
+		const main = document.querySelector("[data-preview-main]");
+		if (!main) return;
+		event.preventDefault();
+		toggle(main);
+	});
+
+	// Compartilhar a página da música: share sheet nativo quando existe
+	// (celular), senão copia o link.
+	document.addEventListener("click", async (event) => {
+		const btn = event.target.closest("[data-song-share]");
+		if (!btn) return;
+		const url = location.href.split("#")[0];
+		const title = btn.dataset.songShare || document.title;
+		if (navigator.share) {
+			try {
+				await navigator.share({ title, text: `${title} na Som do Mato`, url });
+			} catch {}
+			return;
+		}
+		const labelEl = btn.querySelector("[data-song-share-label]");
+		try {
+			await navigator.clipboard.writeText(url);
+			if (labelEl) {
+				const old = labelEl.textContent;
+				labelEl.textContent = "Link copiado!";
+				window.setTimeout(() => (labelEl.textContent = old), 2000);
+			}
+		} catch {
+			window.prompt("Copie o link:", url);
+		}
+	});
+
+	// Retorno do "Pedir" (lista .pv-feedback dentro da linha/hero): a música
+	// nunca sai da tela — a mensagem aparece abaixo dela e some sozinha
+	// (erros ficam mais tempo, para dar tempo de ler o motivo).
+	const feedbackTimers = new WeakMap();
+	const showFeedback = (list) => {
+		window.clearTimeout(feedbackTimers.get(list));
+		const item = list.firstElementChild;
+		if (!item) return;
+		const isError = item.classList.contains("text-red-400");
+		feedbackTimers.set(
+			list,
+			window.setTimeout(() => {
+				item.classList.add("pv-feedback-out");
+				window.setTimeout(() => {
+					if (item.parentNode === list) list.replaceChildren();
+				}, 300);
+			}, isError ? 7000 : 4000),
+		);
+	};
+	const feedbackList = (event) => {
+		const target = event.detail?.target;
+		return target?.classList?.contains("pv-feedback") ? target : null;
+	};
+	document.addEventListener("htmx:afterSwap", (event) => {
+		const list = feedbackList(event);
+		if (list) showFeedback(list);
+	});
+	// Erros HTTP (limite de pedidos, token CSRF) e falhas de rede: o htmx não
+	// troca o conteúdo nesses casos, então montamos a mensagem aqui — sem
+	// isso o clique em "Pedir" ficava sem resposta nenhuma.
+	const showError = (list, text) => {
+		const li = document.createElement("li");
+		li.className = "px-4 py-2 text-sm text-red-400";
+		li.textContent = text;
+		list.replaceChildren(li);
+		showFeedback(list);
+	};
+	document.addEventListener("htmx:responseError", (event) => {
+		const list = feedbackList(event);
+		if (!list) return;
+		const xhr = event.detail.xhr;
+		const body = (xhr?.responseText || "").trim();
+		const text =
+			xhr?.status === 403
+				? "Sessão expirada. Recarregue a página e tente de novo."
+				: body && body.length < 200 && !body.startsWith("<")
+					? body.charAt(0).toUpperCase() + body.slice(1)
+					: "Não foi possível fazer o pedido agora.";
+		showError(list, text);
+	});
+	document.addEventListener("htmx:sendError", (event) => {
+		const list = feedbackList(event);
+		if (list) showError(list, "Sem conexão. Tente de novo em instantes.");
+	});
+
+	// Navegação via hx-boost: se a faixa tocando não existe mais na página
+	// nova, para (não deixamos áudio sem controle na tela); se existe (ex.:
+	// do artista para a página da música), continua e só repinta.
+	const afterNavigation = () => {
+		if (currentId != null && containers(currentId).length === 0) stop();
+		sync();
+	};
+	document.addEventListener("htmx:afterSettle", afterNavigation);
+	document.addEventListener("htmx:historyRestore", afterNavigation);
+
+	window.sdmPreview = { sync, stop };
+	sync();
+})();

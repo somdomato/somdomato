@@ -5,6 +5,7 @@ package slug
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -54,4 +55,34 @@ func ArtistPath(name string) string {
 		return "/artistas/" + s
 	}
 	return "/artistas/" + url.PathEscape(name)
+}
+
+// SongPath devolve a URL pública da página de uma música
+// (/artistas/{artista}/{musica}). songSlug vem de SongSlugs, que já resolve
+// títulos sem slug e títulos repetidos do mesmo artista.
+func SongPath(artist, songSlug string) string {
+	return ArtistPath(artist) + "/" + songSlug
+}
+
+// SongSlugs atribui um slug único a cada música de um mesmo artista, na
+// ordem recebida: a primeira ocorrência de um título usa só o slug do título
+// ("evidencias"); repetições (ou títulos só com símbolos) ganham o id como
+// sufixo ("evidencias-123", "123") — assim a URL é estável e nunca ambígua.
+func SongSlugs(ids []int64, titles []string) []string {
+	out := make([]string, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for i, id := range ids {
+		base := Make(titles[i])
+		idStr := strconv.FormatInt(id, 10)
+		switch {
+		case base == "":
+			out[i] = idStr
+		case seen[base]:
+			out[i] = base + "-" + idStr
+		default:
+			out[i] = base
+		}
+		seen[base] = true
+	}
+	return out
 }

@@ -600,8 +600,9 @@ const (
 	genreBadgeClass = "bg-white/5 text-neutral-300 ring-white/10"
 	// songEditableClass é o texto editável (contenteditable) de título e
 	// artista: parece texto comum, ganha um contorno suave no hover e vira
-	// um campo de verdade no foco (quebrando linha em vez de cortar).
-	songEditableClass = "-mx-1 inline-block max-w-full cursor-text truncate rounded px-1 align-top outline-none transition hover:bg-white/5 hover:ring-1 hover:ring-inset hover:ring-white/10 focus:whitespace-normal focus:break-words focus:bg-surface focus:text-neutral-100 focus:ring-1 focus:ring-inset focus:ring-brand-500/60 data-saving:opacity-60 data-error:ring-1 data-error:ring-red-500/70"
+	// um campo de verdade no foco. Continua numa linha só (rolando na
+	// horizontal) para a tabela não recalcular a largura das colunas.
+	songEditableClass = "-mx-1 inline-block max-w-full cursor-text truncate rounded px-1 align-top outline-none transition hover:bg-white/5 hover:ring-1 hover:ring-inset hover:ring-white/10 focus:text-clip focus:bg-surface focus:text-neutral-100 focus:ring-1 focus:ring-inset focus:ring-brand-500/60 data-saving:opacity-60 data-error:ring-1 data-error:ring-red-500/70"
 )
 
 // songEditable é um título/artista editável direto na tabela: Enter ou sair

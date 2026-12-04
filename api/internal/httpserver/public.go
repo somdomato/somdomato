@@ -31,6 +31,7 @@ func registerPublicRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("POST /pedidos/solicitar", withRateLimit(publicRequestLimiter, requireCSRF(handlePedidosSolicitar(app))))
 	mux.HandleFunc("GET /artistas", handleArtistas(app))
 	mux.HandleFunc("GET /artistas/{artist}", handleArtistDetail(app))
+	mux.HandleFunc("GET /artistas/{artist}/{song}", handleSongDetail(app))
 	mux.HandleFunc("GET /api/now-playing", handleNowPlayingAPI(app))
 	mux.HandleFunc("GET /api/songs/{id}/votes", handleSongVotesGet(app))
 	mux.HandleFunc("POST /api/songs/{id}/votes", withRateLimit(songVoteLimiter, requireCSRFHeader(handleSongVotesPost(app))))
@@ -412,6 +413,13 @@ func handleArtistas(app *App) http.HandlerFunc {
 // /artistas/alan-aladim); links antigos com o nome escapado recebem 301 para
 // o slug. Responde 404 (e devolve ok=false) quando nada bate.
 func resolveArtistSlug(app *App, w http.ResponseWriter, r *http.Request) (string, bool) {
+	return resolveArtistSlugWithSuffix(app, w, r, "")
+}
+
+// resolveArtistSlugWithSuffix é o resolveArtistSlug para rotas abaixo de
+// /artistas/{artist} (ex.: a página da música): suffix é o resto do caminho
+// já escapado ("/evidencias"), mantido nos redirects para o slug canônico.
+func resolveArtistSlugWithSuffix(app *App, w http.ResponseWriter, r *http.Request, suffix string) (string, bool) {
 	param := r.PathValue("artist")
 	artists, err := app.Songs.ListArtists(r.Context())
 	if err != nil {
@@ -424,7 +432,7 @@ func resolveArtistSlug(app *App, w http.ResponseWriter, r *http.Request) (string
 	var bySlug string
 	for _, a := range artists {
 		if a == param {
-			if canonical := slug.ArtistPath(a); canonical != r.URL.EscapedPath() {
+			if canonical := slug.ArtistPath(a) + suffix; canonical != r.URL.EscapedPath() {
 				target := canonical
 				if r.URL.RawQuery != "" {
 					target += "?" + r.URL.RawQuery
@@ -441,7 +449,7 @@ func resolveArtistSlug(app *App, w http.ResponseWriter, r *http.Request) (string
 	if bySlug != "" {
 		if param != wanted {
 			// Slug fora do formato canônico (ex.: maiúsculas) -> normaliza.
-			http.Redirect(w, r, slug.ArtistPath(bySlug), http.StatusMovedPermanently)
+			http.Redirect(w, r, slug.ArtistPath(bySlug)+suffix, http.StatusMovedPermanently)
 			return "", false
 		}
 		return bySlug, true
@@ -464,24 +472,13 @@ func handleArtistDetail(app *App) http.HandlerFunc {
 		if err != nil {
 			app.Log.Error("listando músicas do artista", "error", err)
 		}
-		var items []components.SongListItem
-		for _, s := range songList {
-			items = append(items, components.SongListItem{ID: s.ID, Title: s.Title, Artist: s.Artist, Cover: s.Cover})
-		}
+		items := artistSongItems(artist, songList)
 
-		artistCover := cover.DefaultCover
+		fallback := cover.DefaultCover
 		if len(items) > 0 {
-			artistCover = items[0].Cover
+			fallback = items[0].Cover
 		}
-		isManualCover := false
-		if row, err := app.ArtistCovers.Get(r.Context(), artist); err != nil {
-			app.Log.Error("buscando capa do artista", "error", err)
-		} else if row != nil {
-			isManualCover = row.IsManual
-			if row.CoverPath != nil && *row.CoverPath != "" {
-				artistCover = *row.CoverPath
-			}
-		}
+		artistCover, isManualCover := resolveArtistCover(r.Context(), app, artist, fallback)
 
 		isAdmin := isAdminRequest(app, r)
 		var candidates []pages.CoverCandidate

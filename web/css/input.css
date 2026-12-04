@@ -727,3 +727,258 @@ html:has(dialog[data-modal-sheet][open]) {
   }
 }
 }
+
+/* ── Prévia de músicas (components/preview.templ + static/js/song-preview.js)
+   Tudo deriva de data-preview-state="idle|loading|playing|paused" no
+   container da faixa e de --pv-progress (0..1), gravados pelo JS. */
+
+/* Ícones do botão: um por estado. */
+[data-preview] .pv-icon-pause,
+[data-preview] .pv-icon-loading { display: none; }
+[data-preview][data-preview-state="playing"] .pv-icon-play,
+[data-preview][data-preview-state="loading"] .pv-icon-play { display: none; }
+[data-preview][data-preview-state="playing"] .pv-icon-pause { display: block; }
+[data-preview][data-preview-state="loading"] .pv-icon-loading { display: block; }
+
+/* Overlay de play sobre a capa: aparece ao pairar/focar e fica fixo
+   enquanto a faixa está ativa; em telas de toque (sem hover) fica sempre
+   visível, mais discreto, para o botão ser descoberto. */
+.pv-cover-overlay {
+  opacity: 0;
+  transition: opacity 180ms ease, background-color 180ms ease;
+}
+.pv-cover-btn:hover .pv-cover-overlay,
+.pv-cover-btn:focus-visible .pv-cover-overlay,
+[data-preview]:not([data-preview-state="idle"]) .pv-cover-overlay {
+  opacity: 1;
+}
+.pv-cover-btn .cover img { transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pv-cover-btn:hover .cover img { transform: scale(1.08); }
+@media (hover: none) {
+  .pv-row .pv-cover-overlay { opacity: 1; background-color: rgb(0 0 0 / 0.35); }
+}
+
+/* Linha de música: destaque, progresso na base e textos de estado. */
+.pv-row {
+  transition: background-color 220ms ease;
+}
+.pv-row:hover { background-color: rgb(255 255 255 / 0.025); }
+.pv-row:not([data-preview-state="idle"]) {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--color-brand-500) 16%, transparent), color-mix(in oklch, var(--color-brand-500) 4%, transparent));
+}
+.pv-row:not([data-preview-state="idle"]) .pv-title { color: var(--color-brand-300); }
+.pv-row:not([data-preview-state="idle"]) .pv-cover-btn {
+  box-shadow: 0 0 0 2px var(--color-brand-400), 0 8px 20px -6px color-mix(in oklch, var(--color-brand-500) 60%, transparent);
+}
+.pv-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--color-brand-400), var(--color-brand-300));
+  transform-origin: left;
+  transform: scaleX(var(--pv-progress, 0));
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+.pv-row:not([data-preview-state="idle"]) .pv-progress { opacity: 1; }
+.pv-now, .pv-row-eq, .pv-index-eq { display: none; }
+.pv-row:not([data-preview-state="idle"]) .pv-now { display: inline; }
+.pv-row[data-preview-state="playing"] .pv-row-eq { display: inline-flex; }
+.pv-row[data-preview-state="playing"] .pv-index-num { display: none; }
+.pv-row[data-preview-state="playing"] .pv-index-eq { display: flex; }
+[data-preview-error] .pv-cover-btn { box-shadow: 0 0 0 2px var(--color-red-500); }
+
+/* Retorno do "Pedir" dentro da linha: entra e some sozinho. */
+.pv-feedback:empty { display: none; }
+/* A remoção (depois de alguns segundos) fica com song-preview.js, que
+   aplica .pv-feedback-out e esvazia a lista — assim a linha volta ao
+   tamanho normal em vez de guardar uma mensagem invisível. */
+.pv-feedback > li {
+  animation: pv-feedback-in 220ms ease-out;
+  transition: opacity 300ms ease;
+}
+.pv-feedback > li.pv-feedback-out { opacity: 0; }
+@keyframes pv-feedback-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Equalizador mini (barras). */
+.pv-eq {
+  align-items: flex-end;
+  gap: 2px;
+}
+.pv-eq > span {
+  flex: 1;
+  height: 30%;
+  border-radius: 1px;
+  background: var(--color-brand-300);
+  animation: eq-bounce 900ms ease-in-out infinite;
+}
+.pv-eq > span:nth-child(1) { animation-delay: -0.7s; }
+.pv-eq > span:nth-child(2) { animation-delay: -0.45s; }
+.pv-eq > span:nth-child(3) { animation-delay: -0.2s; }
+.pv-eq > span:nth-child(4) { animation-delay: -0.55s; }
+
+/* Hero (artista e música): a própria capa, desfocada, vira o fundo. */
+.pv-hero-backdrop {
+  position: absolute;
+  inset: -20%;
+  z-index: -1;
+  width: 140%;
+  height: 140%;
+  object-fit: cover;
+  filter: blur(48px) saturate(1.4);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.pv-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(120% 80% at 0% 0%, transparent 30%, color-mix(in oklch, var(--color-surface-raised) 70%, transparent) 100%),
+    linear-gradient(180deg, transparent 40%, color-mix(in oklch, var(--color-surface) 75%, transparent));
+  pointer-events: none;
+}
+
+/* Página da música: vinil que desliza para fora da capa e gira enquanto a
+   prévia toca (pausado, ele para onde está). */
+.pv-vinyl {
+  position: absolute;
+  inset: 4%;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle, transparent 0 17%, rgb(255 255 255 / 0.05) 17.5% 18%, transparent 18.5%),
+    repeating-radial-gradient(circle, #111 0 1.5px, #1c1c1c 1.5px 3px);
+  box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.8), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  transform: translateX(0) rotate(0deg);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pv-vinyl::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(from 30deg, transparent 0 20%, rgb(255 255 255 / 0.09) 25%, transparent 32% 70%, rgb(255 255 255 / 0.06) 75%, transparent 82%);
+}
+.pv-vinyl-label {
+  position: absolute;
+  inset: 33%;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px #0a0a0a;
+}
+.pv-vinyl-label::after {
+  content: "";
+  position: absolute;
+  inset: 44%;
+  border-radius: 9999px;
+  background: var(--color-surface);
+}
+.pv-song:not([data-preview-state="idle"]) .pv-vinyl {
+  transform: translateX(22%);
+}
+.pv-song[data-preview-state="playing"] .pv-vinyl > .pv-vinyl-label {
+  animation: pv-spin 3.2s linear infinite;
+}
+.pv-song[data-preview-state="paused"] .pv-vinyl > .pv-vinyl-label {
+  animation: pv-spin 3.2s linear infinite;
+  animation-play-state: paused;
+}
+@keyframes pv-spin { to { transform: rotate(360deg); } }
+.pv-sleeve { z-index: 1; transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pv-song:not([data-preview-state="idle"]) .pv-sleeve { transform: translateX(-6%); }
+.pv-song .pv-cover-overlay .rounded-full { transition: transform 200ms ease; }
+.pv-song .pv-cover-btn:hover .pv-cover-overlay .rounded-full { transform: scale(1.08); }
+/* Com a faixa ativa a capa fica limpa (o botão grande já controla). */
+.pv-song:not([data-preview-state="idle"]) .pv-sleeve:not(:hover) .pv-cover-overlay { opacity: 0; }
+
+/* Halo pulsante no botão grande enquanto toca (mesma linguagem do player). */
+.pv-big-btn::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-brand-400);
+  opacity: 0;
+  pointer-events: none;
+}
+.pv-song[data-preview-state="playing"] .pv-big-btn::after {
+  animation: player-halo 2s ease-out infinite;
+}
+.pv-status-live { display: none; }
+.pv-song:not([data-preview-state="idle"]) .pv-status-idle { display: none; }
+.pv-song:not([data-preview-state="idle"]) .pv-status-live { display: inline; }
+@media (max-width: 399px) {
+  .pv-status-text { display: none; }
+}
+
+/* Barra de posição da prévia: trilha preenchida até --pv-progress, thumb
+   que cresce ao pairar/arrastar. */
+.pv-seek {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  --pv-fill: calc(var(--pv-progress, 0) * 100%);
+}
+.pv-seek::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--color-brand-400) var(--pv-fill), rgb(255 255 255 / 0.14) var(--pv-fill));
+}
+.pv-seek::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.14);
+}
+.pv-seek::-moz-range-progress {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-brand-400);
+}
+.pv-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -4px;
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  transform: scale(0.6);
+  transition: transform 150ms ease;
+}
+.pv-seek::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  transform: scale(0.6);
+  transition: transform 150ms ease;
+}
+.pv-seek:not(:disabled):hover::-webkit-slider-thumb,
+.pv-seek:not(:disabled):active::-webkit-slider-thumb,
+.pv-seek:focus-visible::-webkit-slider-thumb { transform: scale(1); }
+.pv-seek:not(:disabled):hover::-moz-range-thumb,
+.pv-seek:not(:disabled):active::-moz-range-thumb,
+.pv-seek:focus-visible::-moz-range-thumb { transform: scale(1); }
+.pv-seek:disabled { cursor: default; opacity: 0.6; }
+.pv-seek:disabled::-webkit-slider-thumb { opacity: 0; }
+.pv-seek:disabled::-moz-range-thumb { opacity: 0; }
+.pv-seek:focus-visible { outline: none; }
+.pv-seek:focus-visible::-webkit-slider-runnable-track { box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand-500) 50%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-eq > span,
+  .pv-song .pv-vinyl > .pv-vinyl-label,
+  .pv-song[data-preview-state="playing"] .pv-big-btn::after,
+  .pv-feedback > li { animation: none !important; }
+  .pv-vinyl, .pv-sleeve, .pv-cover-btn .cover img { transition: none; }
+}
