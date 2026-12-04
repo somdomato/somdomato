@@ -110,6 +110,7 @@ templ PreviewSongRow(item SongListItem, index int, csrfToken string, isAdmin boo
 					</button>
 				</form>
 			}
+			@PlaylistRowButton(item)
 			<form hx-post="/pedidos/solicitar" hx-target={ "#req-fb-" + itoa(item.ID) } hx-swap="innerHTML">
 				<input type="hidden" name="song_id" value={ itoa(item.ID) }/>
 				<input type="hidden" name="csrf_token" value={ csrfToken }/>

@@ -184,6 +184,9 @@ templ LayoutWithMeta(title string, meta *PageMeta, player *components.PlayerData
 				{ children... }
 			</main>
 			@Footer()
+			if player != nil {
+				@components.PlaylistDock()
+			}
 		</body>
 	</html>
 }
@@ -212,6 +215,7 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 					<a href="/pedidos" data-modal-link="pedidos-modal" class="hover:text-brand-300">Pedidos</a>
 					<a href="/enviar" data-modal-link="enviar-modal" class="hover:text-brand-300">Enviar música</a>
 					<a href="/artistas" class="hover:text-brand-300">Artistas</a>
+					<a href="/artistas#playlists" data-pl-open-library class="hover:text-brand-300">Playlists</a>
 					if isAdmin {
 						<a href="/admin" class="hover:text-brand-300">Painel admin</a>
 					}
@@ -262,6 +266,7 @@ templ Footer() {
 					<a href="/pedidos" data-modal-link="pedidos-modal" class="transition hover:text-brand-300">Pedidos</a>
 					<a href="/enviar" data-modal-link="enviar-modal" class="transition hover:text-brand-300">Enviar música</a>
 					<a href="/artistas" class="transition hover:text-brand-300">Artistas</a>
+					<a href="/artistas#playlists" data-pl-open-library class="transition hover:text-brand-300">Minhas playlists</a>
 				</nav>
 			</div>
 			<div class="flex flex-col gap-3">

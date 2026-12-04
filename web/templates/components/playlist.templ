@@ -1,0 +1,246 @@
+package components
+
+import (
+	"github.com/somdomato/somdomato/api/slug"
+	"github.com/somdomato/somdomato/web"
+)
+
+// Playlists do ouvinte — independentes da rádio e guardadas só no
+// navegador (localStorage). Todo o comportamento fica em
+// static/js/playlists.js; aqui vão a marcação fixa (mini player, biblioteca
+// e seletor "salvar em playlist") e os botões que as páginas usam para
+// adicionar músicas. O visual (.pl-*) fica em web/css/input.css.
+
+// playlistSongAttrs descreve uma faixa para o playlists.js — o mesmo
+// conjunto de dados que a prévia usa, mais a página da música.
+func playlistSongAttrs(item SongListItem) templ.Attributes {
+	return templ.Attributes{
+		"data-pl-add":         itoa(item.ID),
+		"data-pl-song-title":  item.Title,
+		"data-pl-song-artist": item.Artist,
+		"data-pl-song-cover":  item.Cover,
+		"data-pl-song-path":   item.Path,
+		"data-pl-song-artist-path": slug.ArtistPath(item.Artist),
+	}
+}
+
+// PlaylistAddIcon mostra "+" e, quando a faixa já está em alguma playlist
+// (data-pl-saved, marcado pelo JS), um "✓".
+templ PlaylistAddIcon(class string) {
+	<svg class={ "pl-ico-add", class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M3 6h11M3 12h11M3 18h7"></path>
+		<path d="M18 13v8M14 17h8"></path>
+	</svg>
+	<svg class={ "pl-ico-saved", class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M3 6h11M3 12h11M3 18h7"></path>
+		<path d="m14 17 3 3 5-6"></path>
+	</svg>
+}
+
+// PlaylistRowButton é o botão compacto "salvar em playlist" das linhas de
+// música (PreviewSongRow).
+templ PlaylistRowButton(item SongListItem) {
+	<button
+		type="button"
+		{ playlistSongAttrs(item)... }
+		aria-label={ "Salvar " + item.Title + " em uma playlist" }
+		title="Salvar em playlist"
+		class="pl-add-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-400 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+	>
+		@PlaylistAddIcon("h-4 w-4")
+	</button>
+}
+
+// PlaylistPillButton é a versão com texto, usada no topo da página da
+// música (desktop).
+templ PlaylistPillButton(item SongListItem) {
+	<button
+		type="button"
+		{ playlistSongAttrs(item)... }
+		aria-label={ "Salvar " + item.Title + " em uma playlist" }
+		class="pl-add-btn inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-neutral-100 ring-1 ring-white/10 transition hover:bg-white/15 active:scale-95"
+	>
+		@PlaylistAddIcon("h-4 w-4")
+		<span class="pl-add-label">Playlist</span>
+	</button>
+}
+
+// PlaylistShelf é a prateleira "Suas playlists" (página de artistas). Fica
+// escondida até o JS montar o conteúdo — sem JS não há playlists.
+templ PlaylistShelf() {
+	<section id="playlists" data-pl-shelf hidden class="mb-7 scroll-mt-40">
+		<div class="mb-3 flex items-end justify-between gap-3">
+			<div class="min-w-0">
+				<h2 class="truncate text-lg font-bold">Suas playlists</h2>
+				<p class="truncate text-xs text-neutral-400">Só no seu aparelho, independentes da rádio.</p>
+			</div>
+			<button type="button" data-pl-open-library="lists" class="shrink-0 text-sm font-semibold text-brand-300 hover:text-brand-200 hover:underline">
+				Gerenciar
+			</button>
+		</div>
+		<div data-pl-shelf-items class="pl-shelf scrollbar-hide"></div>
+	</section>
+}
+
+// playlistIcons: os ícones do botão principal (play / pausa / carregando),
+// alternados pelo CSS conforme data-state do container.
+templ playlistPlayIcons(class string) {
+	<svg class={ "pl-i-play", class } viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+		<path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.03-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"></path>
+	</svg>
+	<svg class={ "pl-i-pause", class } viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+		<rect x="6" y="4.5" width="4" height="15" rx="1.2"></rect>
+		<rect x="14" y="4.5" width="4" height="15" rx="1.2"></rect>
+	</svg>
+	<svg class={ "pl-i-loading animate-spin", class } viewBox="0 0 24 24" fill="none" aria-hidden="true">
+		<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"></circle>
+		<path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+	</svg>
+}
+
+templ playlistPrevIcon(class string) {
+	<svg class={ class } viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+		<path d="M6 5.5a1 1 0 0 1 2 0v13a1 1 0 0 1-2 0v-13Zm3.6 7.33a1 1 0 0 1 0-1.66l8.84-5.9A1 1 0 0 1 20 6.1v11.8a1 1 0 0 1-1.56.83l-8.84-5.9Z"></path>
+	</svg>
+}
+
+templ playlistNextIcon(class string) {
+	<svg class={ class } viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+		<path d="M18 5.5a1 1 0 0 0-2 0v13a1 1 0 0 0 2 0v-13Zm-3.6 7.33a1 1 0 0 0 0-1.66L5.56 5.27A1 1 0 0 0 4 6.1v11.8a1 1 0 0 0 1.56.83l8.84-5.9Z"></path>
+	</svg>
+}
+
+templ playlistShuffleIcon(class string) {
+	<svg class={ class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"></path>
+		<path d="m18 2 4 4-4 4"></path>
+		<path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"></path>
+		<path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"></path>
+		<path d="m18 14 4 4-4 4"></path>
+	</svg>
+}
+
+// playlistRepeatIcons: repetir tudo e repetir uma (com o "1"), alternados
+// pelo CSS conforme data-repeat.
+templ playlistRepeatIcons(class string) {
+	<svg class={ "pl-i-repeat", class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="m17 2 4 4-4 4"></path>
+		<path d="M3 11v-1a4 4 0 0 1 4-4h14"></path>
+		<path d="m7 22-4-4 4-4"></path>
+		<path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
+	</svg>
+	<svg class={ "pl-i-repeat-one", class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="m17 2 4 4-4 4"></path>
+		<path d="M3 11v-1a4 4 0 0 1 4-4h14"></path>
+		<path d="m7 22-4-4 4-4"></path>
+		<path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
+		<path d="M11 10h1v4"></path>
+	</svg>
+}
+
+templ playlistCloseIcon(class string) {
+	<svg class={ class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+		<path d="M6 6l12 12M18 6L6 18"></path>
+	</svg>
+}
+
+// PlaylistDock é montado uma vez por página com player (ver
+// templates.LayoutWithMeta). hx-preserve mantém o mesmo nó — e o áudio da
+// playlist — entre as navegações via hx-boost, como o #player-bar da rádio;
+// o hx-boost próprio faz os links da biblioteca (fora do header/footer)
+// também navegarem sem recarregar a página.
+templ PlaylistDock() {
+	<div id="pl-root" hx-preserve="true" hx-boost="true">
+		<div id="pl-dock" class="pl-dock" data-state="idle" data-repeat="off" hidden>
+			<div class="pl-dock-card">
+				<span class="pl-dock-progress" aria-hidden="true"></span>
+				<button type="button" data-pl-action="expand" class="pl-dock-open" aria-label="Abrir player da playlist">
+					<span class="pl-dock-cover cover"><img data-pl-cover src={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } alt="" decoding="async"/></span>
+					<span class="pl-dock-text">
+						<span data-pl-title class="pl-dock-title">—</span>
+						<span class="pl-dock-sub">
+							<span class="pv-eq pl-dock-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+							<span data-pl-sub class="truncate">—</span>
+						</span>
+					</span>
+				</button>
+				<div class="pl-dock-controls">
+					<button type="button" data-pl-action="shuffle" aria-pressed="false" aria-label="Modo aleatório" title="Modo aleatório" class="pl-ctl pl-ctl-mode pl-only-sm">
+						@playlistShuffleIcon("h-[18px] w-[18px]")
+					</button>
+					<button type="button" data-pl-action="prev" aria-label="Anterior" title="Anterior" class="pl-ctl pl-only-xs">
+						@playlistPrevIcon("h-[18px] w-[18px]")
+					</button>
+					<button type="button" data-pl-action="toggle" aria-label="Tocar" class="pl-play">
+						@playlistPlayIcons("h-5 w-5")
+					</button>
+					<button type="button" data-pl-action="next" aria-label="Próxima" title="Próxima" class="pl-ctl">
+						@playlistNextIcon("h-[18px] w-[18px]")
+					</button>
+					<button type="button" data-pl-action="repeat" aria-label="Repetir: desligado" title="Repetir" class="pl-ctl pl-ctl-mode pl-only-sm">
+						@playlistRepeatIcons("h-[18px] w-[18px]")
+					</button>
+					<button type="button" data-pl-action="close" aria-label="Fechar player da playlist" title="Fechar" class="pl-ctl pl-ctl-close pl-only-sm">
+						@playlistCloseIcon("h-4 w-4")
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<dialog id="pl-library" class="pl-sheet" aria-label="Playlists">
+			<div class="pl-sheet-head">
+				<span class="pl-grabber" aria-hidden="true"></span>
+				<div class="pl-tabs" role="tablist" aria-label="Playlists">
+					<button type="button" role="tab" data-pl-tab="now" aria-selected="false" class="pl-tab">
+						<span class="pv-eq pl-tab-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+						Tocando
+					</button>
+					<button type="button" role="tab" data-pl-tab="lists" aria-selected="true" class="pl-tab"><span class="pl-tab-long">Minhas playlists</span><span class="pl-tab-short">Playlists</span></button>
+				</div>
+				<button type="button" data-pl-close-sheet aria-label="Fechar" class="pl-icon-btn">
+					@playlistCloseIcon("h-5 w-5")
+				</button>
+			</div>
+			<div data-pl-view class="pl-sheet-body modal-scroll"></div>
+		</dialog>
+
+		<dialog id="pl-picker" class="pl-sheet pl-sheet-compact" aria-labelledby="pl-picker-title">
+			<div class="pl-sheet-head pl-picker-head">
+				<span class="pl-grabber" aria-hidden="true"></span>
+				<span data-pl-picker-art class="pl-picker-art"></span>
+				<div class="min-w-0 flex-1">
+					<h2 id="pl-picker-title" class="truncate text-base font-bold text-white">Salvar em playlist</h2>
+					<p data-pl-picker-sub class="truncate text-xs text-neutral-400"></p>
+				</div>
+				<button type="button" data-pl-close-sheet aria-label="Fechar" class="pl-icon-btn">
+					@playlistCloseIcon("h-5 w-5")
+				</button>
+			</div>
+			<div class="pl-sheet-body modal-scroll">
+				<form data-pl-create-form hx-boost="false" class="pl-create">
+					<span class="pl-create-plus" aria-hidden="true">
+						<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+					</span>
+					<input
+						type="text"
+						name="name"
+						maxlength="60"
+						autocomplete="off"
+						enterkeyhint="done"
+						placeholder="Nova playlist"
+						aria-label="Nome da nova playlist"
+						class="pl-create-input"
+					/>
+					<button type="submit" class="pl-create-btn">Criar</button>
+				</form>
+				<ul data-pl-picker-list class="pl-picker-list" role="list"></ul>
+			</div>
+			<div class="pl-sheet-foot">
+				<button type="button" data-pl-close-sheet class="pl-done-btn">Pronto</button>
+			</div>
+		</dialog>
+
+		<div id="pl-toast" class="pl-toast" popover="manual" role="status" aria-live="polite"></div>
+		<script src={ "/static/js/playlists.js?v=" + web.AssetVersion() }></script>
+	</div>
+}

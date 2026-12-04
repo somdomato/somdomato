@@ -31,7 +31,11 @@ templ Artistas(data ArtistasData) {
 	@templates.Layout("Artistas", &data.Player, data.IsAdmin) {
 		<h1 class="text-xl font-bold">Artistas</h1>
 		<p class="mt-1 text-sm text-neutral-400">Escolha um artista para ver e pedir as músicas dele.</p>
-		<ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4">
+		<div class="mt-5">
+			@components.PlaylistShelf()
+		</div>
+		<h2 class="sr-only">Todos os artistas</h2>
+		<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4">
 			for _, artist := range data.Artists {
 				<li>
 					<a
@@ -142,14 +146,27 @@ templ ArtistDetail(data ArtistDetailData) {
 						{ strconv.Itoa(len(data.Songs)) } música{ pluralSuffix(len(data.Songs)) } no acervo da rádio
 					</p>
 					if len(data.Songs) > 0 {
-						<button
-							type="button"
-							data-preview-playall
-							class="mt-3 inline-flex items-center gap-2 rounded-full bg-brand-500 py-2 pl-3 pr-4 text-sm font-bold text-white shadow-lg shadow-brand-900/50 transition hover:scale-[1.03] hover:bg-brand-400 active:scale-95 sm:mt-4"
-						>
-							<svg viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.03-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"></path></svg>
-							Ouvir tudo
-						</button>
+						<div class="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
+							<button
+								type="button"
+								data-preview-playall
+								class="inline-flex items-center gap-2 rounded-full bg-brand-500 py-2 pl-3 pr-4 text-sm font-bold text-white shadow-lg shadow-brand-900/50 transition hover:scale-[1.03] hover:bg-brand-400 active:scale-95"
+							>
+								<svg viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.03-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"></path></svg>
+								Ouvir tudo
+							</button>
+							<button
+								type="button"
+								data-pl-add-all
+								data-pl-name={ data.Artist }
+								aria-label={ "Salvar as músicas de " + data.Artist + " em uma playlist" }
+								class="inline-flex items-center gap-2 rounded-full bg-white/10 py-2 pl-3 pr-4 text-sm font-semibold text-neutral-100 ring-1 ring-white/15 transition hover:bg-white/15 active:scale-95"
+							>
+								@components.PlaylistAddIcon("h-4 w-4")
+								<span class="hidden min-[360px]:inline">Salvar em playlist</span>
+								<span class="min-[360px]:hidden">Playlist</span>
+							</button>
+						</div>
 					}
 				</div>
 			</div>
@@ -260,13 +277,13 @@ templ ArtistDetail(data ArtistDetailData) {
 			</details>
 		}
 
-		<ul data-preview-autonext class="mt-4 divide-y divide-white/5 overflow-hidden rounded-xl bg-surface-raised shadow-lg ring-1 ring-white/5">
+		<ul data-preview-autonext data-pl-collect class="mt-4 divide-y divide-white/5 overflow-hidden rounded-xl bg-surface-raised shadow-lg ring-1 ring-white/5">
 			for i, song := range data.Songs {
 				@components.PreviewSongRow(song, i+1, data.CSRFToken, data.IsAdmin, false)
 			}
 		</ul>
 		<p class="mt-2 text-center text-xs text-neutral-500">
-			A prévia toca só no seu aparelho e pausa a rádio — para todo mundo ouvir, peça a música.
+			A prévia toca só no seu aparelho e pausa a rádio — para todo mundo ouvir, peça a música. Use o botão de playlist para guardar as que você curte.
 		</p>
 		if data.InfoURL != "" {
 			@components.ExternalInfoPlaceholder(data.InfoURL)

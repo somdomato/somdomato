@@ -191,6 +191,11 @@
 			setMediaSession(el);
 		}
 		applyVolume();
+		// Avisa a playlist (playlists.js), que pausa e — se tinha sido ela a
+		// pausar a rádio — passa para cá a tarefa de devolver a rádio no fim.
+		const handover = { resumeRadio: false };
+		window.dispatchEvent(new CustomEvent("sdm:preview-play", { detail: handover }));
+		if (handover.resumeRadio) resumeRadio = true;
 		pauseRadio();
 		setState("loading");
 		audio.play().catch((err) => {
@@ -217,6 +222,7 @@
 	audio.addEventListener("loadedmetadata", paintProgress);
 	audio.addEventListener("ended", () => {
 		const prev = currentId;
+		const wasMain = !listMode && prev != null && document.querySelector(`[data-preview-main][data-preview="${CSS.escape(String(prev))}"]`);
 		stop();
 		// No "Ouvir tudo" da página do artista, segue para a próxima faixa
 		// da lista (como um álbum); no fim dela, ou ao terminar uma faixa
@@ -231,6 +237,14 @@
 			}
 		}
 		listMode = false;
+		// A faixa principal da página da música terminou: a rádio entra em
+		// seguida mesmo que não estivesse tocando antes (quem chegou por um
+		// link compartilhado continua ouvindo a Som do Mato).
+		if (wasMain && !resumeRadio) {
+			const root = window.sdmPlayerRoot;
+			if (root?.isConnected && root.dataset.state === "idle") root.dispatchEvent(new CustomEvent("sdm:radio-play"));
+			return;
+		}
 		restoreRadio();
 	});
 	audio.addEventListener("error", () => {
@@ -432,6 +446,45 @@
 	document.addEventListener("htmx:afterSettle", afterNavigation);
 	document.addEventListener("htmx:historyRestore", afterNavigation);
 
-	window.sdmPreview = { sync, stop };
+	// A playlist (playlists.js) vai tocar: a prévia para e entrega a tarefa de
+	// devolver a rádio no fim, se era dela.
+	const handoff = () => {
+		const had = resumeRadio;
+		resumeRadio = false;
+		if (currentId != null) {
+			listMode = false;
+			stop();
+		}
+		return had;
+	};
+
+	// Cartão "Rádio ao vivo" da página da música no celular (o player do
+	// topo fica escondido ali): o botão age pelo botão do player e espelha o
+	// estado dele (data-state do root, observado).
+	let observedRadio = null;
+	const radioObserver = new MutationObserver(() => paintRadioProxies());
+	function paintRadioProxies() {
+		const root = window.sdmPlayerRoot;
+		const radioState = root?.isConnected ? root.dataset.state || "idle" : "idle";
+		document.querySelectorAll("[data-radio-proxy]").forEach((btn) => {
+			btn.dataset.radioState = radioState;
+			btn.setAttribute("aria-label", radioState === "idle" ? "Ouvir a rádio ao vivo" : "Parar a rádio");
+		});
+		if (root && root !== observedRadio) {
+			radioObserver.disconnect();
+			radioObserver.observe(root, { attributes: true, attributeFilter: ["data-state"] });
+			observedRadio = root;
+		}
+	}
+	document.addEventListener("click", (event) => {
+		const btn = event.target.closest("[data-radio-proxy]");
+		if (!btn) return;
+		const root = window.sdmPlayerRoot;
+		if (root?.isConnected) root.querySelector("[data-player-toggle]")?.click();
+	});
+	document.addEventListener("htmx:afterSettle", paintRadioProxies);
+
+	window.sdmPreview = { sync: () => (sync(), paintRadioProxies()), stop, handoff };
+	paintRadioProxies();
 	sync();
 })();

@@ -341,7 +341,14 @@ document.querySelectorAll("[data-player]").forEach((root) => {
 	// rádio é um pedido explícito para ouvi-la: reinicia o stream se já
 	// estava tocando e começa a tocar se estava parado. "silent" evita o erro
 	// vermelho caso o navegador bloqueie o autoplay (volta para "parado").
-	root.addEventListener("sdm:genre-changed", () => {
+	// Pedido para a rádio entrar sozinha (fim da prévia ou da playlist, ver
+	// song-preview.js e playlists.js). "silent": se o navegador bloquear o
+	// autoplay, só volta para "parado", sem a mensagem de erro.
+	root.addEventListener("sdm:radio-play", () => {
+		if (audio.paused) play({ silent: true });
+	});
+
+		root.addEventListener("sdm:genre-changed", () => {
 		streamURL = root.dataset.streamUrl;
 		radioName = root.dataset.radioName || "";
 		stop();
