@@ -9,6 +9,9 @@
 //     [data-preview-toggle]  botão play/pausa
 //     [data-preview-seek]    <input type=range> de 0 a 1000 (opcional)
 //     [data-preview-current] / [data-preview-duration]  tempos (opcional)
+//   [data-preview-volume]    <input type=range> de 0 a 1 (opcional, fora de
+//                            qualquer container): volume compartilhado com a
+//                            rádio, sincronizado nos dois sentidos
 //   O progresso vai em --pv-progress (0..1) no próprio container.
 //
 // Um único <audio> para o site todo: tocar outra faixa troca a fonte. Tocar a
@@ -32,9 +35,21 @@
 	let seeking = false;
 	let savedMetadata = null;
 
-	const applyVolume = () => {
-		const v = Number(localStorage.getItem(volumeStorageKey));
-		audio.volume = Number.isFinite(v) && localStorage.getItem(volumeStorageKey) !== null ? Math.min(Math.max(v, 0), 1) : 0.8;
+	const storedVolume = () => {
+		const raw = localStorage.getItem(volumeStorageKey);
+		const v = Number(raw);
+		return raw !== null && Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : 0.8;
+	};
+
+	// Aplica o volume ao <audio> e aos sliders da página (o preenchimento
+	// usa --vol, como o .volume-range do player da rádio). skip é o slider que
+	// está sendo arrastado, para não brigar com o dedo/mouse.
+	const applyVolume = (v = storedVolume(), skip = null) => {
+		audio.volume = v;
+		document.querySelectorAll("[data-preview-volume]").forEach((input) => {
+			if (input !== skip) input.value = String(v);
+			input.style.setProperty("--vol", `${v * 100}%`);
+		});
 	};
 
 	const formatTime = (s) => {
@@ -97,6 +112,7 @@
 			});
 		});
 		paintProgress();
+		applyVolume();
 	};
 
 	const setState = (next) => {
@@ -239,6 +255,24 @@
 		if (!el) return;
 		event.preventDefault();
 		toggle(el);
+	});
+
+	// Volume: o slider da prévia grava no mesmo localStorage da rádio e avisa
+	// o player (evento sdm:volume) na hora; o player faz o mesmo no sentido
+	// contrário. Outras abas recebem a mudança pelo evento "storage".
+	document.addEventListener("input", (event) => {
+		const input = event.target.closest?.("[data-preview-volume]");
+		if (!input) return;
+		const v = Math.min(Math.max(Number(input.value), 0), 1);
+		localStorage.setItem(volumeStorageKey, String(v));
+		applyVolume(v, input);
+		window.dispatchEvent(new CustomEvent("sdm:volume", { detail: { volume: v, source: "preview" } }));
+	});
+	window.addEventListener("sdm:volume", (event) => {
+		if (event.detail?.source !== "preview") applyVolume();
+	});
+	window.addEventListener("storage", (event) => {
+		if (event.key === volumeStorageKey) applyVolume();
 	});
 
 	document.addEventListener("input", (event) => {

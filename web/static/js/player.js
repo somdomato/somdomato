@@ -308,6 +308,28 @@ document.querySelectorAll("[data-player]").forEach((root) => {
 		paintVolume();
 		if (audio.muted && Number(volume.value) > 0) audio.muted = false;
 		updateVolumeIcon();
+		// Avisa o slider de volume da prévia (página da música) na hora.
+		window.dispatchEvent(new CustomEvent("sdm:volume", { detail: { volume: Number(volume.value), source: "radio" } }));
+	});
+
+	// Volume alterado fora deste player: pelo slider da prévia (evento
+	// sdm:volume, mesma aba) ou em outra aba (evento "storage"). O volume é
+	// um só para o site todo.
+	const syncVolume = (value) => {
+		if (!root.isConnected) return;
+		const v = Number(value);
+		if (value === null || !Number.isFinite(v)) return;
+		volume.value = String(Math.min(Math.max(v, 0), 1));
+		audio.volume = Number(volume.value);
+		if (audio.muted && audio.volume > 0) audio.muted = false;
+		paintVolume();
+		updateVolumeIcon();
+	};
+	window.addEventListener("sdm:volume", (event) => {
+		if (event.detail?.source !== "radio") syncVolume(event.detail?.volume);
+	});
+	window.addEventListener("storage", (event) => {
+		if (event.key === volumeStorageKey) syncVolume(event.newValue);
 	});
 
 	muteToggle?.addEventListener("click", () => {
