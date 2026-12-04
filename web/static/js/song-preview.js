@@ -242,7 +242,7 @@
 		// link compartilhado continua ouvindo a Som do Mato).
 		if (wasMain && !resumeRadio) {
 			const root = window.sdmPlayerRoot;
-			if (root?.isConnected && root.dataset.state === "idle") root.dispatchEvent(new CustomEvent("sdm:radio-play"));
+			if (root?.isConnected && (root.dataset.state || "idle") === "idle") root.dispatchEvent(new CustomEvent("sdm:radio-play"));
 			return;
 		}
 		restoreRadio();

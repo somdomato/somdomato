@@ -210,7 +210,7 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 					<img src={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } alt="Som do Mato" class="h-8 w-auto sm:h-10"/>
 					<span class="text-lg md:text-2xl font-bold">Som do Mato</span>
 				</a>
-				<nav class="scrollbar-hide flex w-full max-w-full justify-center gap-4 overflow-x-auto whitespace-nowrap text-sm font-medium text-neutral-300 sm:w-auto sm:justify-start sm:gap-4 sm:text-sm sm:font-normal">
+				<nav class="scrollbar-hide flex w-full max-w-full justify-center-safe gap-4 overflow-x-auto whitespace-nowrap text-sm font-medium text-neutral-300 sm:w-auto sm:justify-start sm:gap-4 sm:text-sm sm:font-normal">
 					<a href="/" class="hover:text-brand-300">Início</a>
 					<a href="/pedidos" data-modal-link="pedidos-modal" class="hover:text-brand-300">Pedidos</a>
 					<a href="/enviar" data-modal-link="enviar-modal" class="hover:text-brand-300">Enviar música</a>

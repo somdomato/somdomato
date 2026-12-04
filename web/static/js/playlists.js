@@ -287,7 +287,7 @@
 		if (!resumeRadio) return;
 		resumeRadio = false;
 		const root = radioRoot();
-		if (root && root.dataset.state === "idle") root.dispatchEvent(new CustomEvent("sdm:radio-play"));
+		if (root && (root.dataset.state || "idle") === "idle") root.dispatchEvent(new CustomEvent("sdm:radio-play"));
 	};
 
 	const media = "mediaSession" in navigator ? navigator.mediaSession : null;
@@ -326,7 +326,7 @@
 		savedMetadata = null;
 		setHandler("play", () => {
 			const root = radioRoot();
-			if (root?.dataset.state === "idle") root.querySelector("[data-player-toggle]")?.click();
+			if (root && (root.dataset.state || "idle") === "idle") root.querySelector("[data-player-toggle]")?.click();
 		});
 		setHandler("pause", () => {
 			const root = radioRoot();
@@ -895,10 +895,6 @@
 			dialog.showModal();
 		}
 		renderLibrary({ keepScroll: false });
-		if (view.tab === "now") {
-			const cur = dialog.querySelector("[data-pl-queue] .is-current");
-			cur?.scrollIntoView({ block: "nearest" });
-		}
 	};
 
 	// ── Seletor "salvar em playlist" ─────────────────────────────────────
