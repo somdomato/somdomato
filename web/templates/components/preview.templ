@@ -50,7 +50,7 @@ templ previewEq(class string) {
 }
 
 // PreviewSongRow é uma linha de música com prévia: capa com botão de play
-// por cima, título levando à página da música, barra de progresso na base e
+// por cima, título levando à página da música, barra de posição (seek) na base e
 // o botão "Pedir" (mais Editar/Excluir para admins). O retorno do pedido vai
 // para uma lista própria dentro da linha (em vez de trocar a linha inteira,
 // como no SearchResultRow), para não interromper a prévia que estiver
@@ -119,6 +119,16 @@ templ PreviewSongRow(item SongListItem, index int, csrfToken string, isAdmin boo
 			</form>
 		</div>
 		<ul id={ "req-fb-" + itoa(item.ID) } class="pv-feedback" aria-live="polite"></ul>
-		<span class="pv-progress" aria-hidden="true"></span>
+		<input
+			type="range"
+			min="0"
+			max="1000"
+			step="1"
+			value="0"
+			disabled
+			data-preview-seek
+			aria-label={ "Posição de " + item.Title }
+			class="pv-seek pv-row-seek"
+		/>
 	</li>
 }

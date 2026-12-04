@@ -786,19 +786,6 @@ html:has(dialog[data-modal-sheet][open]) {
 .pv-row:not([data-preview-state="idle"]) .pv-cover-btn {
   box-shadow: 0 0 0 2px var(--color-brand-400), 0 8px 20px -6px color-mix(in oklch, var(--color-brand-500) 60%, transparent);
 }
-.pv-progress {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--color-brand-400), var(--color-brand-300));
-  transform-origin: left;
-  transform: scaleX(var(--pv-progress, 0));
-  opacity: 0;
-  transition: opacity 200ms ease;
-  pointer-events: none;
-}
-.pv-row:not([data-preview-state="idle"]) .pv-progress { opacity: 1; }
 .pv-now, .pv-row-eq, .pv-index-eq { display: none; }
 .pv-row:not([data-preview-state="idle"]) .pv-now { display: inline; }
 .pv-row[data-preview-state="playing"] .pv-row-eq { display: inline-flex; }
@@ -907,10 +894,6 @@ html:has(dialog[data-modal-sheet][open]) {
 @keyframes pv-spin { to { transform: rotate(360deg); } }
 .pv-sleeve { z-index: 1; transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1); }
 .pv-song:not([data-preview-state="idle"]) .pv-sleeve { transform: translateX(-6%); }
-.pv-song .pv-cover-overlay .rounded-full { transition: transform 200ms ease; }
-.pv-song .pv-cover-btn:hover .pv-cover-overlay .rounded-full { transform: scale(1.08); }
-/* Com a faixa ativa a capa fica limpa (o botão grande já controla). */
-.pv-song:not([data-preview-state="idle"]) .pv-sleeve:not(:hover) .pv-cover-overlay { opacity: 0; }
 
 /* Halo pulsante no botão grande enquanto toca (mesma linguagem do player). */
 .pv-big-btn::after {
@@ -939,7 +922,14 @@ html:has(dialog[data-modal-sheet][open]) {
   appearance: none;
   height: 18px;
   background: transparent;
-  --pv-fill: calc(var(--pv-progress, 0) * 100%);
+  /* O preenchimento termina no centro do thumb (--pv-thumb de largura no layout,
+     mesmo com transform), não em progress*100%; senão sobra um vão entre a
+     barra e o thumb reduzido. O min() zera o preenchimento em 0. */
+  --pv-thumb: 14px;
+  --pv-fill: min(
+    calc(var(--pv-progress, 0) * 100000px),
+    calc(var(--pv-thumb) / 2 + var(--pv-progress, 0) * (100% - var(--pv-thumb)))
+  );
 }
 .pv-seek::-webkit-slider-runnable-track {
   height: 6px;
@@ -949,12 +939,7 @@ html:has(dialog[data-modal-sheet][open]) {
 .pv-seek::-moz-range-track {
   height: 6px;
   border-radius: 9999px;
-  background: rgb(255 255 255 / 0.14);
-}
-.pv-seek::-moz-range-progress {
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--color-brand-400);
+  background: linear-gradient(to right, var(--color-brand-400) var(--pv-fill), rgb(255 255 255 / 0.14) var(--pv-fill));
 }
 .pv-seek::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -990,6 +975,37 @@ html:has(dialog[data-modal-sheet][open]) {
 .pv-seek:disabled::-moz-range-thumb { opacity: 0; }
 .pv-seek:focus-visible { outline: none; }
 .pv-seek:focus-visible::-webkit-slider-runnable-track { box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-brand-500) 50%, transparent); }
+
+/* Mesma barra, fina, na base de cada linha de música (/artistas/...): só
+   aparece com a faixa ativa e engrossa no hover, mostrando o thumb. O input
+   tem 12px de altura para facilitar o clique, mas a trilha fica colada na
+   borda de baixo da linha. */
+.pv-seek.pv-row-seek {
+  --pv-thumb: 10px;
+  position: absolute;
+  inset-inline: 0;
+  bottom: -5px;
+  z-index: 1;
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.pv-row:not([data-preview-state="idle"]) .pv-row-seek { opacity: 1; pointer-events: auto; }
+.pv-seek.pv-row-seek:disabled { cursor: default; }
+.pv-row-seek::-webkit-slider-runnable-track { height: 2px; border-radius: 0; transition: height 150ms ease; }
+.pv-row-seek::-moz-range-track { height: 2px; border-radius: 0; transition: height 150ms ease; }
+.pv-row-seek::-webkit-slider-thumb { height: 10px; width: 10px; margin-top: -4px; transform: scale(0); }
+.pv-row-seek::-moz-range-thumb { height: 10px; width: 10px; transform: scale(0); }
+.pv-row-seek:not(:disabled):hover::-webkit-slider-runnable-track,
+.pv-row-seek:focus-visible::-webkit-slider-runnable-track { height: 4px; }
+.pv-row-seek:not(:disabled):hover::-moz-range-track,
+.pv-row-seek:focus-visible::-moz-range-track { height: 4px; }
+.pv-row-seek:not(:disabled):hover::-webkit-slider-thumb,
+.pv-row-seek:focus-visible::-webkit-slider-thumb { margin-top: -3px; }
 
 @media (prefers-reduced-motion: reduce) {
   .pv-eq > span,

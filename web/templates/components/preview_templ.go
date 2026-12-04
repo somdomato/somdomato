@@ -275,7 +275,7 @@ func previewEq(class string) templ.Component {
 }
 
 // PreviewSongRow é uma linha de música com prévia: capa com botão de play
-// por cima, título levando à página da música, barra de progresso na base e
+// por cima, título levando à página da música, barra de posição (seek) na base e
 // o botão "Pedir" (mais Editar/Excluir para admins). O retorno do pedido vai
 // para uma lista própria dentro da linha (em vez de trocar a linha inteira,
 // como no SearchResultRow), para não interromper a prévia que estiver
@@ -597,7 +597,20 @@ func PreviewSongRow(item SongListItem, index int, csrfToken string, isAdmin bool
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "\" class=\"pv-feedback\" aria-live=\"polite\"></ul><span class=\"pv-progress\" aria-hidden=\"true\"></span></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "\" class=\"pv-feedback\" aria-live=\"polite\"></ul><input type=\"range\" min=\"0\" max=\"1000\" step=\"1\" value=\"0\" disabled data-preview-seek aria-label=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var30 string
+		templ_7745c5c3_Var30, templ_7745c5c3_Err = templruntime.NewAttributeExpression("Posição de " + item.Title).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/preview.templ`, Line: 130, Col: 44}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var30)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "\" class=\"pv-seek pv-row-seek\"></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

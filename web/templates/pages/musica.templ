@@ -79,20 +79,9 @@ templ SongDetail(data SongDetailData) {
 					<div class="pv-vinyl" aria-hidden="true">
 						<span class="pv-vinyl-label cover"><img src={ data.Song.Cover } alt="" decoding="async"/></span>
 					</div>
-					<button
-						type="button"
-						data-preview-toggle
-						aria-label={ "Ouvir " + data.Song.Title }
-						aria-pressed="false"
-						class="pv-cover-btn pv-sleeve relative block aspect-square w-full overflow-hidden rounded-2xl shadow-2xl shadow-black/60 ring-1 ring-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-400/70"
-					>
+					<div class="pv-sleeve relative block aspect-square w-full overflow-hidden rounded-2xl shadow-2xl shadow-black/60 ring-1 ring-white/10">
 						<span class="cover absolute inset-0"><img src={ data.Song.Cover } alt={ data.Song.Title } decoding="async"/></span>
-						<span class="pv-cover-overlay absolute inset-0 flex items-center justify-center bg-black/45 text-white">
-							<span class="flex h-16 w-16 items-center justify-center rounded-full bg-brand-500/90 shadow-xl shadow-black/40 ring-4 ring-white/15">
-								@components.PreviewIcons("h-7 w-7")
-							</span>
-						</span>
-					</button>
+					</div>
 				</div>
 
 				<div class="min-w-0 text-center md:text-left">

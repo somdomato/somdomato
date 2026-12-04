@@ -418,8 +418,8 @@ func handleArtistas(app *App) http.HandlerFunc {
 
 // resolveArtistSlug traduz o {artist} de /artistas/{artist} para o nome real
 // do artista. A URL canônica usa o slug (ex.: "Alan & Aladim" ->
-// /artistas/alan-aladim); links antigos com o nome escapado recebem 301 para
-// o slug. Responde 404 (e devolve ok=false) quando nada bate.
+// /artistas/alan-e-aladim); links antigos com o nome escapado ou com o slug
+// antigo (/artistas/alan-aladim) recebem 301 para o slug. Responde 404 (e devolve ok=false) quando nada bate.
 func resolveArtistSlug(app *App, w http.ResponseWriter, r *http.Request) (string, bool) {
 	return resolveArtistSlugWithSuffix(app, w, r, "")
 }
@@ -437,7 +437,7 @@ func resolveArtistSlugWithSuffix(app *App, w http.ResponseWriter, r *http.Reques
 	}
 
 	wanted := slug.Make(param)
-	var bySlug string
+	var bySlug, byLegacy string
 	for _, a := range artists {
 		if a == param {
 			if canonical := slug.ArtistPath(a) + suffix; canonical != r.URL.EscapedPath() {
@@ -453,6 +453,14 @@ func resolveArtistSlugWithSuffix(app *App, w http.ResponseWriter, r *http.Reques
 		if bySlug == "" && wanted != "" && slug.Make(a) == wanted {
 			bySlug = a
 		}
+		if byLegacy == "" && param != "" && slug.Legacy(a) == param {
+			byLegacy = a
+		}
+	}
+	if bySlug == "" && byLegacy != "" {
+		// Slug antigo, sem o "e" no lugar do "&" (ex.: /artistas/clayton-romario).
+		http.Redirect(w, r, slug.ArtistPath(byLegacy)+suffix, http.StatusMovedPermanently)
+		return "", false
 	}
 	if bySlug != "" {
 		if param != wanted {

@@ -14,10 +14,21 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Make normaliza o texto: remove acentos, baixa a caixa, troca qualquer
-// sequência fora de [a-z0-9] por um único hífen e apara hífens nas pontas —
-// ex.: "Zezé Di Camargo & Luciano" -> "zeze-di-camargo-luciano".
+// Make normaliza o texto: remove acentos, baixa a caixa, troca "&" por "e",
+// troca qualquer sequência fora de [a-z0-9] por um único hífen e apara
+// hífens nas pontas — ex.: "Zezé Di Camargo & Luciano" ->
+// "zeze-di-camargo-e-luciano". O "&" vira "e" para "Clayton & Romário" não
+// colidir com "Clayton Romário".
 func Make(s string) string {
+	return makeSlug(strings.ReplaceAll(s, "&", " e "))
+}
+
+// Legacy é o slug do formato antigo, em que "&" era descartado
+// ("clayton-romario"). Serve só para redirecionar links antigos para a URL
+// canônica de Make.
+func Legacy(s string) string { return makeSlug(s) }
+
+func makeSlug(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return ""

@@ -93,6 +93,13 @@ func handleSongDetail(app *App) http.HandlerFunc {
 					return
 				}
 			}
+			// Slug antigo, em que o "&" do título era descartado.
+			for i, sg := range songList {
+				if slug.Legacy(sg.Title) == param {
+					http.Redirect(w, r, items[i].Path, http.StatusMovedPermanently)
+					return
+				}
+			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusNotFound)
 			_ = pages.NotFound().Render(r.Context(), w)
