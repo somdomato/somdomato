@@ -64,6 +64,11 @@ func handleCovers(app *App) http.Handler {
 			http.Redirect(w, r, cover.DefaultCover, http.StatusTemporaryRedirect)
 			return
 		}
+		// A URL de uma capa é fixa (ex.: artistas/<slug>/cover.webp) e é
+		// sobrescrita quando o admin envia outra: sem isto o navegador
+		// reaproveita a antiga por cache heurístico. no-cache obriga a
+		// revalidar (If-Modified-Since → 304 barato quando nada mudou).
+		w.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(w, r)
 	})
 }
