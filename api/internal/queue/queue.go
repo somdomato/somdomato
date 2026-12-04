@@ -190,6 +190,10 @@ func (s *Store) getLastServedSongID(ctx context.Context, genre string) (*int64, 
 // duplicada no meio do delete+insert. A sincronização já acontece nos
 // pontos de mutação de `requests`.
 func (s *Store) EnsureQueue(ctx context.Context, genre string) error {
+	if err := s.purgeForeignScheduled(ctx, genre); err != nil {
+		return err
+	}
+
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, song_id FROM queue_entries WHERE genre = $1 AND status = 'scheduled'`, genre)
 	if err != nil {
@@ -743,6 +747,40 @@ func (s *Store) genreIsExclusive(ctx context.Context, genre string) (bool, error
 		return false, fmt.Errorf("contando catálogo do gênero: %w", err)
 	}
 	return isExclusive(count, total, threshold), nil
+}
+
+// purgeForeignScheduled remove da fila "scheduled" de uma rádio temática
+// exclusiva as faixas AutoDJ de outros gêneros. Elas entram quando a rádio
+// ainda estava abaixo do percentual (fallback para o catálogo inteiro) ou
+// quando a música foi reclassificada depois de agendada; sem essa limpeza
+// continuariam tocando mesmo depois de a rádio atingir o mínimo. Entradas
+// do admin ("Tocar") são escolha explícita e ficam.
+func (s *Store) purgeForeignScheduled(ctx context.Context, genre string) error {
+	if genre == string(config.GenreGeral) {
+		return nil
+	}
+	var foreign bool
+	if err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS(
+		  SELECT 1 FROM queue_entries qe JOIN songs s ON s.id = qe.song_id
+		  WHERE qe.genre = $1 AND qe.status = 'scheduled' AND qe.source = 'autodj'
+		    AND s.genre <> $1)`, genre).Scan(&foreign); err != nil {
+		return fmt.Errorf("checando faixas de outros gêneros na fila: %w", err)
+	}
+	if !foreign {
+		return nil
+	}
+	exclusive, err := s.genreIsExclusive(ctx, genre)
+	if err != nil || !exclusive {
+		return err
+	}
+	if _, err := s.pool.Exec(ctx, `
+		DELETE FROM queue_entries qe USING songs s
+		WHERE s.id = qe.song_id AND qe.genre = $1 AND qe.status = 'scheduled'
+		  AND qe.source = 'autodj' AND s.genre <> $1`, genre); err != nil {
+		return fmt.Errorf("removendo faixas de outros gêneros da fila: %w", err)
+	}
+	return nil
 }
 
 // pickAutoDJCandidates busca o pool de músicas disponíveis para o gênero. Um

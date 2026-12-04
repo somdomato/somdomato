@@ -352,6 +352,51 @@ func TestEnsureQueue_BelowThresholdFallsBackToWholeCatalog(t *testing.T) {
 	}
 }
 
+// Faixas de outros gêneros agendadas enquanto a rádio estava abaixo do
+// percentual não podem continuar na fila depois que ela vira exclusiva.
+func TestEnsureQueue_PurgesForeignScheduledWhenExclusive(t *testing.T) {
+	pool := testPool(t)
+	store := queue.NewStore(pool, protections.NewStore(pool))
+	ctx := context.Background()
+	setExclusivePct(t, pool, "50")
+	fillGenreCatalog(t, pool)
+
+	sawOther := false
+	for round := 0; round < 8 && !sawOther; round++ {
+		if err := store.EnsureQueue(ctx, "gaucha"); err != nil {
+			t.Fatalf("EnsureQueue: %v", err)
+		}
+		for _, g := range queueGenres(t, store, "gaucha") {
+			if g != "gaucha" {
+				sawOther = true
+			}
+		}
+		if sawOther {
+			break
+		}
+		entry, err := store.PopNext(ctx, "gaucha")
+		if err != nil || entry == nil {
+			t.Fatalf("PopNext: entry=%v err=%v", entry, err)
+		}
+		if _, err := store.SetCurrent(ctx, queue.SetCurrentParams{Genre: "gaucha", SongID: entry.SongID}); err != nil {
+			t.Fatalf("SetCurrent: %v", err)
+		}
+	}
+	if !sawOther {
+		t.Fatal("pré-condição: esperava faixas de outros gêneros na fila")
+	}
+
+	setExclusivePct(t, pool, "2")
+	if err := store.EnsureQueue(ctx, "gaucha"); err != nil {
+		t.Fatalf("EnsureQueue: %v", err)
+	}
+	for _, g := range queueGenres(t, store, "gaucha") {
+		if g != "gaucha" {
+			t.Fatalf("rádio exclusiva manteve na fila música de %q", g)
+		}
+	}
+}
+
 // Pedido feito depois de o Liquidsoap já ter pré-carregado a próxima faixa
 // (pending): a pré-carregada toca antes, então "Próximas" tem que mostrá-la
 // no topo, e o pedido logo em seguida.

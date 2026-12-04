@@ -11,6 +11,8 @@ import (
 type HomeSettingsPage struct {
 	BannersEnabled  bool
 	ChatEnabled     bool
+	ChatClient      string
+	ChatClients     []ChatClientOption
 	IntervalSeconds int
 	MinInterval     int
 	MaxInterval     int
@@ -19,6 +21,14 @@ type HomeSettingsPage struct {
 	CSRFToken       string
 	Notice          string
 	Error           string
+}
+
+// ChatClientOption é uma opção de estilo de chat (webchat IRC embutido).
+type ChatClientOption struct {
+	ID    string
+	Label string
+	Hint  string
+	Host  string
 }
 
 type BannerItem struct {
@@ -54,6 +64,14 @@ templ HomeSettings(p HomeSettingsPage, player *components.PlayerData) {
 				@displaySwitch("banners_enabled", "Banners rotativos", bannersSwitchHint(p), p.BannersEnabled)
 				@displaySwitch("chat_enabled", "Chat", "Chat IRC #somdomato, logo abaixo dos banners.", p.ChatEnabled)
 			</div>
+			<fieldset class="mt-4">
+				<legend class="font-semibold">Estilo do chat</legend>
+				<div class="mt-2 grid gap-3 sm:grid-cols-3">
+					for _, c := range p.ChatClients {
+						@chatClientRadio(c, c.ID == p.ChatClient)
+					}
+				</div>
+			</fieldset>
 			<div class="mt-4 flex flex-wrap items-end gap-3">
 				<label>
 					Tempo de cada banner (segundos)
@@ -132,6 +150,17 @@ templ displaySwitch(name, label, hint string, checked bool) {
 		<span class="min-w-0">
 			<span class="block font-semibold text-neutral-100">{ label }</span>
 			<span class="block text-xs text-neutral-400">{ hint }</span>
+		</span>
+	</label>
+}
+
+templ chatClientRadio(c ChatClientOption, checked bool) {
+	<label class="flex cursor-pointer items-start gap-3 rounded-lg bg-surface/50 p-3 ring-1 ring-white/5 transition hover:ring-white/10 has-[:checked]:bg-brand-500/10 has-[:checked]:ring-brand-500/40">
+		<input type="radio" name="chat_client" value={ c.ID } class="mt-1 accent-brand-500" checked?={ checked } required/>
+		<span class="min-w-0">
+			<span class="block font-semibold text-neutral-100">{ c.Label }</span>
+			<span class="block text-xs text-neutral-400">{ c.Hint }</span>
+			<a href={ templ.SafeURL("https://" + c.Host + "/") } target="_blank" rel="noopener" class="mt-1 inline-block text-xs text-brand-300 hover:underline">{ c.Host } ↗</a>
 		</span>
 	</label>
 }

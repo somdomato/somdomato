@@ -315,16 +315,15 @@ document.querySelectorAll("[data-player]").forEach((root) => {
 	});
 
 	// Disparado pelo listener de "change" do GenreSwitcher (abaixo) depois que
-	// ele atualiza data-stream-url/data-radio-name deste root. Só reinicia o
-	// stream se já estava tocando/carregando — se estava parado, a próxima
-	// vez que o usuário der play já usa a streamURL nova.
+	// ele atualiza data-stream-url/data-radio-name deste root. Escolher uma
+	// rádio é um pedido explícito para ouvi-la: reinicia o stream se já
+	// estava tocando e começa a tocar se estava parado. "silent" evita o erro
+	// vermelho caso o navegador bloqueie o autoplay (volta para "parado").
 	root.addEventListener("sdm:genre-changed", () => {
 		streamURL = root.dataset.streamUrl;
 		radioName = root.dataset.radioName || "";
-		if (!audio.paused) {
-			stop();
-			play();
-		}
+		stop();
+		play({ silent: true });
 	});
 });
 

@@ -72,11 +72,17 @@ func handleAdminHomePage(app *App) http.HandlerFunc {
 		page := admintpl.HomeSettingsPage{
 			BannersEnabled:  display.BannersEnabled,
 			ChatEnabled:     display.ChatEnabled,
+			ChatClient:      string(display.ChatClient),
 			IntervalSeconds: display.BannerIntervalSeconds,
 			MinInterval:     settings.MinBannerIntervalSeconds,
 			MaxInterval:     settings.MaxBannerIntervalSeconds,
 			CSRFToken:       ensureCSRFCookie(w, r),
 			Error:           homeFlashErrors[r.URL.Query().Get("erro")],
+		}
+		for _, c := range settings.ChatClients {
+			page.ChatClients = append(page.ChatClients, admintpl.ChatClientOption{
+				ID: string(c.ID), Label: c.Label, Hint: c.Hint, Host: chatHost(c.URL),
+			})
 		}
 		for _, b := range list {
 			page.Banners = append(page.Banners, admintpl.BannerItem{
@@ -108,6 +114,7 @@ func handleAdminHomeDisplay(app *App) http.HandlerFunc {
 		cfg := settings.HomeDisplay{
 			BannersEnabled:        r.FormValue("banners_enabled") != "",
 			ChatEnabled:           r.FormValue("chat_enabled") != "",
+			ChatClient:            settings.ChatClient(r.FormValue("chat_client")),
 			BannerIntervalSeconds: interval,
 		}
 		if err := app.Settings.SetHomeDisplay(r.Context(), cfg); err != nil {
@@ -242,4 +249,12 @@ func handleAdminBannerRemove(app *App) http.HandlerFunc {
 		}
 		w.WriteHeader(http.StatusOK)
 	}
+}
+
+// chatHost extrai só o domínio da URL do webchat, para exibir no painel.
+func chatHost(raw string) string {
+	if u, err := url.Parse(raw); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return raw
 }

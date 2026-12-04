@@ -12,6 +12,7 @@ import (
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/banners"
 	"github.com/somdomato/somdomato/api/internal/cover"
+	"github.com/somdomato/somdomato/api/internal/rotation"
 	"github.com/somdomato/somdomato/api/internal/settings"
 	"github.com/somdomato/somdomato/api/models"
 	"github.com/somdomato/somdomato/api/rbac"
@@ -85,6 +86,7 @@ func handleHome(app *App) http.HandlerFunc {
 		render(w, pages.Home(pages.HomeData{
 			Player: buildPlayerData(ctx, app, genre), Last: last, Next: next, Top10: top10, IsAdmin: isAdminRequest(app, r),
 			Banners: buildBannerSlider(ctx, app, display), ChatEnabled: display.ChatEnabled,
+			ChatURL: display.ChatClient.URL(),
 		}))
 	}
 }
@@ -271,7 +273,7 @@ func fetchRecentlyPlayed(ctx context.Context, app *App, genre string, limit int)
 	rows, err := app.Pool.Query(ctx, `
 		SELECT s.id, s.title, s.artist,
 		       `+cover.FallbackSQL+`,
-		       qe.ended_at, s.rotation,
+		       qe.ended_at, s.rotation, s.likes_count, s.dislikes_count,
 		       (SELECT count(*) FROM queue_entries qe2 WHERE qe2.song_id = s.id AND qe2.status = 'played')
 		FROM queue_entries qe
 		JOIN songs s ON s.id = qe.song_id
@@ -287,14 +289,15 @@ func fetchRecentlyPlayed(ctx context.Context, app *App, genre string, limit int)
 	for rows.Next() {
 		var item components.SongListItem
 		var endedAt *time.Time
-		var rotation string
-		if err := rows.Scan(&item.ID, &item.Title, &item.Artist, &item.Cover, &endedAt, &rotation, &item.PlayCount); err != nil {
+		var song models.Song
+		if err := rows.Scan(&item.ID, &item.Title, &item.Artist, &item.Cover, &endedAt,
+			&song.Rotation, &song.LikesCount, &song.DislikesCount, &item.PlayCount); err != nil {
 			return nil, err
 		}
 		if endedAt != nil {
 			item.PlayedAt = *endedAt
 		}
-		item.Weight = config.RotationWeights[config.RotationType(rotation)]
+		item.Weight = rotation.SongWeight(song)
 		out = append(out, item)
 	}
 	return out, rows.Err()

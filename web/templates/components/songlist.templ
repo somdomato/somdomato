@@ -12,12 +12,11 @@ type SongListItem struct {
 	Cover     string
 	IsRequest bool
 	PlayedAt  time.Time
-	// Weight é o peso de rotação atual da música (config.RotationWeights do
-	// rotation.RotationType salvo em songs.rotation), que já reflete o
-	// ajuste do admin somado ao deslocamento por curtidas/descurtidas (ver
-	// rotation.ApplyVoteShift) — só preenchido para o bloco "Últimas"
-	// (ver fetchRecentlyPlayed em httpserver/public.go).
-	Weight int
+	// Weight é o peso efetivo da música no sorteio do AutoDJ
+	// (rotation.SongWeight): peso do degrau de rotação × multiplicador de
+	// curtidas/descurtidas (rotation.VoteFactor) — só preenchido para o
+	// bloco "Últimas" (ver fetchRecentlyPlayed em httpserver/public.go).
+	Weight float64
 	// PlayCount é quantas vezes a música já tocou (queue_entries com status
 	// 'played') — mostrado nos três blocos (Últimas/Próximas/Top 10), ver
 	// songs.Store.PlayCounts e songs.Store.ListTopRequested.
@@ -116,8 +115,8 @@ templ songListItems(items []SongListItem, emptyMessage string, showSource bool) 
 						<div class="flex shrink-0 flex-col items-end gap-1">
 							<time datetime={ item.PlayedAt.UTC().Format(time.RFC3339) } data-relative="true" class="self-end text-[9px] font-medium tracking-wide text-neutral-500"></time>
 							<div class="flex items-center gap-1">
-								<span title="Peso de rotação atual" class="badge-pill bg-neutral-800 text-neutral-400 ring-white/10">
-									Peso { itoa(int64(item.Weight)) }
+								<span title="Peso efetivo no sorteio (rotação × votos)" class="badge-pill bg-neutral-800 text-neutral-400 ring-white/10">
+									Peso { formatWeight(item.Weight) }
 								</span>
 								@playCountBadge(item.PlayCount)
 							</div>

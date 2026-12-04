@@ -85,6 +85,14 @@
   display: none;
 }
 
+/* Campos de busca com botão próprio de limpar (searchClearButton em
+   components/panels.templ): esconde o "x" nativo do WebKit/Blink. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 /* htmx troca o conteúdo sem reload — evita flash de elementos entrando
    sem transição nas trocas de "tocando agora". */
 [data-htmx-fade].htmx-added {

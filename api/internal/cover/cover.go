@@ -9,6 +9,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -105,7 +106,14 @@ func SaveUploaded(cwebpPath string, songID int64, data []byte, coversDir string)
 
 	cmd := exec.Command(cwebpPath, "-quiet", "-q", "78", "-resize", "600", "0", srcPath, "-o", tmpDest)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("convertendo capa para webp: %w (%s)", err, strings.TrimSpace(string(out)))
+		// Já é WebP (ex.: animado, que o cwebp não lê, ou cwebp antigo sem
+		// suporte a entrada WebP): grava o arquivo como veio.
+		if http.DetectContentType(data) != "image/webp" {
+			return "", fmt.Errorf("convertendo capa para webp: %w (%s)", err, strings.TrimSpace(string(out)))
+		}
+		if werr := os.WriteFile(tmpDest, data, 0o644); werr != nil {
+			return "", fmt.Errorf("gravando capa webp: %w", werr)
+		}
 	}
 
 	if err := os.Rename(tmpDest, finalPath); err != nil {

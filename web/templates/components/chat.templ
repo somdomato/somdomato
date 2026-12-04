@@ -1,9 +1,8 @@
 package components
 
-// ChatEmbed embute o webchat IRC (KiwiIRC) rodando em irc.somdomato.com. O
-// client.json de lá já entra direto no canal #somdomato em modo restrito
-// (sem troca de servidor/canal pelo usuário), então o iframe só precisa da
-// URL raiz — sem parâmetros de query.
+// ChatEmbed embute o webchat IRC escolhido no painel (KiwiIRC, gamja ou The
+// Lounge — ver settings.ChatClients). A URL já inclui o que cada cliente
+// precisa para entrar direto no canal #somdomato.
 //
 // O chat fica num <details> fechado por padrão: o cabeçalho funciona como
 // botão de expandir/recolher (acessível por teclado nativamente) e o iframe
@@ -16,7 +15,7 @@ package components
 // recarregue o chat: o htmx 2 reaproveita o nó existente via moveBefore,
 // mantendo a conexão IRC e o estado aberto/fechado (em navegadores sem
 // moveBefore o iframe ainda recarrega, como antes).
-templ ChatEmbed() {
+templ ChatEmbed(src string) {
 	<section id="chat-embed" hx-preserve="true" class="mb-6 min-w-0">
 		<details class="chat-collapse group overflow-hidden rounded-xl bg-surface-raised ring-1 ring-white/5 transition-shadow duration-300 open:ring-brand-500/30 open:shadow-lg open:shadow-brand-900/20">
 			<summary class="flex cursor-pointer select-none list-none items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 sm:gap-4 sm:px-5 sm:py-4 [&::-webkit-details-marker]:hidden">
@@ -46,7 +45,7 @@ templ ChatEmbed() {
 			</summary>
 			<div class="chat-collapse-body border-t border-white/5">
 				<iframe
-					src="https://irc.somdomato.com/"
+					src={ src }
 					title="Chat da Rádio Som do Mato"
 					loading="lazy"
 					class="block h-[57vh] min-h-[440px] w-full border-0 sm:h-[62vh] sm:min-h-[520px]"

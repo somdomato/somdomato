@@ -143,7 +143,56 @@ const (
 	KeyBannersEnabled  = "banners_enabled"
 	KeyBannersInterval = "banners_interval_seconds"
 	KeyChatEnabled     = "chat_enabled"
+	KeyChatClient      = "chat_client"
 )
+
+// ChatClient identifica o webchat IRC embutido na home. Os três rodam em
+// outra VPS, cada um num subdomínio próprio. O KiwiIRC já entra no
+// #somdomato pelo client.json; gamja e The Lounge recebem o canal pela query
+// (?channels= e ?join=, com o "#" codificado como %23).
+type ChatClient string
+
+const (
+	ChatKiwiIRC   ChatClient = "kiwiirc"
+	ChatGamja     ChatClient = "gamja"
+	ChatTheLounge ChatClient = "thelounge"
+
+	DefaultChatClient = ChatKiwiIRC
+)
+
+// ChatClientInfo descreve uma opção de webchat para o painel e para o embed.
+type ChatClientInfo struct {
+	ID    ChatClient
+	Label string
+	Hint  string
+	URL   string
+}
+
+// ChatClients lista os webchats disponíveis, na ordem exibida no painel.
+var ChatClients = []ChatClientInfo{
+	{ChatKiwiIRC, "KiwiIRC", "Visual moderno e colorido, com emojis e temas.", "https://irc.somdomato.com/"},
+	{ChatGamja, "gamja", "Minimalista e leve, ótimo no celular.", "https://gamja.somdomato.com/?channels=%23somdomato"},
+	{ChatTheLounge, "The Lounge", "Estilo app de mensagens, com prévia de links e imagens.", "https://lounge.somdomato.com/?join=%23somdomato"},
+}
+
+// ChatClientByID devolve a opção correspondente; ok=false se desconhecida.
+func ChatClientByID(id ChatClient) (ChatClientInfo, bool) {
+	for _, c := range ChatClients {
+		if c.ID == id {
+			return c, true
+		}
+	}
+	return ChatClientInfo{}, false
+}
+
+// URL do webchat escolhido (cai no padrão se o valor for inválido).
+func (c ChatClient) URL() string {
+	if info, ok := ChatClientByID(c); ok {
+		return info.URL
+	}
+	info, _ := ChatClientByID(DefaultChatClient)
+	return info.URL
+}
 
 // Tempo que cada banner fica na tela, em segundos.
 const (
@@ -157,14 +206,15 @@ type HomeDisplay struct {
 	BannersEnabled        bool
 	BannerIntervalSeconds int
 	ChatEnabled           bool
+	ChatClient            ChatClient
 }
 
 // GetHomeDisplay lê a configuração; valores ausentes ou inválidos caem no
-// padrão (tudo ligado, 6s por banner).
+// padrão (tudo ligado, 6s por banner, KiwiIRC).
 func (s *Store) GetHomeDisplay(ctx context.Context) (HomeDisplay, error) {
-	out := HomeDisplay{BannersEnabled: true, BannerIntervalSeconds: DefaultBannerIntervalSeconds, ChatEnabled: true}
+	out := HomeDisplay{BannersEnabled: true, BannerIntervalSeconds: DefaultBannerIntervalSeconds, ChatEnabled: true, ChatClient: DefaultChatClient}
 	rows, err := s.pool.Query(ctx, `SELECT key, value FROM settings WHERE key = ANY($1)`,
-		[]string{KeyBannersEnabled, KeyBannersInterval, KeyChatEnabled})
+		[]string{KeyBannersEnabled, KeyBannersInterval, KeyChatEnabled, KeyChatClient})
 	if err != nil {
 		return out, fmt.Errorf("lendo configuração da home: %w", err)
 	}
@@ -183,6 +233,10 @@ func (s *Store) GetHomeDisplay(ctx context.Context) (HomeDisplay, error) {
 			if b, perr := strconv.ParseBool(v); perr == nil {
 				out.ChatEnabled = b
 			}
+		case KeyChatClient:
+			if _, ok := ChatClientByID(ChatClient(v)); ok {
+				out.ChatClient = ChatClient(v)
+			}
 		case KeyBannersInterval:
 			if n, perr := strconv.Atoi(v); perr == nil && validBannerInterval(n) {
 				out.BannerIntervalSeconds = n
@@ -200,10 +254,16 @@ func (s *Store) SetHomeDisplay(ctx context.Context, h HomeDisplay) error {
 	if !validBannerInterval(h.BannerIntervalSeconds) {
 		return fmt.Errorf("tempo por banner deve estar entre %d e %d segundos", MinBannerIntervalSeconds, MaxBannerIntervalSeconds)
 	}
+	if _, ok := ChatClientByID(h.ChatClient); !ok {
+		return fmt.Errorf("estilo de chat desconhecido: %q", h.ChatClient)
+	}
 	if err := s.set(ctx, KeyBannersEnabled, strconv.FormatBool(h.BannersEnabled)); err != nil {
 		return err
 	}
 	if err := s.set(ctx, KeyChatEnabled, strconv.FormatBool(h.ChatEnabled)); err != nil {
+		return err
+	}
+	if err := s.set(ctx, KeyChatClient, string(h.ChatClient)); err != nil {
 		return err
 	}
 	return s.set(ctx, KeyBannersInterval, strconv.Itoa(h.BannerIntervalSeconds))

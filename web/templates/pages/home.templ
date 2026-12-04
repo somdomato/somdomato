@@ -14,6 +14,7 @@ type HomeData struct {
 	// Banners vazio = slider desligado no painel ou sem banners ativos.
 	Banners     components.BannerSliderData
 	ChatEnabled bool
+	ChatURL     string
 }
 
 templ Home(data HomeData) {
@@ -23,7 +24,7 @@ templ Home(data HomeData) {
 		<div class="pt-3">
 			@components.BannerSlider(data.Banners)
 			if data.ChatEnabled {
-				@components.ChatEmbed()
+				@components.ChatEmbed(data.ChatURL)
 			}
 			<div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3" sse-connect="/events">
 				<div class="order-1 min-w-0">
