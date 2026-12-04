@@ -515,7 +515,7 @@ func SongDetail(data SongDetailData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" class=\"inline-flex items-center rounded-full px-3 py-2 text-sm font-semibold text-neutral-400 transition hover:text-white hover:underline\">Editar</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" hx-boost=\"true\" class=\"inline-flex items-center rounded-full px-3 py-2 text-sm font-semibold text-neutral-400 transition hover:text-white hover:underline\">Editar</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

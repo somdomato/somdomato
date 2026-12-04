@@ -94,7 +94,7 @@ templ PreviewSongRow(item SongListItem, index int, csrfToken string, isAdmin boo
 				</p>
 			</div>
 			if isAdmin {
-				<a href={ templ.URL("/admin/musicas/" + itoa(item.ID)) } class="hidden shrink-0 text-xs font-medium text-neutral-400 hover:text-neutral-200 hover:underline sm:inline">
+				<a href={ templ.URL("/admin/musicas/" + itoa(item.ID)) } hx-boost="true" class="hidden shrink-0 text-xs font-medium text-neutral-400 hover:text-neutral-200 hover:underline sm:inline">
 					Editar
 				</a>
 				<form

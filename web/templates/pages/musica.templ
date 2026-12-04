@@ -177,7 +177,7 @@ templ SongDetail(data SongDetailData) {
 							<span data-song-share-label>Compartilhar</span>
 						</button>
 						if data.IsAdmin {
-							<a href={ templ.URL("/admin/musicas/" + strconv.FormatInt(data.Song.ID, 10)) } class="inline-flex items-center rounded-full px-3 py-2 text-sm font-semibold text-neutral-400 transition hover:text-white hover:underline">
+							<a href={ templ.URL("/admin/musicas/" + strconv.FormatInt(data.Song.ID, 10)) } hx-boost="true" class="inline-flex items-center rounded-full px-3 py-2 text-sm font-semibold text-neutral-400 transition hover:text-white hover:underline">
 								Editar
 							</a>
 						}

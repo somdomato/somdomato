@@ -501,7 +501,7 @@ func PreviewSongRow(item SongListItem, index int, csrfToken string, isAdmin bool
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" class=\"hidden shrink-0 text-xs font-medium text-neutral-400 hover:text-neutral-200 hover:underline sm:inline\">Editar</a><form hx-post=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" hx-boost=\"true\" class=\"hidden shrink-0 text-xs font-medium text-neutral-400 hover:text-neutral-200 hover:underline sm:inline\">Editar</a><form hx-post=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
