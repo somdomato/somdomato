@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS song_lyrics;
+DROP TABLE IF EXISTS song_info;
+DROP TABLE IF EXISTS artist_info;

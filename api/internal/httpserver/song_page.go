@@ -125,6 +125,11 @@ func handleSongDetail(app *App) http.HandlerFunc {
 			album = *song.Album
 		}
 
+		songLyrics, err := app.Lyrics.Get(r.Context(), song.ID)
+		if err != nil {
+			app.Log.Error("buscando letra da música", "error", err, "song_id", song.ID)
+		}
+
 		token := ensureCSRFCookie(w, r)
 		render(w, pages.SongDetail(pages.SongDetailData{
 			Song:            item,
@@ -136,6 +141,8 @@ func handleSongDetail(app *App) http.HandlerFunc {
 			ArtistCover:     artistCover,
 			ArtistSongCount: len(items),
 			MoreSongs:       more,
+			InfoURL:         songInfoURL(song.ID),
+			Lyrics:          lyricsView(songLyrics),
 			Player:          buildPlayerData(r.Context(), app, config.DefaultGenre),
 			CSRFToken:       token,
 			IsAdmin:         isAdminRequest(app, r),

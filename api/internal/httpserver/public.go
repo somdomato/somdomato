@@ -155,16 +155,21 @@ func handleNowPlayingAPI(app *App) http.HandlerFunc {
 		player := buildPlayerData(ctx, app, genre)
 
 		type songJSON struct {
-			ID     int64  `json:"id"`
-			Title  string `json:"title"`
-			Artist string `json:"artist"`
-			Cover  string `json:"cover"`
+			ID        int64  `json:"id"`
+			Title     string `json:"title"`
+			Artist    string `json:"artist"`
+			Cover     string `json:"cover"`
+			ArtistURL string `json:"artistUrl,omitempty"`
+			SongURL   string `json:"songUrl,omitempty"`
 		}
 		resp := struct {
 			Now  songJSON  `json:"now"`
 			Next *songJSON `json:"next"`
 		}{
-			Now: songJSON{ID: player.Now.ID, Title: player.Now.Title, Artist: player.Now.Artist, Cover: player.Now.Cover},
+			Now: songJSON{
+				ID: player.Now.ID, Title: player.Now.Title, Artist: player.Now.Artist, Cover: player.Now.Cover,
+				ArtistURL: player.Now.ArtistURL(), SongURL: player.Now.SongURL(),
+			},
 		}
 
 		if queueEntries, err := app.Queue.GetQueue(ctx, string(genre)); err == nil && len(queueEntries) > 0 {
@@ -505,6 +510,7 @@ func handleArtistDetail(app *App) http.HandlerFunc {
 			IsAdmin:         isAdmin,
 			CoverCandidates: candidates,
 			SearchedCovers:  searchedCovers,
+			InfoURL:         artistInfoURL(artist),
 		}))
 	}
 }

@@ -674,6 +674,14 @@ html:has(dialog[data-modal-sheet][open]) {
   height: 100%;
   object-fit: cover;
 }
+/* Enquanto a imagem não chega (ou se quebrar), o navegador desenha o texto
+   alternativo dentro do <img> — por cima do skeleton. Texto transparente
+   esconde só o alt; o alt continua disponível para leitores de tela. */
+.cover > img,
+.cover-img {
+  color: transparent;
+  font-size: 0;
+}
 .covers-js .cover > img {
   opacity: 0;
   transform: scale(1.04);

@@ -24,6 +24,8 @@ import (
 	"github.com/somdomato/somdomato/api/internal/httpserver"
 	"github.com/somdomato/somdomato/api/internal/icecastclient"
 	"github.com/somdomato/somdomato/api/internal/jingles"
+	"github.com/somdomato/somdomato/api/internal/lyrics"
+	"github.com/somdomato/somdomato/api/internal/musicinfo"
 	"github.com/somdomato/somdomato/api/internal/protections"
 	"github.com/somdomato/somdomato/api/internal/queue"
 	"github.com/somdomato/somdomato/api/internal/requests"
@@ -98,6 +100,8 @@ func main() {
 		Settings:            settingsStore,
 		AutoDownload:        autodownload.New(deezerClient, uploadsStore, songsStore, settingsStore, cfg.UploadsDir, log),
 		Banners:             banners.NewStore(pool),
+		MusicInfo:           musicinfo.New(pool, artistCoverResolver, log),
+		Lyrics:              lyrics.NewStore(pool),
 	}
 
 	// Avaliador Groq: no máximo 1 chamada/min, ver internal/groqeval. Sem

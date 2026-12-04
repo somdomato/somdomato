@@ -7,10 +7,15 @@
 // mouseover e só fechamos ~300ms depois do mouseout — cancelado se o
 // ponteiro reentrar em qualquer parte do bloco (capa OU painel) antes
 // disso — dando tempo de sobra para atravessar o espaço. Em touch (sem
-// mouseover real) o toque na capa alterna .is-open diretamente — e os
-// listeners de mouseover/mouseout são ignorados nesses dispositivos: o
+// mouseover real) os listeners de mouseover/mouseout são ignorados — o
 // navegador de toque emula mouseover antes do click, então sem esse filtro
 // o mouseover abria o painel e o click logo em seguida o fechava de novo.
+//
+// A capa é um link para a página do artista (components.NowPlayingCard).
+// Com mouse o clique simplesmente navega (o painel já abriu no hover). Em
+// touch o primeiro toque abre o painel em vez de navegar — senão não haveria
+// como votar no celular — e um segundo toque, com o painel aberto, segue o
+// link; o painel também traz atalhos "Ver música"/"Ver artista".
 //
 // Tudo é delegado em `document` (nunca ligado a um elemento específico)
 // porque a capa/o painel são recriados o tempo todo: substituídos via
@@ -188,20 +193,40 @@
 		scheduleClose(cover);
 	});
 
-	document.addEventListener("click", (event) => {
-		const trigger = event.target.closest("[data-song-cover-trigger]");
-		if (trigger) {
-			// Touch (sem hover real): o toque alterna o painel. Com mouse o
-			// hover já abre, então o clique só garante que fique aberto — alternar
-			// aqui fecharia o painel que o próprio hover acabou de abrir.
+	// Captura (true): o hx-boost do header instala o clique direto no <a>,
+	// que roda antes de qualquer listener em document na fase de bolha —
+	// para impedir a navegação no primeiro toque é preciso agir antes dele.
+	document.addEventListener(
+		"click",
+		(event) => {
+			const trigger = event.target.closest("[data-song-cover-trigger]");
+			if (!trigger) return;
 			const cover = trigger.closest("[data-song-cover]");
 			const panel = panelFor(cover);
-			if (panel) {
-				window.clearTimeout(closeTimers.get(cover));
-				const isOpen = canHover() || !panel.classList.contains("is-open");
-				panel.classList.toggle("is-open", isOpen);
-				if (isOpen) loadVotes(cover);
+			// Com mouse, ou com o painel já aberto (segundo toque), o clique
+			// segue o link da capa — fecha o painel para não sobrar aberto
+			// sobre a página seguinte.
+			if (!panel || canHover() || panel.classList.contains("is-open")) {
+				panel?.classList.remove("is-open");
+				return;
 			}
+			// Primeiro toque em touch: abre o painel em vez de navegar.
+			event.preventDefault();
+			event.stopPropagation();
+			window.clearTimeout(closeTimers.get(cover));
+			panel.classList.add("is-open");
+			loadVotes(cover);
+		},
+		true,
+	);
+
+	document.addEventListener("click", (event) => {
+		if (event.target.closest("[data-song-cover-trigger]")) return;
+
+		// Atalhos do painel ("Ver música"/"Ver artista"): fecha ao navegar.
+		const panelLink = event.target.closest("[data-song-panel] a[href]");
+		if (panelLink) {
+			panelLink.closest("[data-song-panel]")?.classList.remove("is-open");
 			return;
 		}
 

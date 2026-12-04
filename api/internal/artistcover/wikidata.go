@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 // fetchWikidata é o fallback mais caro: MusicBrainz não tem foto de artista
@@ -141,24 +142,42 @@ func (r *Resolver) musicbrainzWikidataID(ctx context.Context, mbid string) (stri
 	return "", nil
 }
 
+// musicbrainzRetries é quantas vezes uma resposta 503 (o MusicBrainz usa
+// esse código quando o limite de taxa global ou por IP estoura) é tentada
+// de novo, com espera crescente, antes de desistir.
+const musicbrainzRetries = 2
+
 func (r *Resolver) musicbrainzGet(ctx context.Context, url string, out any) error {
-	r.rateLimitMusicBrainz(ctx)
+	for attempt := 0; ; attempt++ {
+		r.rateLimitMusicBrainz(ctx)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", musicbrainzUserAgent)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("User-Agent", musicbrainzUserAgent)
 
-	resp, err := r.httpClient.Do(req)
-	if err != nil {
-		return err
+		resp, err := r.httpClient.Do(req)
+		if err != nil {
+			return err
+		}
+		if resp.StatusCode == http.StatusServiceUnavailable && attempt < musicbrainzRetries {
+			resp.Body.Close()
+			t := time.NewTimer(time.Duration(attempt+1) * 2 * time.Second)
+			select {
+			case <-ctx.Done():
+				t.Stop()
+				return ctx.Err()
+			case <-t.C:
+			}
+			continue
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("musicbrainz respondeu %d", resp.StatusCode)
+		}
+		return json.NewDecoder(resp.Body).Decode(out)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("musicbrainz respondeu %d", resp.StatusCode)
-	}
-	return json.NewDecoder(resp.Body).Decode(out)
 }
 
 // wikidataImageFilename lê a claim P18 (image) da entidade qid e devolve o
@@ -202,4 +221,24 @@ func wikidataImageFilename(ctx context.Context, client *http.Client, qid string)
 		return "", nil
 	}
 	return entity.Claims.P18[0].Mainsnak.Datavalue.Value, nil
+}
+
+// VerifiedArtistMBID devolve o MBID do artista no MusicBrainz só quando ele
+// é confirmado pelas músicas do catálogo (ver musicbrainzSearchArtist com
+// titles) — sem nenhuma música para confirmar, devolve "" em vez de aceitar
+// um homônimo pelo nome. Usado por internal/musicinfo para chegar aos links
+// oficiais do artista sem risco de pegar os de outra pessoa.
+func (r *Resolver) VerifiedArtistMBID(ctx context.Context, artistName string) (string, error) {
+	titles := r.catalogTitles(ctx, artistName)
+	if len(titles) == 0 {
+		return "", nil
+	}
+	return r.musicbrainzSearchArtist(ctx, artistName, titles)
+}
+
+// MusicBrainzGet faz um GET JSON na API do MusicBrainz respeitando o mesmo
+// rate limit (por processo) da busca de capas — o limite é por IP, então
+// outros pacotes que consultam o MusicBrainz precisam passar por aqui.
+func (r *Resolver) MusicBrainzGet(ctx context.Context, url string, out any) error {
+	return r.musicbrainzGet(ctx, url, out)
 }

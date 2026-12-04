@@ -20,6 +20,10 @@ type SongDetailData struct {
 	ArtistSongCount int
 	// MoreSongs são outras faixas do mesmo artista (já com Path).
 	MoreSongs []components.SongListItem
+	// InfoURL é o fragmento de links/notícias (carregado depois, via htmx).
+	InfoURL string
+	// Lyrics é a letra, quando cadastrada (ainda não há como cadastrar).
+	Lyrics    *components.LyricsView
 	Player    components.PlayerData
 	CSRFToken string
 	IsAdmin   bool
@@ -188,6 +192,12 @@ templ SongDetail(data SongDetailData) {
 				</div>
 			</div>
 		</article>
+
+		@components.LyricsPanel(data.Lyrics)
+
+		if data.InfoURL != "" {
+			@components.ExternalInfoPlaceholder(data.InfoURL)
+		}
 
 		if len(data.MoreSongs) > 0 {
 			<section class="mt-8">

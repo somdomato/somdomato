@@ -147,9 +147,12 @@ const (
 )
 
 // ChatClient identifica o webchat IRC embutido na home. Os três rodam em
-// outra VPS, cada um num subdomínio próprio. O KiwiIRC já entra no
-// #somdomato pelo client.json; gamja e The Lounge recebem o canal pela query
-// (?channels= e ?join=, com o "#" codificado como %23).
+// outra VPS (repositório somdomato/chat), cada um num subdomínio próprio, e
+// todos já entram no #somdomato pela própria configuração: KiwiIRC
+// (client.json), gamja (config.json, "autojoin") e The Lounge (config.js,
+// defaults.join, com o tema thelounge-theme-somdomato conectando sozinho).
+// Não passe o canal na URL: o gamja abre o diálogo "Join channel" com
+// ?channels= e o The Lounge mostra a tela "Connect" com ?join=.
 type ChatClient string
 
 const (
@@ -171,8 +174,8 @@ type ChatClientInfo struct {
 // ChatClients lista os webchats disponíveis, na ordem exibida no painel.
 var ChatClients = []ChatClientInfo{
 	{ChatKiwiIRC, "KiwiIRC", "Visual moderno e colorido, com emojis e temas.", "https://irc.somdomato.com/"},
-	{ChatGamja, "gamja", "Minimalista e leve, ótimo no celular.", "https://gamja.somdomato.com/?channels=%23somdomato"},
-	{ChatTheLounge, "The Lounge", "Estilo app de mensagens, com prévia de links e imagens.", "https://lounge.somdomato.com/?join=%23somdomato"},
+	{ChatGamja, "gamja", "Minimalista e leve, ótimo no celular.", "https://gamja.somdomato.com/"},
+	{ChatTheLounge, "The Lounge", "Estilo app de mensagens, com prévia de links e imagens.", "https://lounge.somdomato.com/"},
 }
 
 // ChatClientByID devolve a opção correspondente; ok=false se desconhecida.

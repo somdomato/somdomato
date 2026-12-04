@@ -16,6 +16,8 @@ import (
 	"github.com/somdomato/somdomato/api/internal/deezerdl"
 	"github.com/somdomato/somdomato/api/internal/groqeval"
 	"github.com/somdomato/somdomato/api/internal/jingles"
+	"github.com/somdomato/somdomato/api/internal/lyrics"
+	"github.com/somdomato/somdomato/api/internal/musicinfo"
 	"github.com/somdomato/somdomato/api/internal/protections"
 	"github.com/somdomato/somdomato/api/internal/queue"
 	"github.com/somdomato/somdomato/api/internal/requests"
@@ -66,6 +68,14 @@ type App struct {
 
 	// Banners são as imagens do slider da home (ver /admin/pagina-inicial).
 	Banners *banners.Store
+
+	// MusicInfo traz os links externos verificados e as notícias das
+	// páginas de artista e de música (ver internal/musicinfo).
+	MusicInfo *musicinfo.Service
+
+	// Lyrics lê as letras das músicas — preparação, ainda não há como
+	// gravá-las (ver internal/lyrics).
+	Lyrics *lyrics.Store
 }
 
 func NewRouter(app *App) http.Handler {
@@ -75,6 +85,7 @@ func NewRouter(app *App) http.Handler {
 	registerFileRoutes(mux, app)
 	registerSSERoutes(mux, app)
 	registerPublicRoutes(mux, app)
+	registerMusicInfoRoutes(mux, app)
 	registerEnviarRoutes(mux, app)
 	registerAdminRoutes(mux, app)
 	registerAnalyticsRoutes(mux, app)

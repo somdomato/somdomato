@@ -349,6 +349,12 @@ func (s *Store) RenameArtist(ctx context.Context, oldName, newName string) error
 		return fmt.Errorf("renomeando artista (capa): %w", err)
 	}
 
+	// Os links/notícias em cache foram buscados com o nome antigo — com o
+	// nome corrigido, o artista é confirmado de novo (ver internal/musicinfo).
+	if _, err := tx.Exec(ctx, `DELETE FROM artist_info WHERE artist_name = $1`, oldName); err != nil {
+		return fmt.Errorf("renomeando artista (informações): %w", err)
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("renomeando artista: %w", err)
 	}
