@@ -83,6 +83,7 @@ func NewRouter(app *App) http.Handler {
 
 	registerInternalRadioRoutes(mux, app)
 	registerFileRoutes(mux, app)
+	registerOGImageRoutes(mux, app)
 	registerSSERoutes(mux, app)
 	registerPublicRoutes(mux, app)
 	registerMusicInfoRoutes(mux, app)

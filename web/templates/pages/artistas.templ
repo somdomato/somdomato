@@ -3,6 +3,7 @@ package pages
 import (
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/somdomato/somdomato/api/models"
 	"github.com/somdomato/somdomato/api/slug"
@@ -88,8 +89,31 @@ type ArtistDetailData struct {
 	InfoURL string
 }
 
+func artistMeta(d ArtistDetailData) *templates.PageMeta {
+	count := strconv.Itoa(len(d.Songs)) + " música" + pluralSuffix(len(d.Songs))
+	desc := "Ouça " + count + " de " + d.Artist + " e peça para tocar na Som do Mato, a rádio sertaneja da galera."
+	if n := len(d.Songs); n > 0 {
+		titles := make([]string, 0, 3)
+		for _, s := range d.Songs[:min(n, 3)] {
+			titles = append(titles, s.Title)
+		}
+		desc += " Destaques: " + strings.Join(titles, ", ") + "."
+	}
+	image := d.Cover
+	if (image == "" || image == defaultCover) && len(d.Songs) > 0 {
+		image = d.Songs[0].Cover
+	}
+	return &templates.PageMeta{
+		Title:       d.Artist + " – Som do Mato",
+		Description: desc,
+		Image:       image,
+		Path:        slug.ArtistPath(d.Artist),
+		Type:        "profile",
+	}
+}
+
 templ ArtistDetail(data ArtistDetailData) {
-	@templates.Layout(data.Artist, &data.Player, data.IsAdmin) {
+	@templates.LayoutWithMeta(data.Artist, artistMeta(data), &data.Player, data.IsAdmin) {
 		<a
 			href="/artistas"
 			hx-boost="true"

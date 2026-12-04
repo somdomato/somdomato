@@ -30,14 +30,31 @@ type SongDetailData struct {
 }
 
 func songMeta(d SongDetailData) *templates.PageMeta {
+	radio := "na Som do Mato"
+	if d.Genre != "" {
+		radio = "na Rádio " + d.Genre + " da Som do Mato"
+	}
+	desc := "Ouça \"" + d.Song.Title + "\", de " + d.Song.Artist + ", e peça para tocar " + radio + ", a rádio sertaneja da galera."
+	if d.Album != "" {
+		desc = "Do álbum " + d.Album + ". " + desc
+	}
+	// Sem capa própria, a prévia usa a do artista (melhor que o logotipo).
+	image := d.Song.Cover
+	if (image == "" || image == defaultCover) && d.ArtistCover != "" {
+		image = d.ArtistCover
+	}
 	return &templates.PageMeta{
 		Title:       d.Song.Title + " – " + d.Song.Artist,
-		Description: "Ouça \"" + d.Song.Title + "\", de " + d.Song.Artist + ", e peça para tocar na Som do Mato, a rádio sertaneja da galera.",
-		Image:       d.Song.Cover,
+		Description: desc,
+		Image:       image,
 		Path:        d.Song.Path,
 		Type:        "music.song",
 	}
 }
+
+// defaultCover replica cover.DefaultCover (api/internal/cover), que não
+// pode ser importado daqui.
+const defaultCover = "/static/images/logotipo.svg"
 
 templ songStat(value int, labelSingular, labelPlural string) {
 	<div class="flex min-w-0 flex-col items-center rounded-xl bg-white/[0.04] px-2 py-2.5 ring-1 ring-white/5 sm:items-start sm:px-4">

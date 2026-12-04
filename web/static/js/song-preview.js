@@ -16,7 +16,9 @@
 //
 // Um único <audio> para o site todo: tocar outra faixa troca a fonte. Tocar a
 // prévia pausa a rádio, e dar play na rádio (ou em qualquer outro <audio>)
-// pausa a prévia — nunca há dois áudios ao mesmo tempo.
+// pausa a prévia — nunca há dois áudios ao mesmo tempo. Quando a prévia
+// termina (ou a lista do "Ouvir tudo" acaba), a rádio que ela pausou volta
+// a tocar sozinha.
 //
 // Este script vem dentro do <main> das páginas que têm prévia, então roda de
 // novo a cada navegação via hx-boost: a guarda abaixo só ressincroniza a UI
@@ -33,6 +35,11 @@
 	let currentId = null;
 	let state = "idle";
 	let seeking = false;
+	// resumeRadio: a prévia pausou a rádio, que volta a tocar sozinha quando
+	// a prévia termina. listMode: tocando a lista inteira ("Ouvir tudo" da
+	// página do artista), que segue para a próxima faixa antes de voltar.
+	let resumeRadio = false;
+	let listMode = false;
 	let savedMetadata = null;
 
 	const storedVolume = () => {
@@ -128,6 +135,18 @@
 	const pauseRadio = () => {
 		const root = window.sdmPlayerRoot;
 		if (root?.isConnected && root.dataset.state && root.dataset.state !== "idle") {
+			resumeRadio = true;
+			root.querySelector("[data-player-toggle]")?.click();
+		}
+	};
+
+	// Volta a tocar a rádio (pelo botão do player, como em pauseRadio) se
+	// foi a prévia que a pausou.
+	const restoreRadio = () => {
+		if (!resumeRadio) return;
+		resumeRadio = false;
+		const root = window.sdmPlayerRoot;
+		if (root?.isConnected && root.dataset.state === "idle") {
 			root.querySelector("[data-player-toggle]")?.click();
 		}
 	};
@@ -161,8 +180,10 @@
 		restoreMediaSession();
 	};
 
-	const play = (el) => {
+	const play = (el, { list = false } = {}) => {
 		const id = el.dataset.preview;
+		// Retomar a mesma faixa mantém o modo; trocar de faixa adota o novo.
+		if (list || id !== String(currentId)) listMode = list;
 		if (id !== String(currentId)) {
 			stop();
 			currentId = id;
@@ -197,18 +218,27 @@
 	audio.addEventListener("ended", () => {
 		const prev = currentId;
 		stop();
-		// Na página do artista, segue para a próxima faixa da lista (como
-		// um álbum); fora dela, só para.
-		const list = document.querySelector("[data-preview-autonext]");
-		if (!list || prev == null) return;
-		const items = [...list.querySelectorAll("[data-preview]")];
-		const i = items.findIndex((el) => el.dataset.preview === prev);
-		if (i >= 0 && items[i + 1]) play(items[i + 1]);
+		// No "Ouvir tudo" da página do artista, segue para a próxima faixa
+		// da lista (como um álbum); no fim dela, ou ao terminar uma faixa
+		// tocada sozinha, volta para a rádio.
+		const list = listMode ? document.querySelector("[data-preview-autonext]") : null;
+		if (list && prev != null) {
+			const items = [...list.querySelectorAll("[data-preview]")];
+			const i = items.findIndex((el) => el.dataset.preview === prev);
+			if (i >= 0 && items[i + 1]) {
+				play(items[i + 1], { list: true });
+				return;
+			}
+		}
+		listMode = false;
+		restoreRadio();
 	});
 	audio.addEventListener("error", () => {
 		if (!audio.src || currentId == null) return;
 		const prev = currentId;
 		stop();
+		listMode = false;
+		restoreRadio(); // a prévia falhou: não deixa o site em silêncio
 		containers(prev).forEach((el) => {
 			el.dataset.previewError = "true";
 			window.setTimeout(() => delete el.dataset.previewError, 2500);
@@ -231,7 +261,11 @@
 	document.addEventListener(
 		"play",
 		(event) => {
-			if (event.target !== audio && currentId != null && !audio.paused) audio.pause();
+			if (event.target === audio) return;
+			// A rádio (ou outro áudio) voltou a tocar por outro caminho: não
+			// há mais o que retomar quando a prévia terminar.
+			resumeRadio = false;
+			if (currentId != null && !audio.paused) audio.pause();
 		},
 		true,
 	);
@@ -245,8 +279,10 @@
 			const list = document.querySelector("[data-preview-autonext]");
 			const items = list ? [...list.querySelectorAll("[data-preview]")] : [];
 			const current = items.find((el) => el.dataset.preview === String(currentId));
-			if (current) toggle(current);
-			else if (items[0]) play(items[0]);
+			if (current) {
+				listMode = true;
+				toggle(current);
+			} else if (items[0]) play(items[0], { list: true });
 			return;
 		}
 		const btn = event.target.closest("[data-preview-toggle]");

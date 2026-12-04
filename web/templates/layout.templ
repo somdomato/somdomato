@@ -1,6 +1,7 @@
 package templates
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -32,16 +33,42 @@ func absoluteAssetURL(path string) string {
 	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
 		return path
 	}
-	return web.SiteURL + path
+	return web.SiteURL + escapePath(path)
 }
 
-// ogImageURL resolve a URL de og:image a partir da capa da faixa atual.
+// escapePath escapa cada segmento do caminho (espaços, acentos...) sem
+// mexer nas barras: crawlers como o do WhatsApp descartam og:image com
+// caracteres crus na URL.
+func escapePath(p string) string {
+	if u, err := url.PathUnescape(p); err == nil {
+		p = u // já veio escapado: normaliza para não escapar duas vezes
+	}
+	segs := strings.Split(p, "/")
+	for i, s := range segs {
+		segs[i] = url.PathEscape(s)
+	}
+	return strings.Join(segs, "/")
+}
+
+// isOGCover diz se a capa passa pelo conversor /og/covers/ (ver
+// httpserver/og_image.go): só as capas em disco, servidas em /covers/.
+func isOGCover(coverPath string) bool {
+	return strings.HasPrefix(coverPath, "/covers/")
+}
+
+// ogImageURL resolve a URL de og:image a partir de uma capa.
 // Crawlers de OpenGraph (WhatsApp, Facebook, X) não renderizam SVG como
 // imagem de prévia — por isso o logotipo padrão (cover.DefaultCover, um
 // .svg) precisa ser trocado pela versão rasterizada aqui.
+//
+// Capas em disco (/covers/...) vão por /og/covers/..., que devolve um JPEG
+// quadrado de 600x600: o WhatsApp não exibe WebP nem imagens pesadas.
 func ogImageURL(coverPath string) string {
-	if coverPath == defaultCoverPath {
+	if coverPath == "" || coverPath == defaultCoverPath {
 		return web.SiteURL + "/static/images/logotipo-og.png"
+	}
+	if isOGCover(coverPath) {
+		return absoluteAssetURL("/og" + coverPath)
 	}
 	return absoluteAssetURL(coverPath)
 }
@@ -56,7 +83,8 @@ templ ogMeta(player *components.PlayerData) {
 		<meta property="og:title" content={ player.Now.Title + " – " + player.Now.Artist }/>
 		<meta property="og:description" content={ "Tocando agora na rádio " + player.Genre.Label() + " da Som do Mato" }/>
 		<meta property="og:url" content={ canonicalURL(string(player.Genre)) }/>
-		<meta property="og:image" content={ ogImageURL(player.Now.Cover) }/>
+		<meta property="og:locale" content="pt_BR"/>
+		@ogImageTags(player.Now.Cover, player.Now.Title+" – "+player.Now.Artist)
 		<meta name="twitter:card" content="summary_large_image"/>
 		<meta name="twitter:title" content={ player.Now.Title + " – " + player.Now.Artist }/>
 		<meta name="twitter:description" content={ "Tocando agora na rádio " + player.Genre.Label() + " da Som do Mato" }/>
@@ -85,15 +113,30 @@ type PageMeta struct {
 	Type  string
 }
 
+// ogImageTags completa og:image com tipo, dimensões e texto alternativo —
+// o WhatsApp monta a prévia mais rápido (e com mais confiança) sabendo o
+// tamanho da imagem sem baixá-la.
+templ ogImageTags(coverPath, alt string) {
+	<meta property="og:image" content={ ogImageURL(coverPath) }/>
+	<meta property="og:image:secure_url" content={ ogImageURL(coverPath) }/>
+	if isOGCover(coverPath) {
+		<meta property="og:image:type" content="image/jpeg"/>
+		<meta property="og:image:width" content="600"/>
+		<meta property="og:image:height" content="600"/>
+	}
+	<meta property="og:image:alt" content={ alt }/>
+}
+
 templ pageMeta(m PageMeta) {
 	<meta property="og:type" content={ m.Type }/>
 	<meta property="og:site_name" content="Som do Mato"/>
 	<meta property="og:title" content={ m.Title }/>
 	<meta property="og:description" content={ m.Description }/>
-	<meta property="og:url" content={ web.SiteURL + m.Path }/>
-	<meta property="og:image" content={ ogImageURL(m.Image) }/>
+	<meta property="og:url" content={ absoluteAssetURL(m.Path) }/>
+	<meta property="og:locale" content="pt_BR"/>
+	@ogImageTags(m.Image, m.Title)
 	<meta name="description" content={ m.Description }/>
-	<link rel="canonical" href={ web.SiteURL + m.Path }/>
+	<link rel="canonical" href={ absoluteAssetURL(m.Path) }/>
 	<meta name="twitter:card" content="summary_large_image"/>
 	<meta name="twitter:title" content={ m.Title }/>
 	<meta name="twitter:description" content={ m.Description }/>
