@@ -209,15 +209,13 @@ func handleMusicStarted(app *App) http.HandlerFunc {
 			app.Log.Error("ensure queue (post set-current)", "error", err, "genre", genre)
 		}
 
+		// A troca de faixa também move a anterior para "played" (entra em
+		// "Últimas") e libera uma vaga nova em "Próximas" — broadcastSongChanged
+		// atualiza os três blocos juntos, no mesmo atraso do player.
 		broadcastSongChanged(app, components.NowPlaying{
 			ID: confirmed.SongID, Title: confirmed.Title, Artist: confirmed.Artist,
 			Cover: confirmed.Cover, Genre: confirmed.Genre,
 		})
-		// A troca de faixa move a anterior para "played" (entra em
-		// "Últimas") e libera uma vaga nova em "Próximas" — atualiza os dois
-		// blocos da home em tempo real para quem está ouvindo essa rádio.
-		broadcastHistoryUpdated(app, ctx, genre)
-		broadcastQueueUpdated(app, ctx, genre)
 
 		// Resolução de capa assíncrona (fire-and-forget), só quando a capa
 		// ainda é a padrão — protege capas já definidas pelo admin.
@@ -264,6 +262,12 @@ func resolveCoverAsync(app *App, songID int64, audioPath string) {
 // Liquidsoap dispara no instante em que o encoder começa a faixa, mas o
 // ouvinte só a escuta depois do burst-on-connect do Icecast + buffer do
 // <audio> no navegador. Sem esse atraso o card troca antes do som trocar.
+//
+// "Últimas" e "Próximas" são publicados no mesmo instante, depois do mesmo
+// atraso: antes iam na hora do on_track, e a faixa nova sumia de
+// "Próximas" (e a anterior entrava em "Últimas") segundos antes de o
+// player trocar. São renderizados só quando o atraso vence, para refletir a
+// fila daquele momento.
 func broadcastSongChanged(app *App, now components.NowPlaying) {
 	var buf bytes.Buffer
 	if err := components.NowPlayingCard(now).Render(context.Background(), &buf); err != nil {
@@ -282,6 +286,9 @@ func broadcastSongChanged(app *App, now components.NowPlaying) {
 			return
 		}
 		app.Hub.Broadcast(sse.Event{Name: eventName, Data: payload})
+		ctx := app.backgroundContext()
+		broadcastHistoryUpdated(app, ctx, now.Genre)
+		broadcastQueueUpdated(app, ctx, now.Genre)
 	})
 }
 

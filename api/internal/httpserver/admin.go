@@ -42,6 +42,7 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("POST /admin/streams/{genre}/pular", requireAuth(app, requireCSRF(handleAdminSkipStream(app))))
 
 	mux.HandleFunc("GET /admin/musicas", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongsList(app)))
+	mux.HandleFunc("POST /admin/musicas/radios-tematicas", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminGenreExclusiveUpdate(app))))
 	mux.HandleFunc("GET /admin/musicas/{id}", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongEditForm(app)))
 	mux.HandleFunc("POST /admin/musicas/{id}", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminSongUpdate(app))))
 	mux.HandleFunc("GET /admin/musicas/{id}/audio", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongAudio(app)))
@@ -299,7 +300,54 @@ func handleAdminSongsList(app *App) http.HandlerFunc {
 		}
 		token := ensureCSRFCookie(w, r)
 		player := buildPlayerData(r.Context(), app, config.DefaultGenre)
-		render(w, admintpl.SongsList(list, query, token, pageInfo, &player))
+		render(w, admintpl.SongsList(list, query, token, pageInfo, buildGenreExclusiveInfo(r.Context(), app), &player))
+	}
+}
+
+// buildGenreExclusiveInfo monta o painel "Rádios temáticas" de
+// /admin/musicas; erros de leitura só são logados.
+func buildGenreExclusiveInfo(ctx context.Context, app *App) admintpl.GenreExclusiveInfo {
+	info := admintpl.GenreExclusiveInfo{ThresholdPct: settings.DefaultGenreExclusivePct}
+	list, err := app.Queue.GenreExclusivities(ctx)
+	if err != nil {
+		app.Log.Error("calculando exclusividade das rádios temáticas", "error", err)
+		return info
+	}
+	for _, g := range list {
+		info.ThresholdPct = g.Threshold
+		info.Genres = append(info.Genres, admintpl.GenreExclusiveRow{
+			Genre: g.Genre, Count: g.Count, Pct: g.Pct, Exclusive: g.Exclusive,
+		})
+	}
+	return info
+}
+
+// handleAdminGenreExclusiveUpdate salva o percentual do catálogo a partir do
+// qual as rádios temáticas tocam só o próprio gênero; responde com o painel
+// atualizado (htmx). A regra vale na próxima reposição da fila de cada rádio.
+func handleAdminGenreExclusiveUpdate(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		raw := strings.ReplaceAll(strings.TrimSpace(r.FormValue("threshold_pct")), ",", ".")
+		pct, convErr := strconv.ParseFloat(raw, 64)
+		var saveErr error
+		if convErr != nil {
+			saveErr = fmt.Errorf("percentual inválido")
+		} else if saveErr = app.Settings.SetGenreExclusivePct(r.Context(), pct); saveErr != nil {
+			app.Log.Warn("salvando percentual das rádios temáticas", "error", saveErr)
+		}
+
+		if !isHXRequest(r) {
+			http.Redirect(w, r, "/admin/musicas", http.StatusSeeOther)
+			return
+		}
+		token := ensureCSRFCookie(w, r)
+		info := buildGenreExclusiveInfo(r.Context(), app)
+		if saveErr != nil {
+			info.Error = saveErr.Error()
+		} else {
+			info.Saved = true
+		}
+		render(w, admintpl.GenreExclusivePanel(info, token))
 	}
 }
 

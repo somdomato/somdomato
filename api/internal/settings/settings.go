@@ -208,3 +208,38 @@ func (s *Store) SetHomeDisplay(ctx context.Context, h HomeDisplay) error {
 	}
 	return s.set(ctx, KeyBannersInterval, strconv.Itoa(h.BannerIntervalSeconds))
 }
+
+// KeyGenreExclusivePct guarda o percentual do catálogo total a partir do qual
+// uma rádio temática (gaúcha, modão, arrocha, romântico) passa a tocar
+// SOMENTE músicas do próprio gênero (ver queue.pickAutoDJCandidates).
+const KeyGenreExclusivePct = "genre_exclusive_threshold_pct"
+
+const (
+	DefaultGenreExclusivePct = 2.0
+	MinGenreExclusivePct     = 0.0
+	MaxGenreExclusivePct     = 100.0
+)
+
+func validGenreExclusivePct(p float64) bool {
+	return p >= MinGenreExclusivePct && p <= MaxGenreExclusivePct
+}
+
+// GetGenreExclusivePct lê o percentual; ausente ou inválido cai no padrão (2%).
+func (s *Store) GetGenreExclusivePct(ctx context.Context) (float64, error) {
+	v, ok, err := s.get(ctx, KeyGenreExclusivePct)
+	if err != nil || !ok {
+		return DefaultGenreExclusivePct, err
+	}
+	p, perr := strconv.ParseFloat(v, 64)
+	if perr != nil || !validGenreExclusivePct(p) {
+		return DefaultGenreExclusivePct, nil
+	}
+	return p, nil
+}
+
+func (s *Store) SetGenreExclusivePct(ctx context.Context, p float64) error {
+	if !validGenreExclusivePct(p) {
+		return fmt.Errorf("percentual deve estar entre %g e %g", MinGenreExclusivePct, MaxGenreExclusivePct)
+	}
+	return s.set(ctx, KeyGenreExclusivePct, strconv.FormatFloat(p, 'f', -1, 64))
+}

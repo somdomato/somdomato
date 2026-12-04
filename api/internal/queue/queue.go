@@ -17,6 +17,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/cover"
 	"github.com/somdomato/somdomato/api/internal/protections"
 	"github.com/somdomato/somdomato/api/internal/rotation"
+	"github.com/somdomato/somdomato/api/internal/settings"
 	"github.com/somdomato/somdomato/api/models"
 )
 
@@ -25,10 +26,11 @@ const QueueSize = config.QueueSize
 type Store struct {
 	pool        *pgxpool.Pool
 	protections *protections.Store
+	settings    *settings.Store
 }
 
 func NewStore(pool *pgxpool.Pool, protections *protections.Store) *Store {
-	return &Store{pool: pool, protections: protections}
+	return &Store{pool: pool, protections: protections, settings: settings.NewStore(pool)}
 }
 
 func fileExists(path string) bool {
@@ -53,13 +55,18 @@ func scanQueueEntry(row pgx.Row) (models.QueueEntry, error) {
 	return e, err
 }
 
-// GetQueue retorna a fila atual do gênero (scheduled + pending, "pending"
-// sempre com a menor posição pois foi a primeira retirada do bloco
-// scheduled), na ordem em que serão servidas.
+// GetQueue retorna a fila atual do gênero (scheduled + pending), na ordem em
+// que vão tocar. As "pending" vêm sempre primeiro, na ordem em que foram
+// servidas: o Liquidsoap já as pré-carregou e vai tocá-las antes de
+// qualquer "scheduled". Ordenar só por position não basta — um pedido feito
+// depois do pré-carregamento entra com posição negativa e apareceria no
+// topo de "Próximas", embora a faixa pré-carregada (posição >= 0) toque
+// antes dele.
 func (s *Store) GetQueue(ctx context.Context, genre string) ([]models.QueueEntry, error) {
 	rows, err := s.pool.Query(ctx, queueEntrySelect+`
 		WHERE qe.genre = $1 AND qe.status IN ('scheduled', 'pending')
-		ORDER BY qe.position ASC, qe.id ASC`, genre)
+		ORDER BY (qe.status = 'pending') DESC, qe.served_at ASC NULLS LAST,
+		         qe.position ASC, qe.id ASC`, genre)
 	if err != nil {
 		return nil, fmt.Errorf("consultando fila: %w", err)
 	}
@@ -658,15 +665,102 @@ func applyProtections(songs []models.Song, blocked protections.Blocked, excludeI
 	return out
 }
 
-// pickAutoDJCandidates busca o pool de músicas disponíveis para o gênero SEM
-// nunca relaxar as proteções de repetição. Um estilo com música própria
-// cadastrada toca APENAS as músicas atribuídas a ele (a única ampliação
-// possível é o filtro de horário, quando o catálogo do próprio gênero no
-// slot atual é insuficiente) — nunca é completado com músicas de outros
-// gêneros só para bater a quantidade da fila. Cair para o catálogo inteiro
-// (qualquer gênero) só acontece quando o estilo não tem NENHUMA música
-// própria cadastrada ou quando, com as proteções aplicadas, não sobra
-// nenhuma candidata (catálogo minúsculo) — para a rádio nunca ficar muda.
+// GenreExclusivity descreve, para uma rádio temática, quanto do catálogo
+// total é dela e se isso já basta para ela tocar só o próprio gênero.
+type GenreExclusivity struct {
+	Genre     string
+	Count     int
+	Total     int
+	Pct       float64 // Count/Total*100
+	Threshold float64 // percentual configurado (settings.KeyGenreExclusivePct)
+	Exclusive bool
+}
+
+// isExclusive: a rádio tem música própria e atingiu o percentual mínimo do
+// catálogo inteiro.
+func isExclusive(count, total int, thresholdPct float64) bool {
+	if count == 0 || total == 0 {
+		return false
+	}
+	return float64(count)*100 >= thresholdPct*float64(total)
+}
+
+// GenreExclusivities calcula o status de todas as rádios temáticas (todas
+// menos "geral", que por definição mistura gêneros).
+func (s *Store) GenreExclusivities(ctx context.Context) ([]GenreExclusivity, error) {
+	threshold, err := s.settings.GetGenreExclusivePct(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT genre, COUNT(*) FROM songs GROUP BY genre`)
+	if err != nil {
+		return nil, fmt.Errorf("contando músicas por gênero: %w", err)
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	total := 0
+	for rows.Next() {
+		var g string
+		var n int
+		if err := rows.Scan(&g, &n); err != nil {
+			return nil, err
+		}
+		counts[g] = n
+		total += n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	var out []GenreExclusivity
+	for _, g := range config.AllGenres {
+		if g == config.GenreGeral {
+			continue
+		}
+		e := GenreExclusivity{Genre: string(g), Count: counts[string(g)], Total: total, Threshold: threshold}
+		if total > 0 {
+			e.Pct = float64(e.Count) * 100 / float64(total)
+		}
+		e.Exclusive = isExclusive(e.Count, total, threshold)
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// genreIsExclusive informa se a rádio temática já atingiu o percentual
+// configurado do catálogo — a partir daí ela nunca mais toca outros gêneros.
+func (s *Store) genreIsExclusive(ctx context.Context, genre string) (bool, error) {
+	if genre == string(config.GenreGeral) {
+		return false, nil
+	}
+	threshold, err := s.settings.GetGenreExclusivePct(ctx)
+	if err != nil {
+		return false, err
+	}
+	var count, total int
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*) FILTER (WHERE genre = $1), COUNT(*) FROM songs`, genre).Scan(&count, &total); err != nil {
+		return false, fmt.Errorf("contando catálogo do gênero: %w", err)
+	}
+	return isExclusive(count, total, threshold), nil
+}
+
+// pickAutoDJCandidates busca o pool de músicas disponíveis para o gênero. Um
+// estilo com música própria cadastrada toca APENAS as músicas atribuídas a
+// ele (a única ampliação possível é o filtro de horário, quando o catálogo
+// do próprio gênero no slot atual é insuficiente) — nunca é completado com
+// músicas de outros gêneros só para bater a quantidade da fila.
+//
+// Quando, com as proteções de repetição aplicadas, não sobra nenhuma
+// candidata (catálogo próprio pequeno), o comportamento depende do tamanho
+// do catálogo do gênero:
+//   - abaixo do percentual configurado (settings.KeyGenreExclusivePct, 2%
+//     por padrão) do total de músicas, cai para o catálogo inteiro (qualquer
+//     gênero), ainda respeitando as proteções;
+//   - a partir desse percentual a rádio é exclusiva: nunca toca outro
+//     gênero. Em vez disso afrouxa as proteções DENTRO do gênero (primeiro
+//     libera artistas recentes, depois músicas do histórico recente), para a
+//     rádio nunca ficar muda.
 func (s *Store) pickAutoDJCandidates(ctx context.Context, genre string, excludeIDs map[int64]bool, needed int) ([]models.Song, error) {
 	blocked, err := s.protections.GetBlockedSongIDs(ctx, genre)
 	if err != nil {
@@ -707,10 +801,35 @@ func (s *Store) pickAutoDJCandidates(ctx context.Context, genre string, excludeI
 		return pool, nil
 	}
 
-	// Catálogo próprio pequeno demais: com poucas músicas/artistas, as
-	// proteções (últimas 20 tocadas, 10 artistas recentes) esgotam o gênero
-	// e a rádio ficaria muda. Só nesse caso — pool totalmente vazio — usa o
-	// catálogo inteiro, ainda respeitando as proteções.
+	exclusive, err := s.genreIsExclusive(ctx, genre)
+	if err != nil {
+		return nil, err
+	}
+	if exclusive {
+		// Libera artistas recentes, mantendo músicas recentes bloqueadas.
+		if p := applyProtections(anySlot, protections.Blocked{SongIDs: blocked.SongIDs}, excludeIDs); len(p) > 0 {
+			return p, nil
+		}
+		// Libera também o histórico recente: só a fila atual e a última
+		// servida continuam de fora.
+		if p := applyProtections(anySlot, protections.Blocked{}, excludeIDs); len(p) > 0 {
+			return p, nil
+		}
+		// Todas as músicas do gênero já estão na fila: deixa a fila mais
+		// curta em vez de repetir faixas nela. Só com a fila vazia (gênero
+		// de uma única música, que acabou de tocar) repete — melhor que
+		// tocar outro gênero ou deixar a rádio muda.
+		if needed >= QueueSize {
+			return anySlot, nil
+		}
+		return nil, nil
+	}
+
+	// Catálogo próprio pequeno demais (abaixo do percentual): com poucas
+	// músicas/artistas, as proteções (últimas 20 tocadas, 10 artistas
+	// recentes) esgotam o gênero e a rádio ficaria muda. Só nesse caso —
+	// pool totalmente vazio — usa o catálogo inteiro, ainda respeitando as
+	// proteções.
 	all, err := s.fetchAllSongsPool(ctx, true)
 	if err != nil {
 		return nil, err

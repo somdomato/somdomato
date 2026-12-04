@@ -1,0 +1,71 @@
+package admin
+
+import (
+	"strconv"
+
+	"github.com/somdomato/somdomato/api/config"
+)
+
+// GenreExclusiveInfo alimenta o painel "Rádios temáticas" de /admin/musicas:
+// o percentual do catálogo a partir do qual uma rádio temática toca só o
+// próprio gênero e a situação atual de cada uma (ver
+// queue.pickAutoDJCandidates).
+type GenreExclusiveInfo struct {
+	ThresholdPct float64
+	Genres       []GenreExclusiveRow
+	Saved        bool
+	Error        string
+}
+
+type GenreExclusiveRow struct {
+	Genre     string
+	Count     int
+	Pct       float64
+	Exclusive bool
+}
+
+func fmtPct(p float64) string {
+	return strconv.FormatFloat(p, 'f', -1, 64)
+}
+
+func fmtPct1(p float64) string {
+	return strconv.FormatFloat(p, 'f', 1, 64)
+}
+
+templ GenreExclusivePanel(info GenreExclusiveInfo, csrfToken string) {
+	<section id="genre-exclusive-panel" class="mt-4 rounded-lg bg-surface-raised p-4 text-sm">
+		<h2 class="font-semibold">Rádios temáticas</h2>
+		<p class="mt-1 text-xs text-neutral-500">
+			Quando o acervo de uma rádio temática acaba por causa das proteções contra repetição, ela completa com músicas de outros gêneros. Depois que o gênero atinge o percentual abaixo do total de músicas da rádio, isso deixa de acontecer: ela toca só músicas do próprio gênero e, se precisar, deixa repetir antes artistas e depois músicas.
+		</p>
+		<form hx-post="/admin/musicas/radios-tematicas" hx-target="#genre-exclusive-panel" hx-swap="outerHTML" class="mt-3 flex flex-wrap items-end gap-4">
+			<input type="hidden" name="csrf_token" value={ csrfToken }/>
+			<label>
+				Percentual mínimo do total (%)
+				<input type="number" name="threshold_pct" min="0" max="100" step="0.1" value={ fmtPct(info.ThresholdPct) } required class="mt-1 block w-24 rounded-lg bg-surface-raised/70 px-3 py-2 ring-1 ring-white/10"/>
+			</label>
+			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white">Salvar</button>
+			if info.Saved {
+				<span class="text-xs text-emerald-300">Salvo.</span>
+			}
+			if info.Error != "" {
+				<span class="text-xs text-red-400">{ info.Error }</span>
+			}
+		</form>
+		<ul class="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+			for _, g := range info.Genres {
+				<li class="flex items-center justify-between gap-2 rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-white/5">
+					<span>
+						<span class="font-semibold text-neutral-200">{ config.Genre(g.Genre).Label() }</span>
+						<span class="text-neutral-400">· { itoaInt(g.Count) } ({ fmtPct1(g.Pct) }%)</span>
+					</span>
+					if g.Exclusive {
+						<span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-300">só o gênero</span>
+					} else {
+						<span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-amber-300">completa com outros</span>
+					}
+				</li>
+			}
+		</ul>
+	</section>
+}

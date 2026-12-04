@@ -83,9 +83,10 @@ func (p SongsPageInfo) TotalPages() int {
 	return pages
 }
 
-templ SongsList(songsList []models.Song, query, csrfToken string, page SongsPageInfo, player *components.PlayerData) {
+templ SongsList(songsList []models.Song, query, csrfToken string, page SongsPageInfo, exclusive GenreExclusiveInfo, player *components.PlayerData) {
 	@Shell("Músicas", "songs", player) {
 		<h1 class="text-xl font-bold">Músicas</h1>
+		@GenreExclusivePanel(exclusive, csrfToken)
 		<form class="mt-4" hx-get="/admin/musicas" hx-target="#songs-table" hx-trigger="input changed delay:300ms" hx-include="#songs-state">
 			@searchInput(query, "Buscar...")
 		</form>
