@@ -12,6 +12,7 @@ type HomeSettingsPage struct {
 	BannersEnabled  bool
 	ChatEnabled     bool
 	ChatClient      string
+	ChatOpenDefault bool
 	ChatClients     []ChatClientOption
 	IntervalSeconds int
 	MinInterval     int
@@ -63,6 +64,7 @@ templ HomeSettings(p HomeSettingsPage, player *components.PlayerData) {
 			<div class="mt-3 grid gap-3 sm:grid-cols-2">
 				@displaySwitch("banners_enabled", "Banners rotativos", bannersSwitchHint(p), p.BannersEnabled)
 				@displaySwitch("chat_enabled", "Chat", "Chat IRC #somdomato, logo abaixo dos banners.", p.ChatEnabled)
+				@displaySwitch("chat_open_default", "Chat começa aberto", "Estado inicial para quem nunca abriu/fechou o chat; depois vale a escolha salva no navegador de cada ouvinte.", p.ChatOpenDefault)
 			</div>
 			<fieldset class="mt-4">
 				<legend class="font-semibold">Estilo do chat</legend>

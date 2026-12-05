@@ -4,10 +4,18 @@ package components
 // Lounge — ver settings.ChatClients). A URL já inclui o que cada cliente
 // precisa para entrar direto no canal #somdomato.
 //
-// O chat fica num <details> fechado por padrão: o cabeçalho funciona como
-// botão de expandir/recolher (acessível por teclado nativamente) e o iframe
-// só é carregado na primeira abertura — conteúdo de <details> fechado não é
+// O chat fica num <details>: o cabeçalho funciona como botão de
+// expandir/recolher (acessível por teclado nativamente) e, enquanto fechado,
+// o iframe não é carregado — conteúdo de <details> fechado não é
 // renderizado, então o loading="lazy" adia a conexão IRC até o usuário pedir.
+//
+// Estado aberto/fechado: a escolha do ouvinte fica em localStorage
+// (somdomato:chat-open = "1"/"0") e é aplicada pelo script inline logo após
+// o <details>, antes da primeira pintura (sem piscar nem animar). Sem estado
+// salvo vale openDefault, definido pelo admin em /admin/pagina-inicial. Só
+// cliques no <summary> (mouse ou teclado) gravam o estado — o evento
+// "toggle" também dispara quando o atributo open vem do servidor, e isso não
+// deve virar preferência do ouvinte.
 // A animação de abrir/fechar fica em .chat-collapse (web/css/input.css).
 //
 // hx-preserve (com id estável) evita que a troca de rádio pelo
@@ -15,9 +23,9 @@ package components
 // recarregue o chat: o htmx 2 reaproveita o nó existente via moveBefore,
 // mantendo a conexão IRC e o estado aberto/fechado (em navegadores sem
 // moveBefore o iframe ainda recarrega, como antes).
-templ ChatEmbed(src string) {
+templ ChatEmbed(src string, openDefault bool) {
 	<section id="chat-embed" hx-preserve="true" class="mb-6 min-w-0">
-		<details class="chat-collapse group overflow-hidden rounded-xl bg-surface-raised ring-1 ring-white/5 transition-shadow duration-300 open:ring-brand-500/30 open:shadow-lg open:shadow-brand-900/20">
+		<details id="chat-details" open?={ openDefault } class="chat-collapse group overflow-hidden rounded-xl bg-surface-raised ring-1 ring-white/5 transition-shadow duration-300 open:ring-brand-500/30 open:shadow-lg open:shadow-brand-900/20">
 			<summary class="flex cursor-pointer select-none list-none items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 sm:gap-4 sm:px-5 sm:py-4 [&::-webkit-details-marker]:hidden">
 				<span class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 text-brand-400 ring-1 ring-inset ring-brand-500/25 transition-colors group-open:bg-brand-500 group-open:text-white sm:h-10 sm:w-10">
 					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
@@ -54,5 +62,21 @@ templ ChatEmbed(src string) {
 				></iframe>
 			</div>
 		</details>
+		<script>
+			(function () {
+				var d = document.getElementById("chat-details");
+				if (!d || d.dataset.chatBound) return;
+				d.dataset.chatBound = "1";
+				var KEY = "somdomato:chat-open";
+				try {
+					var saved = localStorage.getItem(KEY);
+					if (saved !== null) d.open = saved === "1";
+				} catch (e) {}
+				d.querySelector("summary").addEventListener("click", function () {
+					// O clique roda antes da troca nativa: o novo estado é o inverso.
+					try { localStorage.setItem(KEY, d.open ? "0" : "1"); } catch (e) {}
+				});
+			})();
+		</script>
 	</section>
 }

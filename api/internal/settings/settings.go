@@ -144,6 +144,9 @@ const (
 	KeyBannersInterval = "banners_interval_seconds"
 	KeyChatEnabled     = "chat_enabled"
 	KeyChatClient      = "chat_client"
+	// KeyChatOpenDefault: se o chat começa aberto para quem ainda não tem
+	// estado salvo no navegador (localStorage, ver components.ChatEmbed).
+	KeyChatOpenDefault = "chat_open_default"
 )
 
 // ChatClient identifica o webchat IRC embutido na home. Os três rodam em
@@ -210,14 +213,17 @@ type HomeDisplay struct {
 	BannerIntervalSeconds int
 	ChatEnabled           bool
 	ChatClient            ChatClient
+	// ChatOpenDefault: estado inicial do chat (aberto/fechado) para quem não
+	// tem preferência salva em localStorage.
+	ChatOpenDefault bool
 }
 
 // GetHomeDisplay lê a configuração; valores ausentes ou inválidos caem no
-// padrão (tudo ligado, 6s por banner, KiwiIRC).
+// padrão (tudo ligado, 6s por banner, KiwiIRC, chat começando fechado).
 func (s *Store) GetHomeDisplay(ctx context.Context) (HomeDisplay, error) {
 	out := HomeDisplay{BannersEnabled: true, BannerIntervalSeconds: DefaultBannerIntervalSeconds, ChatEnabled: true, ChatClient: DefaultChatClient}
 	rows, err := s.pool.Query(ctx, `SELECT key, value FROM settings WHERE key = ANY($1)`,
-		[]string{KeyBannersEnabled, KeyBannersInterval, KeyChatEnabled, KeyChatClient})
+		[]string{KeyBannersEnabled, KeyBannersInterval, KeyChatEnabled, KeyChatClient, KeyChatOpenDefault})
 	if err != nil {
 		return out, fmt.Errorf("lendo configuração da home: %w", err)
 	}
@@ -235,6 +241,10 @@ func (s *Store) GetHomeDisplay(ctx context.Context) (HomeDisplay, error) {
 		case KeyChatEnabled:
 			if b, perr := strconv.ParseBool(v); perr == nil {
 				out.ChatEnabled = b
+			}
+		case KeyChatOpenDefault:
+			if b, perr := strconv.ParseBool(v); perr == nil {
+				out.ChatOpenDefault = b
 			}
 		case KeyChatClient:
 			if _, ok := ChatClientByID(ChatClient(v)); ok {
@@ -267,6 +277,9 @@ func (s *Store) SetHomeDisplay(ctx context.Context, h HomeDisplay) error {
 		return err
 	}
 	if err := s.set(ctx, KeyChatClient, string(h.ChatClient)); err != nil {
+		return err
+	}
+	if err := s.set(ctx, KeyChatOpenDefault, strconv.FormatBool(h.ChatOpenDefault)); err != nil {
 		return err
 	}
 	return s.set(ctx, KeyBannersInterval, strconv.Itoa(h.BannerIntervalSeconds))

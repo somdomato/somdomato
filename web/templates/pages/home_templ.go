@@ -24,6 +24,9 @@ type HomeData struct {
 	Banners     components.BannerSliderData
 	ChatEnabled bool
 	ChatURL     string
+	// ChatOpenDefault: chat começa aberto quando o visitante não tem estado
+	// salvo em localStorage.
+	ChatOpenDefault bool
 }
 
 func Home(data HomeData) templ.Component {
@@ -64,7 +67,7 @@ func Home(data HomeData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if data.ChatEnabled {
-				templ_7745c5c3_Err = components.ChatEmbed(data.ChatURL).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.ChatEmbed(data.ChatURL, data.ChatOpenDefault).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

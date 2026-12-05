@@ -73,6 +73,7 @@ func handleAdminHomePage(app *App) http.HandlerFunc {
 			BannersEnabled:  display.BannersEnabled,
 			ChatEnabled:     display.ChatEnabled,
 			ChatClient:      string(display.ChatClient),
+			ChatOpenDefault: display.ChatOpenDefault,
 			IntervalSeconds: display.BannerIntervalSeconds,
 			MinInterval:     settings.MinBannerIntervalSeconds,
 			MaxInterval:     settings.MaxBannerIntervalSeconds,
@@ -115,6 +116,7 @@ func handleAdminHomeDisplay(app *App) http.HandlerFunc {
 			BannersEnabled:        r.FormValue("banners_enabled") != "",
 			ChatEnabled:           r.FormValue("chat_enabled") != "",
 			ChatClient:            settings.ChatClient(r.FormValue("chat_client")),
+			ChatOpenDefault:       r.FormValue("chat_open_default") != "",
 			BannerIntervalSeconds: interval,
 		}
 		if err := app.Settings.SetHomeDisplay(r.Context(), cfg); err != nil {

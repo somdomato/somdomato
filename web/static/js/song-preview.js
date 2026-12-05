@@ -243,9 +243,98 @@
 		if (wasMain && !resumeRadio) {
 			const root = window.sdmPlayerRoot;
 			if (root?.isConnected && (root.dataset.state || "idle") === "idle") root.dispatchEvent(new CustomEvent("sdm:radio-play"));
+		} else {
+			restoreRadio();
+		}
+		// No celular a página da música esconde o player da rádio: em vez de
+		// deixar a rádio tocando "escondida", leva o usuário para o início
+		// (player completo) e guarda o caminho de volta para a música.
+		if (wasMain) goHomeFromSong(wasMain);
+	});
+
+	// ── Volta para o início ao fim da música (celular) ──
+	// A navegação usa o link "Início" do header (hx-boost), então o
+	// #player-bar (hx-preserve) e o áudio da rádio sobrevivem, e a página da
+	// música fica no histórico: o "voltar" do navegador retorna a ela. Além
+	// disso, um cartão no topo do início oferece o mesmo retorno.
+	const returnKey = "sdm-song-return";
+	const mobileQuery = window.matchMedia("(max-width: 767px)");
+
+	const readReturn = () => {
+		try {
+			const info = JSON.parse(sessionStorage.getItem(returnKey) || "null");
+			return info && typeof info.path === "string" && info.path.startsWith("/") ? info : null;
+		} catch {
+			return null;
+		}
+	};
+	const clearReturn = () => {
+		try {
+			sessionStorage.removeItem(returnKey);
+		} catch {}
+	};
+
+	function goHomeFromSong(main) {
+		if (!mobileQuery.matches || !document.querySelector("[data-song-mobile]")) return;
+		const home = document.querySelector('#site-header a[href="/"]');
+		if (!home) return; // sem boost, ir para "/" recarregaria e cortaria a rádio
+		try {
+			sessionStorage.setItem(
+				returnKey,
+				JSON.stringify({
+					path: location.pathname + location.search,
+					title: main.dataset.previewTitle || "",
+					artist: main.dataset.previewArtist || "",
+					cover: main.dataset.previewCover || "",
+				}),
+			);
+		} catch {}
+		home.click();
+	}
+
+	const escapeHTML = (s) =>
+		String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+	// Mostra (ou tira) o cartão "Voltar para a música" conforme a página. O
+	// snapshot do histórico do htmx pode trazer um cartão antigo, por isso
+	// sempre removemos os existentes antes de decidir.
+	const paintReturnCard = () => {
+		document.querySelectorAll("[data-song-return]").forEach((el) => el.remove());
+		const info = readReturn();
+		if (!info) return;
+		// Chegou de volta à música (pelo cartão ou pelo "voltar"): missão cumprida.
+		if (location.pathname + location.search === info.path) {
+			clearReturn();
 			return;
 		}
-		restoreRadio();
+		if (location.pathname !== "/") return;
+		const main = document.getElementById("main-content");
+		if (!main) return;
+		const card = document.createElement("div");
+		card.dataset.songReturn = "";
+		card.className = "song-return";
+		const cover = info.cover ? `<span class="cover song-return-cover"><img src="${escapeHTML(info.cover)}" alt="" decoding="async"></span>` : "";
+		card.innerHTML = `
+			<a href="${escapeHTML(info.path)}" hx-boost="true" class="song-return-link" data-song-return-link>
+				<svg class="song-return-back" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 0 1-.02 1.06L8.83 10l3.94 3.71a.75.75 0 1 1-1.04 1.08l-4.5-4.25a.75.75 0 0 1 0-1.08l4.5-4.25a.75.75 0 0 1 1.06.02Z" clip-rule="evenodd"/></svg>
+				${cover}
+				<span class="song-return-text">
+					<span class="song-return-label">Voltar para a música</span>
+					<span class="song-return-title">${escapeHTML(info.title)}${info.artist ? ` · ${escapeHTML(info.artist)}` : ""}</span>
+				</span>
+			</a>
+			<button type="button" class="song-return-close" data-song-return-close aria-label="Dispensar">
+				<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/></svg>
+			</button>`;
+		main.prepend(card);
+		window.htmx?.process(card);
+	};
+
+	document.addEventListener("click", (event) => {
+		if (event.target.closest("[data-song-return-close]")) {
+			clearReturn();
+			event.target.closest("[data-song-return]")?.remove();
+		}
 	});
 	audio.addEventListener("error", () => {
 		if (!audio.src || currentId == null) return;
@@ -442,6 +531,7 @@
 	const afterNavigation = () => {
 		if (currentId != null && containers(currentId).length === 0) stop();
 		sync();
+		paintReturnCard();
 	};
 	document.addEventListener("htmx:afterSettle", afterNavigation);
 	document.addEventListener("htmx:historyRestore", afterNavigation);

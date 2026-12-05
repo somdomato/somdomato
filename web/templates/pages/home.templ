@@ -15,6 +15,9 @@ type HomeData struct {
 	Banners     components.BannerSliderData
 	ChatEnabled bool
 	ChatURL     string
+	// ChatOpenDefault: chat começa aberto quando o visitante não tem estado
+	// salvo em localStorage.
+	ChatOpenDefault bool
 }
 
 templ Home(data HomeData) {
@@ -24,7 +27,7 @@ templ Home(data HomeData) {
 		<div class="pt-3">
 			@components.BannerSlider(data.Banners)
 			if data.ChatEnabled {
-				@components.ChatEmbed(data.ChatURL)
+				@components.ChatEmbed(data.ChatURL, data.ChatOpenDefault)
 			}
 			<div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3" sse-connect="/events">
 				<div class="order-1 min-w-0">

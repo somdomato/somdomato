@@ -86,7 +86,7 @@ func handleHome(app *App) http.HandlerFunc {
 		render(w, pages.Home(pages.HomeData{
 			Player: buildPlayerData(ctx, app, genre), Last: last, Next: next, Top10: top10, IsAdmin: isAdminRequest(app, r),
 			Banners: buildBannerSlider(ctx, app, display), ChatEnabled: display.ChatEnabled,
-			ChatURL: display.ChatClient.URL(),
+			ChatURL: display.ChatClient.URL(), ChatOpenDefault: display.ChatOpenDefault,
 		}))
 	}
 }
