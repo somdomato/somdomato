@@ -379,6 +379,11 @@
         mode: "0755"
       tags: [icecast]
 
+    # As tags cruzadas (icecast + liquidsoap + streaming) nesta tarefa e em
+    # "Gerar script Liquidsoap" garantem que os dois arquivos sejam sempre
+    # gerados juntos: ambos embutem ICECAST_SOURCE_PASSWORD, e provisionar só
+    # um deles após trocar a senha deixa o Liquidsoap tomando 401 do Icecast
+    # (rádio fora do ar). Os handlers só reiniciam o que de fato mudou.
     - name: Gerar configuração Icecast2 a partir do vault
       ansible.builtin.template:
         src: etc/icecast/somdomato.xml.j2
@@ -387,7 +392,7 @@
         group: icecast
         mode: "0640"
       notify: Restart Icecast
-      tags: [icecast]
+      tags: [icecast, liquidsoap, streaming]
 
     # =========================================================================
     # LIQUIDSOAP (nativo)
@@ -416,7 +421,8 @@
         group: liquidsoap
         mode: "0644"
       notify: Restart Liquidsoap
-      tags: [liquidsoap]
+      # Ver comentário em "Gerar configuração Icecast2" (senha compartilhada).
+      tags: [liquidsoap, icecast, streaming]
 
     # =========================================================================
     # SYSTEMD — API Go, Icecast, Liquidsoap
