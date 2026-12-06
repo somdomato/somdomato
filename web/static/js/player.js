@@ -433,20 +433,38 @@ function refreshNowPlaying() {
 				? `<a href="${escape(artistUrl)}" data-song-cover-trigger aria-label="Ver página de ${escape(now.artist)}" class="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
 						<img src="${escape(now.cover)}" alt="${escape(now.artist)}" decoding="async" class="cover-img h-12 w-12 cursor-pointer rounded-xl object-cover shadow-md shadow-black/30 ring-1 ring-white/10 transition hover:ring-brand-500/60 sm:h-11 sm:w-11"/>
 					</a>
-					<div data-song-panel class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] origin-top-left scale-95 rounded-2xl border border-white/10 bg-surface-raised p-4 text-neutral-100 opacity-0 shadow-2xl shadow-black/40 transition duration-150 [&.is-open]:pointer-events-auto [&.is-open]:scale-100 [&.is-open]:opacity-100">
+					<div data-song-panel class="pointer-events-none absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-3rem)] origin-top-left scale-95 rounded-2xl border border-white/10 bg-surface-raised p-4 text-neutral-100 opacity-0 shadow-2xl shadow-black/40 transition duration-150 [&.is-open]:pointer-events-auto [&.is-open]:scale-100 [&.is-open]:opacity-100">
 						<div class="flex items-start gap-3">
-							<img src="${escape(now.cover)}" alt="${escape(now.title)}" decoding="async" class="cover-img h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-white/10"/>
-							<div class="min-w-0 leading-tight">
-								<p class="truncate text-sm font-semibold">${escape(now.title)}</p>
-								<p class="truncate text-xs text-neutral-400">${escape(now.artist)}</p>
+							<img src="${escape(now.cover)}" alt="${escape(now.title)}" decoding="async" class="cover-img h-[4.5rem] w-[4.5rem] shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-white/10"/>
+							<div class="min-w-0 pt-0.5 leading-tight">
+								<p class="truncate text-[0.9375rem] font-semibold">${escape(now.title)}</p>
+								<p class="mt-0.5 truncate text-[0.8125rem] text-neutral-400">${escape(now.artist)}</p>
 							</div>
 						</div>
+						<div class="mt-3" data-song-weight>
+							<div class="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
+								<span class="font-semibold uppercase tracking-wider text-neutral-400">Peso</span>
+								<span data-song-weight-label class="truncate font-semibold text-brand-300">—</span>
+							</div>
+							<ol class="song-weight" aria-hidden="true">${[
+								["ultraleve", "Ultra-leve"],
+								["leve", "Leve"],
+								["normal", "Normal"],
+								["pesado", "Pesado"],
+								["ultrapesada", "Ultra-pesado"],
+							]
+								.map(
+									([weight, name]) =>
+										`<li data-weight="${weight}"><span class="song-weight-track"><span class="song-weight-bar"></span></span><span class="song-weight-name">${name}</span></li>`,
+								)
+								.join("")}</ol>
+						</div>
 						<div class="mt-3 flex items-center gap-2">
-							<button type="button" data-song-vote-like data-song-id="${escape(now.id)}" aria-pressed="false" aria-label="Curtir música" class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-medium text-neutral-300 transition hover:bg-white/10 active:scale-95 aria-pressed:bg-brand-500/20 aria-pressed:text-brand-400 aria-pressed:ring-1 aria-pressed:ring-brand-500/40">
+							<button type="button" data-song-vote-like data-song-id="${escape(now.id)}" aria-pressed="false" aria-label="Curtir música" class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-neutral-300 transition hover:bg-white/10 active:scale-95 aria-pressed:bg-brand-500/20 aria-pressed:text-brand-400 aria-pressed:ring-1 aria-pressed:ring-brand-500/40">
 								<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"></path><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"></path></svg>
 								<span data-song-like-count>—</span>
 							</button>
-							<button type="button" data-song-vote-dislike data-song-id="${escape(now.id)}" aria-pressed="false" aria-label="Descurtir música" class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-medium text-neutral-300 transition hover:bg-white/10 active:scale-95 aria-pressed:bg-red-500/15 aria-pressed:text-red-400 aria-pressed:ring-1 aria-pressed:ring-red-500/40">
+							<button type="button" data-song-vote-dislike data-song-id="${escape(now.id)}" aria-pressed="false" aria-label="Descurtir música" class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-neutral-300 transition hover:bg-white/10 active:scale-95 aria-pressed:bg-red-500/15 aria-pressed:text-red-400 aria-pressed:ring-1 aria-pressed:ring-red-500/40">
 								<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"></path><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"></path></svg>
 								<span data-song-dislike-count>—</span>
 							</button>

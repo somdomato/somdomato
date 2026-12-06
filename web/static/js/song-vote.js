@@ -48,6 +48,34 @@
 		if (dislikeCount) dislikeCount.textContent = String(data.dislikes);
 		likeBtn?.setAttribute("aria-pressed", String(data.userVote === 1));
 		dislikeBtn?.setAttribute("aria-pressed", String(data.userVote === -1));
+		applyWeight(panel, data.rotation);
+	};
+
+	// Nomes exibidos para cada rotação (config.RotationType). "inativo" não
+	// entra no medidor: nenhum nível fica marcado, só o rótulo.
+	const WEIGHT_NAMES = {
+		ultraleve: "Ultra-leve",
+		leve: "Leve",
+		normal: "Normal",
+		pesado: "Pesado",
+		ultrapesada: "Ultra-pesado",
+		inativo: "Inativa",
+	};
+
+	// Marca no medidor (components.songWeightMeter) o nível atual com
+	// data-active e os anteriores com data-filled. Um voto pode deslocar a
+	// rotação (songs.Store.Vote), por isso roda a cada GET e POST.
+	const applyWeight = (panel, rotation) => {
+		const meter = panel.querySelector("[data-song-weight]");
+		if (!meter) return;
+		const label = meter.querySelector("[data-song-weight-label]");
+		if (label) label.textContent = WEIGHT_NAMES[rotation] ?? "—";
+		const steps = [...meter.querySelectorAll("[data-weight]")];
+		const activeIndex = steps.findIndex((li) => li.dataset.weight === rotation);
+		steps.forEach((li, i) => {
+			li.toggleAttribute("data-active", i === activeIndex);
+			li.toggleAttribute("data-filled", activeIndex >= 0 && i < activeIndex);
+		});
 	};
 
 	// Só há hover "de verdade" em dispositivos cujo ponteiro principal paira

@@ -213,6 +213,62 @@ input[type="search"]::-webkit-search-decoration {
   to { opacity: 1; transform: scale(1); }
 }
 
+/* Medidor de peso (rotação) no painel da capa do player
+   (components.SongVotePanel, espelhado em player.js). song-vote.js marca o
+   nível atual com data-active e os níveis até ele com data-filled. As barras
+   crescem da esquerda para a direita; os nomes quebram no hífen
+   ("Ultra-/pesado") para caber em painéis estreitos (até ~240px úteis). */
+.song-weight {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+.song-weight > li {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+}
+.song-weight-track {
+  display: flex;
+  height: 1.125rem;
+  align-items: flex-end;
+}
+.song-weight-bar {
+  display: block;
+  width: 100%;
+  border-radius: 0.25rem;
+  background: color-mix(in oklch, white 10%, transparent);
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+.song-weight > li:nth-child(1) .song-weight-bar { height: 30%; }
+.song-weight > li:nth-child(2) .song-weight-bar { height: 47%; }
+.song-weight > li:nth-child(3) .song-weight-bar { height: 64%; }
+.song-weight > li:nth-child(4) .song-weight-bar { height: 82%; }
+.song-weight > li:nth-child(5) .song-weight-bar { height: 100%; }
+.song-weight > li[data-filled] .song-weight-bar {
+  background: color-mix(in oklch, var(--color-brand-500) 45%, transparent);
+}
+.song-weight > li[data-active] .song-weight-bar {
+  background: var(--color-brand-400);
+  box-shadow: 0 0 0.5rem color-mix(in oklch, var(--color-brand-400) 45%, transparent);
+}
+.song-weight-name {
+  font-size: 0.625rem;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--color-neutral-500);
+  transition: color 200ms ease;
+}
+.song-weight > li[data-active] .song-weight-name {
+  font-weight: 700;
+  color: var(--color-neutral-100);
+}
+@media (prefers-reduced-motion: reduce) {
+  .song-weight-bar, .song-weight-name { transition: none; }
+}
+
 /* Menu flutuante de gênero/rotação da tabela de músicas do admin (ver
    static/js/admin.js). */
 @keyframes song-pick-in {

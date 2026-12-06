@@ -185,6 +185,9 @@ type songVoteResponse struct {
 	Likes    int `json:"likes"`
 	Dislikes int `json:"dislikes"`
 	UserVote int `json:"userVote"`
+	// Rotation é o peso atual da música (config.RotationType), mostrado no
+	// medidor do painel da capa — um voto pode deslocá-lo.
+	Rotation string `json:"rotation"`
 }
 
 // handleSongVotesGet devolve o placar de curtidas/descurtidas de uma
@@ -203,7 +206,7 @@ func handleSongVotesGet(app *App) http.HandlerFunc {
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, http.StatusOK, songVoteResponse{Likes: res.Likes, Dislikes: res.Dislikes, UserVote: res.UserVote})
+		writeJSON(w, http.StatusOK, songVoteResponse{Likes: res.Likes, Dislikes: res.Dislikes, UserVote: res.UserVote, Rotation: string(res.Rotation)})
 	}
 }
 
@@ -229,7 +232,7 @@ func handleSongVotesPost(app *App) http.HandlerFunc {
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, http.StatusOK, songVoteResponse{Likes: res.Likes, Dislikes: res.Dislikes, UserVote: res.UserVote})
+		writeJSON(w, http.StatusOK, songVoteResponse{Likes: res.Likes, Dislikes: res.Dislikes, UserVote: res.UserVote, Rotation: string(res.Rotation)})
 	}
 }
 
