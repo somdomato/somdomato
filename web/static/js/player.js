@@ -255,9 +255,55 @@ document.querySelectorAll("[data-player]").forEach((root) => {
 	});
 	audio.addEventListener("playing", () => {
 		clearLoadTimeout();
+		// Reconectou: zera as tentativas. Sem isso cada blip numa sessão longa
+		// somava às tentativas do anterior e, depois de alguns, o player
+		// desistia com o erro vermelho mesmo com a rádio no ar.
+		retryCount = 0;
 		setMessage("");
 		setState("playing");
 	});
+	// Uma stream ao vivo nunca "termina": "ended" significa que o Icecast
+	// fechou a conexão (fonte reconectando, ouvinte derrubado por ficar para
+	// trás). O navegador só pausa e, sem isso, o player ficava em silêncio
+	// mostrando "tocando" até alguém clicar.
+	audio.addEventListener("ended", () => {
+		if (audio.src) handleStreamFailure();
+	});
+
+	// Cão de guarda: alguns navegadores (Safari/iOS e Chrome no Android,
+	// principalmente ao trocar de rede) param de receber dados sem disparar
+	// "waiting" nem "error" — o áudio congela com o ícone de pausa. Se o
+	// currentTime não avança por STALL_MS com o player tocando, reconecta.
+	// Compara o currentTime entre checagens (não o relógio do último
+	// timeupdate) para não reconectar à toa quando o navegador congela os
+	// timers da aba em segundo plano/tela bloqueada e retoma depois.
+	const STALL_CHECK_MS = 3000;
+	const STALL_MS = 9000;
+	let lastCurrentTime = -1;
+	let stalledFor = 0;
+	const stallWatch = window.setInterval(() => {
+		// Root recriado (ex.: voltando de /admin): este intervalo é do antigo.
+		if (!root.isConnected) {
+			window.clearInterval(stallWatch);
+			return;
+		}
+		if (root.dataset.state !== "playing" || audio.paused || !audio.src) {
+			lastCurrentTime = -1;
+			stalledFor = 0;
+			return;
+		}
+		if (audio.currentTime !== lastCurrentTime) {
+			lastCurrentTime = audio.currentTime;
+			stalledFor = 0;
+			return;
+		}
+		stalledFor += STALL_CHECK_MS;
+		if (stalledFor >= STALL_MS) {
+			lastCurrentTime = -1;
+			stalledFor = 0;
+			handleStreamFailure();
+		}
+	}, STALL_CHECK_MS);
 	audio.addEventListener("pause", () => {
 		if (!audio.src) {
 			setState("idle");

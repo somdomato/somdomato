@@ -15,6 +15,16 @@ Group=liquidsoap
 ExecStart=/usr/bin/liquidsoap /etc/liquidsoap/somdomato.liq
 Restart=on-failure
 RestartSec=3
+# Áudio em tempo real: o Liquidsoap precisa entregar cada frame no prazo, ou
+# loga "We must catchup N seconds!" e as cinco rádios travam juntas. Ele
+# divide a VPS com o ffmpeg que gera vídeo para o TikTok (somdomato-tiktok),
+# que sozinho ocupa um núcleo ou mais — então ganha prioridade de CPU
+# (CPUWeight entre os cgroups do system.slice; Nice entre processos) e de
+# disco (leitura das músicas na troca de faixa).
+CPUWeight=1000
+Nice=-10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=0
 
 [Install]
 WantedBy=multi-user.target

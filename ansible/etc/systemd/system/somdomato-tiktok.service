@@ -19,6 +19,14 @@ ExecStart=/usr/local/bin/somdomato-tiktok.sh
 Restart=always
 RestartSec=15
 
+# Codificar vídeo 720x1280@30 em libx264 é o trabalho mais pesado da VPS e
+# competia de igual para igual com o Liquidsoap, que travava as rádios
+# ("We must catchup"). Prioridade mínima: o TikTok aguenta perder frames, as
+# rádios não. CPUWeight=20 (default 100) só pesa quando falta CPU.
+CPUWeight=20
+Nice=15
+IOSchedulingClass=idle
+
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

@@ -74,6 +74,10 @@ drawtext=fontfile=${FONT_REG}:textfile=${NP_ARTIST}:reload=30:expansion=none:fon
 drawtext=fontfile=${FONT_REG}:text='${SITE}':fontsize=36:fontcolor=white:x=(w-text_w)/2:y=1120[v]
 "
 
+# -preset superfast (era veryfast): o quadro é quase estático (só a forma de
+# onda se mexe), então 2000k sobram mesmo com compressão pior, e o x264 gasta
+# bem menos CPU — CPU que o Liquidsoap precisa (ver somdomato-tiktok.service).
+#
 # Sem `exec`: o laço de "tocando agora" roda em background e o systemd mata
 # o cgroup inteiro ao parar a unit.
 ffmpeg -hide_banner -loglevel warning -nostdin \
@@ -81,7 +85,7 @@ ffmpeg -hide_banner -loglevel warning -nostdin \
   -i "$ICECAST/$MOUNT" \
   -filter_complex "$FILTER" \
   -map "[v]" -map 0:a \
-  -c:v libx264 -preset veryfast -profile:v main -pix_fmt yuv420p \
+  -c:v libx264 -preset superfast -profile:v main -pix_fmt yuv420p \
   -r 30 -g 60 -keyint_min 60 -sc_threshold 0 \
   -b:v 2000k -maxrate 2000k -bufsize 4000k \
   -c:a aac -b:a 128k -ar 44100 -ac 2 \

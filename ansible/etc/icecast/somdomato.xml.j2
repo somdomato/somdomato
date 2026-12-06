@@ -6,12 +6,20 @@
     <limits>
         <clients>5000</clients>
         <sources>10</sources>
-        <queue-size>102400</queue-size>
+        <!-- Quanto um ouvinte pode ficar atrás da fonte antes de o Icecast
+             derrubá-lo ("fallen too far behind"). 100 KB (~6s a 128 kbps)
+             desconectava quem tinha qualquer oscilação de rede (4G, Wi-Fi
+             fraco), e o player só voltava após a reconexão — a "travada".
+             512 KB (~32s) é o default do Icecast. -->
+        <queue-size>524288</queue-size>
         <client-timeout>30</client-timeout>
         <header-timeout>15</header-timeout>
         <source-timeout>10</source-timeout>
         <burst-on-connect>1</burst-on-connect>
-        <burst-size>65536</burst-size>
+        <!-- Rajada enviada ao conectar (~8s a 128 kbps): enche o buffer do
+             navegador logo de início, dando folga para absorver oscilações.
+             Precisa ser menor que queue-size. -->
+        <burst-size>131072</burst-size>
     </limits>
 
     <authentication>
@@ -76,7 +84,10 @@
     <logging>
         <accesslog>access.log</accesslog>
         <errorlog>error.log</errorlog>
-        <loglevel>1</loglevel>
+        <!-- 2 (warn): registra "has fallen too far behind, removing" quando
+             um ouvinte é derrubado por ficar para trás — com 1 (só erros)
+             essas quedas não deixavam rastro no error.log. -->
+        <loglevel>2</loglevel>
         <logsize>10000</logsize>
     </logging>
 
