@@ -7,6 +7,16 @@
 # proxy do air em :3000; ver .air.toml) em vez de um hostname de serviço.
 settings.init.allow_root := true
 
+# Filas do agendador: por padrão (fast_queues=0) as tarefas "rápidas" e as
+# bloqueantes dividem as mesmas 5 filas genéricas. Os http.get de cada
+# request.dynamic (até 10s cada) e as notificações de início (até 5
+# tentativas de 10s) ocupavam essas filas quando a API ficava lenta ou
+# reiniciava no deploy, e a resolução da próxima faixa esperava atrás delas:
+# a faixa acabava sem sucessora pronta e a rádio caía no silêncio do mksafe
+# — a "travada". Com filas dedicadas às tarefas rápidas, o que é bloqueante
+# vai em thread.run(fast=false), com prioridade abaixo das resoluções.
+settings.scheduler.fast_queues := 2
+
 api_base = "http://host.containers.internal:3001"
 internal_token = environment.get("RADIO_INTERNAL_TOKEN")
 
@@ -82,13 +92,13 @@ def notify_started(genre, m) =
       resp = http.post(timeout=10., data="", headers=[("X-Internal-Token", internal_token)], api_url)
       if resp.status_code != 200 then
         if n < 5 then
-          thread.run(delay=2., fun () -> attempt(n + 1))
+          thread.run(fast=false, delay=2., fun () -> attempt(n + 1))
         else
           log("[#{genre}] Falha ao notificar início de songId=#{song_id}: HTTP #{resp.status_code}")
         end
       end
     end
-    thread.run(fun () -> attempt(1))
+    thread.run(fast=false, fun () -> attempt(1))
   end
 end
 
@@ -110,14 +120,22 @@ queue = request.queue(id="manual_queue")
 # e busca uma nova em /internal/music ANTES de pular — usado pelo "Tocar" do
 # admin, que acabou de colocar a música escolhida na cabeça da fila. Sem
 # isso, o skip tocaria a faixa pré-carregada, não a escolhida.
+#
+# Roda fora do handler HTTP (thread.run): s.fetch() faz o http.get na API e
+# resolve a faixa — segundos, às vezes — e o handler roda nas filas do
+# harbor, as mesmas que alimentam o input "aovivo". Respondemos 200 logo e
+# o skip acontece assim que a nova faixa estiver pronta.
 def skip_source(s, flush) =
-  if flush then
-    old = s.queue()
-    s.set_queue([])
-    list.iter(request.destroy, old)
-    ignore(s.fetch())
+  def run() =
+    if flush then
+      old = s.queue()
+      s.set_queue([])
+      list.iter(request.destroy, old)
+      ignore(s.fetch())
+    end
+    s.skip()
   end
-  s.skip()
+  thread.run(fast=false, run)
 end
 
 def skip_genre(genre, flush) =

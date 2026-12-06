@@ -1,7 +1,7 @@
 [Unit]
 Description=Liquidsoap - Som do Mato
-After=network.target icecast2-somdomato.service somdomato-api.service
-Requires=icecast2-somdomato.service
+After=network.target somdomato-icecast.service somdomato-api.service
+Requires=somdomato-icecast.service
 # Wants (não Requires) na API: com Requires, `systemctl restart somdomato-api`
 # (feito a cada deploy) propaga o restart para este serviço, derrubando as
 # streams e re-sorteando faixas em todas as rádios. Com Wants o Liquidsoap

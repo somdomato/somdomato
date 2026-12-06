@@ -427,16 +427,18 @@
     # =========================================================================
     # SYSTEMD — API Go, Icecast, Liquidsoap
     # =========================================================================
-    # Units legadas (pré-Ansible, nomes antigos) apontavam para os mesmos
-    # arquivos de config e ficavam disputando as mesmas portas com as units
-    # atuais (icecast2-somdomato/liquidsoap-somdomato) — a que perdia a
-    # corrida ficava em crash-loop permanente. Ver incidente 2026-08-13.
-    - name: Parar e desabilitar units legadas (nomes antigos, pré-Ansible)
+    # Units com nomes antigos apontam para os mesmos arquivos de config e
+    # disputariam as mesmas portas com as units atuais
+    # (somdomato-icecast/somdomato-liquidsoap) — a que perdesse a corrida
+    # ficaria em crash-loop permanente (ver incidente 2026-08-13). Os nomes
+    # icecast2-somdomato/liquidsoap-somdomato foram usados até 2026-12; os
+    # atuais seguem o padrão somdomato-* das demais units.
+    - name: Parar e desabilitar units legadas (nomes antigos)
       ansible.builtin.systemd:
         name: "{{ item }}"
         state: stopped
         enabled: false
-      loop: [somdomato-icecast.service, somdomato-liquidsoap.service]
+      loop: [icecast2-somdomato.service, liquidsoap-somdomato.service]
       failed_when: false
       tags: [systemd]
 
@@ -444,7 +446,7 @@
       ansible.builtin.file:
         path: "/etc/systemd/system/{{ item }}"
         state: absent
-      loop: [somdomato-icecast.service, somdomato-liquidsoap.service]
+      loop: [icecast2-somdomato.service, liquidsoap-somdomato.service]
       notify: Reload systemd
       tags: [systemd]
 
@@ -461,7 +463,7 @@
         src: "etc/systemd/system/{{ item }}"
         dest: "/etc/systemd/system/{{ item }}"
         mode: "0644"
-      loop: [icecast2-somdomato.service, liquidsoap-somdomato.service]
+      loop: [somdomato-icecast.service, somdomato-liquidsoap.service]
       notify: Reload systemd
       tags: [systemd]
 
@@ -471,7 +473,7 @@
         enabled: true
         state: started
         daemon_reload: true
-      loop: [icecast2-somdomato.service, liquidsoap-somdomato.service]
+      loop: [somdomato-icecast.service, somdomato-liquidsoap.service]
       # somdomato-api.service só é iniciado depois que o primeiro binário
       # existir em {{ app_dir }}/bin — ver scripts/deploy.sh.
       tags: [systemd]
@@ -595,10 +597,10 @@
       ansible.builtin.systemd: { name: nginx, state: reloaded }
 
     - name: Restart Icecast
-      ansible.builtin.systemd: { name: icecast2-somdomato, state: restarted }
+      ansible.builtin.systemd: { name: somdomato-icecast, state: restarted }
 
     - name: Restart Liquidsoap
-      ansible.builtin.systemd: { name: liquidsoap-somdomato, state: restarted }
+      ansible.builtin.systemd: { name: somdomato-liquidsoap, state: restarted }
 
     - name: Restart API Go
       ansible.builtin.systemd: { name: somdomato-api, state: restarted }

@@ -81,14 +81,23 @@ func resolveStatsRange(ctx context.Context, app *App, f admintpl.StatsFilter) mo
 }
 
 // parallel roda as cargas independentes do painel ao mesmo tempo.
+// statsMaxConcurrent limita quantas consultas do painel rodam ao mesmo
+// tempo. A VPS tem um único núcleo, dividido com o Liquidsoap: disparar as
+// ~15 agregações de uma vez (cada uma de 0,5–1s de CPU sobre
+// stream_listener_samples) saturava a máquina por ~7s, e as cinco rádios
+// logavam "We must catchup" juntas — a stream travava para os ouvintes
+// sempre que alguém abria /admin/estatisticas.
+const statsMaxConcurrent = 2
+
 func parallel(fns ...func()) {
 	var wg sync.WaitGroup
+	sem := make(chan struct{}, statsMaxConcurrent)
 	for _, fn := range fns {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
 			fn()
-		}()
+		})
 	}
 	wg.Wait()
 }

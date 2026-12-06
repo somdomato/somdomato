@@ -10,7 +10,7 @@ ExecStart=/usr/bin/icecast2 -n -c /etc/icecast2/somdomato.xml
 Restart=on-failure
 RestartSec=3
 # Distribui o áudio do Liquidsoap aos ouvintes: mesma prioridade alta que
-# ele (ver liquidsoap-somdomato.service), acima do ffmpeg do TikTok.
+# ele (ver somdomato-liquidsoap.service), acima do ffmpeg do TikTok.
 CPUWeight=1000
 Nice=-5
 
