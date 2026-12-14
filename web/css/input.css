@@ -2242,3 +2242,16 @@ html.pl-has-dock #pl-toast.pl-toast { bottom: calc(5.75rem + env(safe-area-inset
   .pl-tab-eq > span,
   .pl-row .pv-eq > span { animation: none !important; }
 }
+
+/* iOS Safari amplia a página ao focar um campo com font-size < 16px
+   (ex.: a busca dos modais de pedidos/envios, que usa text-sm) e não
+   desfaz o zoom ao sair, quebrando o layout. Em telas de toque, força
+   16px em todo campo de texto. Fica fora de @layer de propósito: CSS sem
+   camada vence os utilitários do Tailwind (text-sm, text-xs). */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="button"], [type="submit"], [type="reset"], [type="color"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
