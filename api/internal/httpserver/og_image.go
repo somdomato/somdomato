@@ -28,6 +28,9 @@ const (
 	ogImageSize    = 600
 	ogImageQuality = 85
 	ogCacheMax     = 256
+	// ogImageExt é acrescentado ao caminho da capa em og:image
+	// (/og/covers/x.webp.jpg) para a extensão bater com o JPEG devolvido.
+	ogImageExt = ".jpg"
 )
 
 type ogCacheEntry struct {
@@ -52,9 +55,8 @@ func handleOGCover(app *App) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		file := filepath.Join(coversDir(app.Cfg), filepath.FromSlash(rel))
-		info, err := os.Stat(file)
-		if err != nil || info.IsDir() {
+		file, info, err := ogCoverFile(coversDir(app.Cfg), rel)
+		if err != nil {
 			http.Redirect(w, r, "/static/images/logotipo-og.png", http.StatusTemporaryRedirect)
 			return
 		}
@@ -75,6 +77,28 @@ func handleOGCover(app *App) http.HandlerFunc {
 			_, _ = w.Write(data)
 		}
 	}
+}
+
+// ogCoverFile acha a capa de origem: primeiro sem o sufixo ogImageExt
+// (/og/covers/x.webp.jpg -> x.webp), depois o caminho inteiro (URLs antigas,
+// sem sufixo, que crawlers ainda guardam).
+func ogCoverFile(dir, rel string) (string, os.FileInfo, error) {
+	candidates := []string{rel}
+	if base, ok := strings.CutSuffix(rel, ogImageExt); ok && path.Ext(base) != "" {
+		candidates = []string{base, rel}
+	}
+	var lastErr error = os.ErrNotExist
+	for _, c := range candidates {
+		file := filepath.Join(dir, filepath.FromSlash(c))
+		info, err := os.Stat(file)
+		if err == nil && !info.IsDir() {
+			return file, info, nil
+		}
+		if err != nil {
+			lastErr = err
+		}
+	}
+	return "", nil, lastErr
 }
 
 // ogCoverJPEG converte (com cache em memória, invalidado quando o arquivo

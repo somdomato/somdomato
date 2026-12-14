@@ -38,18 +38,22 @@ func TestHandleOGCover(t *testing.T) {
 	}
 	h := handleOGCover(&App{Cfg: &config.Config{CoversDir: dir}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/og/covers/artistas/clayton-e-romario/cover.png", nil))
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
-		t.Fatalf("status %d content-type %q", rec.Code, rec.Header().Get("Content-Type"))
+	// Com o sufixo .jpg (URL atual) e sem ele (URLs antigas em cache).
+	for _, p := range []string{"/og/covers/artistas/clayton-e-romario/cover.png.jpg", "/og/covers/artistas/clayton-e-romario/cover.png"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
+			t.Fatalf("%s: status %d content-type %q", p, rec.Code, rec.Header().Get("Content-Type"))
+		}
+		img, err := jpeg.Decode(rec.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := img.Bounds(); b.Dx() != ogImageSize || b.Dy() != ogImageSize {
+			t.Fatalf("tamanho %v, quero %dx%d", b, ogImageSize, ogImageSize)
+		}
 	}
-	img, err := jpeg.Decode(rec.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if b := img.Bounds(); b.Dx() != ogImageSize || b.Dy() != ogImageSize {
-		t.Fatalf("tamanho %v, quero %dx%d", b, ogImageSize, ogImageSize)
-	}
+	var rec *httptest.ResponseRecorder
 
 	for _, p := range []string{"/og/covers/sumiu.jpg", "/og/covers/../../etc/passwd"} {
 		rec = httptest.NewRecorder()

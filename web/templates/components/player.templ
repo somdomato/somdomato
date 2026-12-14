@@ -163,6 +163,10 @@ type PlayerData struct {
 	Genre        config.Genre
 	StreamURL    string
 	Now          NowPlaying
+	// Shared, quando definido, é a música apontada pelo link compartilhado
+	// (/?musica=<id>): as tags OpenGraph descrevem ela em vez da faixa
+	// tocando agora — o player continua mostrando o que está no ar.
+	Shared       *NowPlaying
 	GenreOptions []GenreOption
 	Listeners    ListenerStats
 }

@@ -83,12 +83,34 @@ func handleHome(app *App) http.HandlerFunc {
 			app.Log.Error("lendo configuração da home", "error", err)
 		}
 
+		player := buildPlayerData(ctx, app, genre)
+		player.Shared = sharedSong(ctx, app, r, genre)
+
 		render(w, pages.Home(pages.HomeData{
-			Player: buildPlayerData(ctx, app, genre), Last: last, Next: next, Top10: top10, IsAdmin: isAdminRequest(app, r),
+			Player: player, Last: last, Next: next, Top10: top10, IsAdmin: isAdminRequest(app, r),
 			Banners: buildBannerSlider(ctx, app, display), ChatEnabled: display.ChatEnabled,
 			ChatURL: display.ChatClient.URL(), ChatOpenDefault: display.ChatOpenDefault,
 		}))
 	}
+}
+
+// sharedSong resolve o ?musica=<id> do link compartilhado (ver share.js)
+// para as tags OpenGraph descreverem aquela música, com a mesma capa que o
+// player mostraria (a do artista, senão a da faixa). nil se ausente/inválido.
+func sharedSong(ctx context.Context, app *App, r *http.Request, genre config.Genre) *components.NowPlaying {
+	id, err := strconv.ParseInt(r.URL.Query().Get("musica"), 10, 64)
+	if err != nil || id <= 0 {
+		return nil
+	}
+	song, err := app.Songs.GetByID(ctx, id)
+	if err != nil || song == nil {
+		return nil
+	}
+	coverPath, _ := resolveArtistCover(ctx, app, song.Artist, song.Cover)
+	if coverPath == "" {
+		coverPath = cover.DefaultCover
+	}
+	return &components.NowPlaying{ID: song.ID, Title: song.Title, Artist: song.Artist, Cover: coverPath, Genre: string(genre)}
 }
 
 // buildBannerSlider monta o slider da home — vazio (não renderiza nada)
@@ -193,7 +215,7 @@ func handleNowPlayingAPI(app *App) http.HandlerFunc {
 
 		if queueEntries, err := app.Queue.GetQueue(ctx, string(genre)); err == nil && len(queueEntries) > 0 {
 			head := queueEntries[0]
-			resp.Next = &songJSON{Title: head.Title, Artist: head.Artist, Cover: head.Cover}
+			resp.Next = &songJSON{ID: head.SongID, Title: head.Title, Artist: head.Artist, Cover: head.Cover}
 		}
 
 		writeJSON(w, http.StatusOK, resp)

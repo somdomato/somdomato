@@ -56,6 +56,34 @@ func isOGCover(coverPath string) bool {
 	return strings.HasPrefix(coverPath, "/covers/")
 }
 
+// shareURL é a URL compartilhada de uma música da rádio: a URL canônica
+// da stream com ?musica=<id>. Cada música ganha uma URL própria porque o
+// WhatsApp guarda a prévia por URL — com a raiz fixa, ele reaproveitava a
+// prévia da primeira vez (às vezes vazia, sem capa) para sempre.
+func shareURL(genre string, songID int64) string {
+	u := canonicalURL(genre)
+	if songID == 0 {
+		return u
+	}
+	sep := "?"
+	if strings.Contains(u, "?") {
+		sep = "&"
+	}
+	return u + sep + "musica=" + strconv.FormatInt(songID, 10)
+}
+
+// ogTrack é a faixa descrita pelas tags OpenGraph: a do link compartilhado
+// (?musica=), se houver, senão a que está tocando.
+func ogTrack(player *components.PlayerData) components.NowPlaying {
+	if player.Shared != nil {
+		return *player.Shared
+	}
+	return player.Now
+}
+
+// ogImageExt replica httpserver.ogImageExt (ver og_image.go).
+const ogImageExt = ".jpg"
+
 // ogImageURL resolve a URL de og:image a partir de uma capa.
 // Crawlers de OpenGraph (WhatsApp, Facebook, X) não renderizam SVG como
 // imagem de prévia — por isso o logotipo padrão (cover.DefaultCover, um
@@ -68,7 +96,9 @@ func ogImageURL(coverPath string) string {
 		return web.SiteURL + "/static/images/logotipo-og.png"
 	}
 	if isOGCover(coverPath) {
-		return absoluteAssetURL("/og" + coverPath)
+		// Sufixo .jpg: o conversor sempre devolve JPEG, e alguns crawlers
+		// descartam og:image cuja extensão (.webp) não bate com o tipo.
+		return absoluteAssetURL("/og" + coverPath + ogImageExt)
 	}
 	return absoluteAssetURL(coverPath)
 }
@@ -78,17 +108,18 @@ func ogImageURL(coverPath string) string {
 // link ao compartilhar via WhatsApp/X/Facebook.
 templ ogMeta(player *components.PlayerData) {
 	if player != nil {
+		{{ t := ogTrack(player) }}
 		<meta property="og:type" content="music.radio_station"/>
 		<meta property="og:site_name" content="Som do Mato"/>
-		<meta property="og:title" content={ player.Now.Title + " – " + player.Now.Artist }/>
-		<meta property="og:description" content={ "Tocando agora na rádio " + player.Genre.Label() + " da Som do Mato" }/>
-		<meta property="og:url" content={ canonicalURL(string(player.Genre)) }/>
+		<meta property="og:title" content={ t.Title + " – " + t.Artist }/>
+		<meta property="og:description" content={ ogDescription(player) }/>
+		<meta property="og:url" content={ ogURL(player) }/>
 		<meta property="og:locale" content="pt_BR"/>
-		@ogImageTags(player.Now.Cover, player.Now.Title+" – "+player.Now.Artist)
+		@ogImageTags(t.Cover, t.Title+" – "+t.Artist)
 		<meta name="twitter:card" content="summary_large_image"/>
-		<meta name="twitter:title" content={ player.Now.Title + " – " + player.Now.Artist }/>
-		<meta name="twitter:description" content={ "Tocando agora na rádio " + player.Genre.Label() + " da Som do Mato" }/>
-		<meta name="twitter:image" content={ ogImageURL(player.Now.Cover) }/>
+		<meta name="twitter:title" content={ t.Title + " – " + t.Artist }/>
+		<meta name="twitter:description" content={ ogDescription(player) }/>
+		<meta name="twitter:image" content={ ogImageURL(t.Cover) }/>
 	} else {
 		<meta property="og:type" content="website"/>
 		<meta property="og:site_name" content="Som do Mato"/>
@@ -98,6 +129,24 @@ templ ogMeta(player *components.PlayerData) {
 		<meta property="og:image" content={ web.SiteURL + "/static/images/logotipo-og.png" }/>
 		<meta name="twitter:card" content="summary_large_image"/>
 	}
+}
+
+// ogURL precisa ser idêntica ao link compartilhado: o Facebook (e o
+// WhatsApp) refazem a busca em og:url quando ela difere da URL original.
+func ogURL(player *components.PlayerData) string {
+	if player.Shared != nil {
+		return shareURL(string(player.Genre), player.Shared.ID)
+	}
+	return canonicalURL(string(player.Genre))
+}
+
+// ogDescription: o link compartilhado pode ser da próxima faixa, por isso
+// não diz "tocando agora" quando descreve a música de ?musica=.
+func ogDescription(player *components.PlayerData) string {
+	if player.Shared != nil {
+		return "Ouça na rádio " + player.Genre.Label() + " da Som do Mato"
+	}
+	return "Tocando agora na rádio " + player.Genre.Label() + " da Som do Mato"
 }
 
 // PageMeta sobrescreve as tags OpenGraph/Twitter Card padrão (que descrevem

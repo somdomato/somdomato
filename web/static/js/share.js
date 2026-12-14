@@ -35,12 +35,16 @@ document.querySelectorAll("[data-share]").forEach((root) => {
 	const radioName = () => playerRoot?.dataset.radioName || "Som do Mato";
 
 	// A stream "geral" é a raiz do site — só as demais levam ?genre= na URL
-	// compartilhada (mesma regra do og:url gerado no servidor, ver layout.templ).
-	const shareURL = () => {
-		const g = genre();
-		if (g === "geral") return new URL("/", window.location.origin).toString();
+	// compartilhada (mesma regra do og:url gerado no servidor, ver
+	// shareURL em layout.templ). ?musica=<id> dá a cada faixa uma URL
+	// própria: o WhatsApp guarda a prévia por URL, e com a raiz fixa
+	// reaproveitava sempre a da primeira vez (às vezes sem capa). O servidor
+	// usa o id para montar título e capa da prévia daquela música.
+	const shareURL = (track) => {
 		const url = new URL("/", window.location.origin);
-		url.searchParams.set("genre", g);
+		const g = genre();
+		if (g !== "geral") url.searchParams.set("genre", g);
+		if (track?.id) url.searchParams.set("musica", String(track.id));
 		return url.toString();
 	};
 
@@ -73,7 +77,7 @@ document.querySelectorAll("[data-share]").forEach((root) => {
 
 	const applyShareTargets = (now, next) => {
 		const track = pickedTrack(now, next);
-		const url = shareURL();
+		const url = shareURL(track);
 		const text = buildShareText(track, track === next);
 		const fullMessage = `${text}\n${url}`;
 
