@@ -16,6 +16,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/deezerdl"
 	"github.com/somdomato/somdomato/api/internal/groqeval"
 	"github.com/somdomato/somdomato/api/internal/jingles"
+	"github.com/somdomato/somdomato/api/internal/listeners"
 	"github.com/somdomato/somdomato/api/internal/lyrics"
 	"github.com/somdomato/somdomato/api/internal/musicinfo"
 	"github.com/somdomato/somdomato/api/internal/protections"
@@ -26,6 +27,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/sse"
 	"github.com/somdomato/somdomato/api/internal/uploads"
 	"github.com/somdomato/somdomato/web"
+	"github.com/somdomato/somdomato/web/templates"
 	"github.com/somdomato/somdomato/web/templates/pages"
 )
 
@@ -76,10 +78,18 @@ type App struct {
 	// Lyrics lê as letras das músicas — preparação, ainda não há como
 	// gravá-las (ver internal/lyrics).
 	Lyrics *lyrics.Store
+
+	// Listeners guarda os ouvintes de cada rádio e os recordes de
+	// audiência mostrados no player (alimentado pelo polling do Icecast).
+	Listeners *listeners.Tracker
 }
 
 func NewRouter(app *App) http.Handler {
 	mux := http.NewServeMux()
+
+	if app.Analytics != nil {
+		templates.SetTotalClicksSource(app.Analytics.TotalClicks)
+	}
 
 	registerInternalRadioRoutes(mux, app)
 	registerFileRoutes(mux, app)

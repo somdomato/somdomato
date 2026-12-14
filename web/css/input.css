@@ -2255,3 +2255,73 @@ html.pl-has-dock #pl-toast.pl-toast { bottom: calc(5.75rem + env(safe-area-inset
     font-size: 16px;
   }
 }
+
+/* Barra de carregamento no topo (estilo YouTube) — ver
+   static/js/page-loader.js. Fica em <html>, fora do <body> trocado pelo
+   hx-boost; a largura anima por scaleX (barato, sem reflow). */
+.page-loader {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 2147483647;
+  height: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease 150ms;
+}
+.page-loader.is-active {
+  opacity: 1;
+  transition: none;
+}
+.page-loader.is-done {
+  opacity: 0;
+  transition: opacity 300ms ease 150ms;
+}
+.page-loader-bar {
+  position: relative;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--color-brand-600), var(--color-brand-400) 60%, var(--color-brand-300));
+  box-shadow: 0 0 8px color-mix(in oklch, var(--color-brand-400) 70%, transparent);
+  transition: transform 250ms ease-out;
+}
+/* Brilho na ponta da barra, como no YouTube. */
+.page-loader-glow {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 100px;
+  height: 100%;
+  box-shadow: 0 0 10px var(--color-brand-400), 0 0 5px var(--color-brand-300);
+  opacity: 0.9;
+  transform: rotate(3deg) translate(0, -3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-loader-bar { transition: none; }
+}
+
+/* Painel de ouvintes do player (components.ListenersBadge): popover nativo
+   centralizado, como o de compartilhar (ver [data-share-popover]). */
+[data-listeners-popover] {
+  margin: auto;
+  animation: share-pop 150ms ease-out;
+}
+
+/* "Pulo" sutil quando um número de ouvintes muda (static/js/listeners.js). */
+/* Em @layer components: utilitários como "hidden" precisam vencer. */
+@layer components {
+  .listeners-num {
+    display: inline-block;
+  }
+}
+.listeners-bump {
+  animation: listeners-bump 600ms ease-out;
+}
+@keyframes listeners-bump {
+  0% { transform: translateY(0); color: inherit; }
+  30% { transform: translateY(-2px); color: var(--color-brand-300); }
+  100% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .listeners-bump { animation: none; }
+}

@@ -1,6 +1,7 @@
 package components
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -163,6 +164,52 @@ type PlayerData struct {
 	StreamURL    string
 	Now          NowPlaying
 	GenreOptions []GenreOption
+	Listeners    ListenerStats
+}
+
+// GenreListeners é o "agora" e o recorde de ouvintes de uma rádio.
+type GenreListeners struct {
+	Now  int `json:"now"`
+	Peak int `json:"peak"`
+}
+
+// ListenerStats é o estado inicial do indicador de ouvintes do player — o
+// mesmo formato do evento SSE "listeners-update" (internal/listeners), que
+// static/js/listeners.js aplica a cada 10s.
+type ListenerStats struct {
+	Genres    map[config.Genre]GenreListeners `json:"genres"`
+	Total     int                             `json:"total"`
+	TotalPeak int                             `json:"totalPeak"`
+}
+
+func (l ListenerStats) Genre(g config.Genre) GenreListeners {
+	return l.Genres[g]
+}
+
+// JSON serializa o estado para data-listeners-state.
+func (l ListenerStats) JSON() string {
+	b, err := json.Marshal(l)
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
+}
+
+// listenerBarPct é a largura da barra de uma rádio no painel de ouvintes:
+// proporcional à rádio mais ouvida agora (a mais cheia ocupa 100%).
+func listenerBarPct(l ListenerStats, g config.Genre) string {
+	top := 0
+	for _, c := range l.Genres {
+		top = max(top, c.Now)
+	}
+	if top == 0 {
+		return "width: 0%"
+	}
+	return fmt.Sprintf("width: %d%%", l.Genre(g).Now*100/top)
+}
+
+func fmtCount(n int) string {
+	return FormatThousands(int64(n))
 }
 
 // GenreOption é uma entrada do seletor de rádio: a URL de stream de cada
@@ -289,8 +336,120 @@ templ PlayerBar(data PlayerData) {
 
 		<div class="hidden h-6 w-px shrink-0 bg-white/10 sm:block" aria-hidden="true"></div>
 
-		<div class="order-last w-full sm:order-none sm:w-auto">
-			@GenreSwitcher(data.Genre, data.GenreOptions)
+		// No celular o seletor de rádio ocupa a linha de baixo inteira e o
+		// indicador de ouvintes vai ao lado dele; do sm em diante os dois
+		// entram na mesma faixa do player.
+		<div class="order-last flex w-full items-stretch gap-2 sm:order-none sm:w-auto">
+			@ListenersBadge(data)
+			<div class="min-w-0 flex-1 sm:flex-none">
+				@GenreSwitcher(data.Genre, data.GenreOptions)
+			</div>
+		</div>
+	</div>
+}
+
+templ headphonesIcon(class string) {
+	<svg class={ class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path>
+	</svg>
+}
+
+// ListenersBadge mostra quantas pessoas ouvem a rádio selecionada agora e o
+// recorde dela; o clique abre um painel com todas as rádios e o total. Os
+// números vêm renderizados do servidor e são atualizados pelo evento SSE
+// "listeners-update" (a cada 10s) e pela troca de rádio — ver
+// static/js/listeners.js, que lê data-listeners-state como estado inicial.
+//
+// Do sm ao lg a faixa do player fica apertada: o selo mostra só o número
+// (o pico continua no painel); fora disso mostra rótulo + agora + pico.
+templ ListenersBadge(data PlayerData) {
+	<div class="relative shrink-0" data-listeners data-listeners-state={ data.Listeners.JSON() }>
+		<span hidden data-listeners-feed sse-swap="listeners-update"></span>
+		<button
+			type="button"
+			popovertarget="listeners-popover"
+			data-listeners-trigger
+			aria-label={ fmt.Sprintf("%s ouvindo agora, pico de %s. Ver ouvintes de todas as rádios", fmtCount(data.Listeners.Genre(data.Genre).Now), fmtCount(data.Listeners.Genre(data.Genre).Peak)) }
+			title="Ouvintes agora e pico desta rádio"
+			class="group flex h-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] py-1.5 pl-1.5 pr-3 text-left shadow-sm transition hover:border-brand-500/40 hover:bg-white/[0.07] focus-visible:border-brand-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/30 active:scale-[0.98] sm:max-lg:pr-2.5"
+		>
+			<span class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 text-brand-300 ring-1 ring-brand-500/25">
+				@headphonesIcon("h-4 w-4")
+				<span class="absolute -right-0.5 -top-0.5 flex h-2 w-2" aria-hidden="true">
+					<span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-60"></span>
+					<span class="relative inline-flex h-2 w-2 rounded-full bg-brand-400 ring-2 ring-surface-raised"></span>
+				</span>
+			</span>
+			<span class="min-w-0 leading-tight sm:max-lg:hidden">
+				<span class="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">Ouvintes</span>
+				<span class="flex items-baseline gap-1.5 whitespace-nowrap">
+					<span data-listeners-now class="listeners-num text-sm font-semibold tabular-nums text-neutral-50">{ fmtCount(data.Listeners.Genre(data.Genre).Now) }</span>
+					<span class="text-[11px] text-neutral-500">
+						pico <span data-listeners-peak class="listeners-num font-semibold tabular-nums text-neutral-300">{ fmtCount(data.Listeners.Genre(data.Genre).Peak) }</span>
+					</span>
+				</span>
+			</span>
+			<span data-listeners-now class="listeners-num hidden text-sm font-semibold tabular-nums text-neutral-50 sm:max-lg:block">{ fmtCount(data.Listeners.Genre(data.Genre).Now) }</span>
+		</button>
+
+		<div
+			id="listeners-popover"
+			popover
+			data-listeners-popover
+			class="w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-white/10 bg-surface-raised p-4 text-neutral-100 shadow-2xl shadow-black/40 backdrop:bg-black/40"
+		>
+			<div class="mb-4 flex items-center justify-between gap-2">
+				<h2 class="flex items-center gap-2 text-sm font-semibold">
+					<span class="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+						<span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-60"></span>
+						<span class="relative inline-flex h-2 w-2 rounded-full bg-brand-400"></span>
+					</span>
+					Ouvintes ao vivo
+				</h2>
+				<button type="button" popovertarget="listeners-popover" popovertargetaction="hide" aria-label="Fechar" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-neutral-200">
+					<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M18 6 6 18M6 6l12 12"></path>
+					</svg>
+				</button>
+			</div>
+
+			<div class="mb-4 grid grid-cols-2 gap-2">
+				<div class="rounded-xl bg-gradient-to-br from-brand-500/20 to-brand-500/[0.04] p-3 ring-1 ring-brand-500/25">
+					<p class="text-[10px] font-bold uppercase tracking-wider text-brand-300">Todas as rádios</p>
+					<p data-listeners-total class="listeners-num mt-1 text-2xl font-bold tabular-nums text-neutral-50">{ fmtCount(data.Listeners.Total) }</p>
+					<p class="text-[11px] text-neutral-400">ouvindo agora</p>
+				</div>
+				<div class="rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
+					<p class="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Pico total</p>
+					<p data-listeners-total-peak class="listeners-num mt-1 text-2xl font-bold tabular-nums text-neutral-50">{ fmtCount(data.Listeners.TotalPeak) }</p>
+					<p class="text-[11px] text-neutral-400">recorde simultâneo</p>
+				</div>
+			</div>
+
+			<ul class="space-y-1">
+				for _, opt := range data.GenreOptions {
+					<li
+						data-listeners-row={ string(opt.Genre) }
+						aria-current={ boolAttr(opt.Genre == data.Genre) }
+						class="rounded-xl px-2.5 py-2 transition-colors aria-[current=true]:bg-brand-500/[0.10] aria-[current=true]:ring-1 aria-[current=true]:ring-brand-500/25"
+					>
+						<div class="flex items-baseline justify-between gap-3">
+							<span class="flex min-w-0 items-center gap-2 truncate text-sm font-semibold">
+								{ opt.Genre.Label() }
+								<span data-listeners-row-current class={ "rounded-full bg-brand-500/20 px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-brand-300", templ.KV("hidden", opt.Genre != data.Genre) }>Você</span>
+							</span>
+							<span class="shrink-0 whitespace-nowrap text-xs text-neutral-500">
+								<b data-listeners-row-now class="listeners-num text-sm font-semibold tabular-nums text-neutral-100">{ fmtCount(data.Listeners.Genre(opt.Genre).Now) }</b>
+								<span class="mx-1 text-neutral-600">·</span>
+								pico <span data-listeners-row-peak class="listeners-num tabular-nums text-neutral-300">{ fmtCount(data.Listeners.Genre(opt.Genre).Peak) }</span>
+							</span>
+						</div>
+						<div class="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+							<div data-listeners-row-bar class="h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400 transition-[width] duration-700 ease-out" style={ listenerBarPct(data.Listeners, opt.Genre) }></div>
+						</div>
+					</li>
+				}
+			</ul>
 		</div>
 	</div>
 }
@@ -530,6 +689,10 @@ templ GenreSwitcher(active config.Genre, options []GenreOption) {
 					<span class="min-w-0 flex-1 leading-tight">
 						<span class="block truncate text-sm font-semibold">{ opt.Genre.Label() }</span>
 						<span class="block truncate text-xs text-neutral-500">{ genreTagline(opt.Genre) }</span>
+					</span>
+					<span class="flex shrink-0 items-center gap-1 text-xs tabular-nums text-neutral-500" title="Ouvindo agora">
+						@headphonesIcon("h-3 w-3")
+						<span data-listeners-option-now={ string(opt.Genre) }>–</span>
 					</span>
 					<svg class="h-4 w-4 shrink-0 text-brand-400 opacity-0 transition group-aria-selected/opt:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<path d="M20 6 9 17l-5-5"></path>

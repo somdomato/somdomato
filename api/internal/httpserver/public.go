@@ -141,7 +141,26 @@ func buildPlayerData(ctx context.Context, app *App, genre config.Genre) componen
 		options = append(options, components.GenreOption{Genre: g, StreamURL: app.Cfg.StreamURL(g)})
 	}
 
-	return components.PlayerData{Genre: genre, StreamURL: app.Cfg.StreamURL(genre), Now: now, GenreOptions: options}
+	return components.PlayerData{
+		Genre: genre, StreamURL: app.Cfg.StreamURL(genre), Now: now, GenreOptions: options,
+		Listeners: playerListenerStats(app),
+	}
+}
+
+// playerListenerStats converte o estado do rastreador de ouvintes para o
+// formato do template (web/ não pode importar api/internal).
+func playerListenerStats(app *App) components.ListenerStats {
+	out := components.ListenerStats{Genres: map[config.Genre]components.GenreListeners{}}
+	if app.Listeners == nil {
+		return out
+	}
+	snap := app.Listeners.Current()
+	for _, g := range config.AllGenres {
+		c := snap.Genre(g)
+		out.Genres[g] = components.GenreListeners{Now: c.Now, Peak: c.Peak}
+	}
+	out.Total, out.TotalPeak = snap.Total, snap.TotalPeak
+	return out
 }
 
 // handleNowPlayingAPI expõe a música atual e a próxima da fila em JSON —

@@ -24,6 +24,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/httpserver"
 	"github.com/somdomato/somdomato/api/internal/icecastclient"
 	"github.com/somdomato/somdomato/api/internal/jingles"
+	"github.com/somdomato/somdomato/api/internal/listeners"
 	"github.com/somdomato/somdomato/api/internal/lyrics"
 	"github.com/somdomato/somdomato/api/internal/musicinfo"
 	"github.com/somdomato/somdomato/api/internal/protections"
@@ -67,6 +68,7 @@ func main() {
 	songsStore := songs.NewStore(pool)
 	uploadsStore := uploads.NewStore(pool)
 	analyticsStore := analytics.NewStore(pool)
+	listenerTracker := listeners.NewTracker()
 	settingsStore := settings.NewStore(pool)
 	artistCoverStore := artistcover.NewStore(pool)
 	artistCoverResolver := artistcover.NewResolver(cfg, artistCoverStore, songsStore.ListTitlesByArtist, log)
@@ -102,7 +104,20 @@ func main() {
 		Banners:             banners.NewStore(pool),
 		MusicInfo:           musicinfo.New(pool, artistCoverResolver, log),
 		Lyrics:              lyrics.NewStore(pool),
+		Listeners:           listenerTracker,
 	}
+
+	// Recordes de audiência e total de cliques: uma consulta cada, só no
+	// boot e em background — depois tudo é mantido em memória (ver
+	// internal/listeners e analytics.Store.TotalClicks).
+	go func() {
+		if err := listenerTracker.LoadHistory(ctx, pool); err != nil {
+			log.Error("carregando recordes de ouvintes", "error", err)
+		}
+		if err := analyticsStore.LoadTotalClicks(ctx); err != nil {
+			log.Error("contando cliques totais", "error", err)
+		}
+	}()
 
 	// Avaliador Groq: no máximo 1 chamada/min, ver internal/groqeval. Sem
 	// GROQ_API_KEY o worker simplesmente não processa nada (uploads ficam
@@ -117,7 +132,7 @@ func main() {
 	// Alimenta o hub SSE com a contagem de ouvintes a cada 10s — mesma
 	// cadência do polling que o front atual fazia em /api/listeners.
 	go icecastclient.StartPolling(ctx, cfg.IcecastStatusURL, 10*time.Second, func(snap icecastclient.Snapshot) {
-		hub.Broadcast(sse.Event{Name: "listeners-update", Data: snap})
+		hub.Broadcast(sse.Event{Name: "listeners-update", Data: listenerTracker.Update(snap)})
 	})
 
 	// Amostra os ouvintes por gênero a cada minuto para alimentar o

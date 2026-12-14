@@ -157,6 +157,21 @@ templ LayoutWithMeta(title string, meta *PageMeta, player *components.PlayerData
 		<head>
 			<meta charset="UTF-8" />
 			<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+			<script>
+				// O iOS amplia a página ao focar um campo com fonte < 16px — inclusive
+				// o campo de mensagem do chat, que fica num iframe de outro domínio e
+				// cujo CSS não controlamos — e não desfaz o zoom ao sair, deixando a
+				// página com rolagem horizontal. maximum-scale=1 desliga só esse zoom
+				// automático: no iOS o usuário continua podendo ampliar com pinça.
+				// Fica restrito ao iOS porque no Android ele bloquearia a pinça.
+				(function () {
+					var ios = /iP(hone|od|ad)/.test(navigator.platform) ||
+						(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+					if (!ios) return;
+					var m = document.querySelector('meta[name="viewport"]');
+					if (m) m.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1");
+				})();
+			</script>
 			if title == "" {
 				<title>Som do Mato</title>
 			} else {
@@ -169,6 +184,7 @@ templ LayoutWithMeta(title string, meta *PageMeta, player *components.PlayerData
 			}
 			<link rel="icon" type="image/svg+xml" href={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } />
 			<link rel="stylesheet" href={ "/static/css/output.css?v=" + web.AssetVersion() }/>
+			<script src={ "/static/js/page-loader.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/cover-skeleton.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/htmx.min.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/htmx-sse.js?v=" + web.AssetVersion() }></script>
@@ -228,6 +244,7 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 					<script src={ "/static/js/genre-switcher.js?v=" + web.AssetVersion() }></script>
 					<script src={ "/static/js/song-vote.js?v=" + web.AssetVersion() }></script>
 					<script src={ "/static/js/share.js?v=" + web.AssetVersion() }></script>
+					<script src={ "/static/js/listeners.js?v=" + web.AssetVersion() }></script>
 					<script src={ "/static/js/analytics.js?v=" + web.AssetVersion() }></script>
 				</div>
 			}
@@ -289,6 +306,18 @@ templ Footer() {
 		<div class="border-t border-white/10">
 			<div class="mx-auto flex max-w-5xl flex-col-reverse items-center gap-2 px-4 py-5 text-xs text-neutral-500 sm:flex-row sm:justify-between">
 				<span>&copy; 2011-{ strconv.Itoa(time.Now().Year()) } Som do Mato — a mais sertaneja.</span>
+				if clicks := footerClicks(); clicks != "" {
+					<span class="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1 ring-1 ring-white/10" title="Total de páginas visitadas no site">
+						<svg class="h-3.5 w-3.5 shrink-0 text-brand-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M14 4.1 12 6"></path>
+							<path d="m5.1 8-2.9-.8"></path>
+							<path d="m6 12-1.9 2"></path>
+							<path d="M7.2 2.2 8 5.1"></path>
+							<path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"></path>
+						</svg>
+						<span><b class="font-semibold tabular-nums text-neutral-300">{ clicks }</b> cliques no total</span>
+					</span>
+				}
 				<span class="flex items-center gap-1.5">
 					Por <span class="text-brand-300">&hearts;</span> à música sertaneja
 				</span>

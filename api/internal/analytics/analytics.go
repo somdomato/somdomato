@@ -9,6 +9,7 @@ package analytics
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,6 +24,34 @@ const OnlineWindow = 60 * time.Second
 
 type Store struct {
 	pool *pgxpool.Pool
+
+	// clicks é o total de pageviews (page_events) exibido no rodapé:
+	// contado uma vez no boot (LoadTotalClicks) e incrementado a cada
+	// Track, para não rodar COUNT(*) na tabela a cada página renderizada.
+	// clicksLoaded fica false até a contagem inicial terminar.
+	clicks       atomic.Int64
+	clicksLoaded atomic.Bool
+}
+
+// LoadTotalClicks conta os pageviews já gravados e soma aos registrados
+// desde o boot. Chamado uma vez, em background, ao subir o servidor.
+func (s *Store) LoadTotalClicks(ctx context.Context) error {
+	var n int64
+	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM page_events`).Scan(&n); err != nil {
+		return err
+	}
+	// Os Track feitos durante o COUNT já entraram em s.clicks; os que
+	// caíram dentro do snapshot do COUNT podem contar duas vezes — erro
+	// desprezível para um contador de vitrine.
+	s.clicks.Add(n)
+	s.clicksLoaded.Store(true)
+	return nil
+}
+
+// TotalClicks devolve o total de pageviews e se a contagem inicial já foi
+// carregada (antes disso o número estaria subestimado).
+func (s *Store) TotalClicks() (int64, bool) {
+	return s.clicks.Load(), s.clicksLoaded.Load()
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
@@ -39,6 +68,7 @@ func (s *Store) Track(ctx context.Context, visitorID, path string) error {
 		visitorID, path, now); err != nil {
 		return err
 	}
+	s.clicks.Add(1)
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO online_visitors (visitor_id, path, last_seen) VALUES ($1, $2, $3)
 		ON CONFLICT (visitor_id) DO UPDATE SET path = EXCLUDED.path, last_seen = EXCLUDED.last_seen`,
