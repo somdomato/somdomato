@@ -23,7 +23,9 @@
 	let hideTimer = null;
 
 	function ensureBar() {
-		if (bar && document.body?.contains(bar)) return bar;
+		// A barra mora em <html>, não em <body>: checar body.contains() aqui
+		// criava uma barra nova a cada chamada e nenhuma chegava a aparecer.
+		if (bar?.isConnected) return bar;
 		bar = document.createElement("div");
 		bar.className = "page-loader";
 		bar.setAttribute("role", "progressbar");

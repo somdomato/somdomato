@@ -4,10 +4,13 @@ package httpserver
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/banners"
@@ -420,6 +423,7 @@ func handlePedidosSolicitar(app *App) http.HandlerFunc {
 		// real em quem estiver com a home aberta.
 		broadcastQueueUpdated(app, r.Context(), string(config.GenreGeral))
 		broadcastTop10Updated(app, r.Context())
+		setModalDoneTrigger(w, "Pedido adicionado à fila!")
 		_ = components.RequestFeedback("Pedido adicionado à fila!", true).Render(r.Context(), w)
 	}
 }
@@ -543,4 +547,30 @@ func handleArtistDetail(app *App) http.HandlerFunc {
 			InfoURL:         artistInfoURL(artist),
 		}))
 	}
+}
+
+// setModalDoneTrigger sinaliza (HX-Trigger "sdmModalDone") que uma ação
+// feita dentro dos modais de Pedidos/Enviar foi aceita: static/js/footer-modals.js
+// fecha o modal e mostra a mensagem num toast. Erros não disparam o evento,
+// para que a mensagem continue visível no próprio modal. O JSON é escapado
+// para ASCII (\uXXXX) porque o XHR lê os headers como Latin-1 e acentos
+// chegariam corrompidos.
+func setModalDoneTrigger(w http.ResponseWriter, message string) {
+	b, err := json.Marshal(map[string]map[string]string{"sdmModalDone": {"message": message}})
+	if err != nil {
+		return
+	}
+	var sb strings.Builder
+	for _, r := range string(b) {
+		switch {
+		case r < 0x80:
+			sb.WriteRune(r)
+		case r <= 0xFFFF:
+			fmt.Fprintf(&sb, `\u%04x`, r)
+		default:
+			r1, r2 := utf16.EncodeRune(r)
+			fmt.Fprintf(&sb, `\u%04x\u%04x`, r1, r2)
+		}
+	}
+	w.Header().Set("HX-Trigger", sb.String())
 }

@@ -128,6 +128,19 @@ if (!window.__sdmRemoteModals) {
 		focusSearch(dialog);
 	};
 
+	// Pedido aceito / download iniciado dentro do modal: o servidor manda
+	// HX-Trigger "sdmModalDone" (ver setModalDoneTrigger em
+	// api/internal/httpserver/public.go) só no sucesso, então o modal fecha e
+	// a confirmação vai para o toast. Nas páginas /pedidos e /enviar (fora de
+	// um <dialog>) a resposta inline já basta e nada acontece aqui.
+	document.addEventListener("sdmModalDone", (evt) => {
+		const dialog = evt.target.closest?.("dialog[data-modal-src]");
+		if (!dialog?.open) return;
+		dialog.close();
+		const message = evt.detail?.message;
+		if (message) window.sdmPlaylists?.toast?.(message);
+	});
+
 	document.addEventListener(
 		"click",
 		(evt) => {

@@ -387,6 +387,7 @@ func handleEnviarBaixar(app *App) http.HandlerFunc {
 		clientIP := clientIP(r)
 		go runDownloadJob(app, job, jobID, trackID, title, artist, thumbnail, clientIP, isAdmin)
 
+		setModalDoneTrigger(w, "Baixando “"+title+"”…")
 		render(w, components.EnviarJobStarted(jobID, title, artist))
 	}
 }

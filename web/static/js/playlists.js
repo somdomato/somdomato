@@ -1409,6 +1409,6 @@
 
 	restorePlayer();
 	applyVolume();
-	window.sdmPlaylists = { open: openLibrary, play: playList, render };
+	window.sdmPlaylists = { open: openLibrary, play: playList, render, toast };
 	render();
 })();
