@@ -27,6 +27,23 @@ func TestHandleCoversFallsBackToDefault(t *testing.T) {
 		t.Fatalf("arquivo existente: status %d body %q", rec.Code, rec.Body.String())
 	}
 
+	if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+		t.Fatalf("capa legada (nome fixo) deve revalidar: Cache-Control %q", got)
+	}
+
+	// Capa com nome = hash do conteúdo (artistcover.SaveCover): imutável.
+	if err := os.WriteFile(filepath.Join(dir, "artistas", "panda", "0123456789abcdef.webp"), []byte("img2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/covers/artistas/panda/0123456789abcdef.webp", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "img2" {
+		t.Fatalf("capa com hash: status %d body %q", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+		t.Fatalf("capa com hash deve ser imutável: Cache-Control %q", got)
+	}
+
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/covers/artistas/sumiu/cover.webp", nil))
 	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != cover.DefaultCover {

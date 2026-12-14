@@ -61,7 +61,15 @@ func handleCovers(app *App) http.Handler {
 				return
 			}
 			w.Header().Set("Cache-Control", "no-store")
-			http.Redirect(w, r, cover.DefaultCover, http.StatusTemporaryRedirect)
+			http.Redirect(w, r, currentArtistCover(r, app, rel), http.StatusTemporaryRedirect)
+			return
+		}
+		// Capas de artista têm nome = hash do conteúdo (ver
+		// artistcover.SaveCover): a URL nunca é reaproveitada para outra
+		// imagem, então pode ficar em cache para sempre.
+		if strings.HasPrefix(rel, "/artistas/") && !strings.HasSuffix(rel, "/cover.webp") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			files.ServeHTTP(w, r)
 			return
 		}
 		// A URL de uma capa é fixa (ex.: artistas/<slug>/cover.webp) e é
@@ -71,6 +79,23 @@ func handleCovers(app *App) http.Handler {
 		w.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(w, r)
 	})
+}
+
+// currentArtistCover resolve para onde mandar uma URL de capa que não existe
+// mais em disco. Uma capa de artista antiga (trocada pelo admin, mas ainda
+// presa no "tocando agora" ou numa página aberta antes da troca) vai para a
+// capa atual do mesmo artista — assim player, blocos e páginas convergem para
+// a mesma imagem; o resto vai para a capa padrão do site.
+func currentArtistCover(r *http.Request, app *App, rel string) string {
+	dir, _, ok := strings.Cut(strings.TrimPrefix(rel, "/artistas/"), "/")
+	if app.ArtistCovers == nil || !strings.HasPrefix(rel, "/artistas/") || !ok || dir == "" {
+		return cover.DefaultCover
+	}
+	current, err := app.ArtistCovers.CurrentInDir(r.Context(), dir)
+	if err != nil || current == "" || current == "/covers"+rel {
+		return cover.DefaultCover
+	}
+	return current
 }
 
 func coversDir(cfg *config.Config) string {

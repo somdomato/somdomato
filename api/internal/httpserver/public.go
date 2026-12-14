@@ -523,29 +523,71 @@ func handleArtistDetail(app *App) http.HandlerFunc {
 		artistCover, isManualCover := resolveArtistCover(r.Context(), app, artist, fallback)
 
 		isAdmin := isAdminRequest(app, r)
-		var candidates []pages.CoverCandidate
-		searchedCovers := false
-		// ?buscar_capa=1 é o "forçar busca" do admin (ver Resolver.FindCandidates)
-		// — só roda pra quem já está autenticado como admin, pra não deixar
-		// qualquer visitante disparar buscas nas APIs externas só navegando com
-		// a query string.
-		if isAdmin && r.URL.Query().Get("buscar_capa") == "1" {
-			searchedCovers = true
-			for _, c := range app.ArtistCoverResolver.FindCandidates(r.Context(), artist) {
-				candidates = append(candidates, pages.CoverCandidate{Source: c.Source, ThumbURL: c.ThumbURL, FullURL: c.FullURL})
+		var coverState pages.ArtistCoverState
+		var notice pages.ArtistEditNotice
+		editOpen := false
+		if isAdmin {
+			coverState = artistCoverState(r, app, artist)
+			if code := r.URL.Query().Get("editar"); code != "" {
+				editOpen = true
+				notice = artistEditNotices[code]
+				// O ?editar=... só serve pra esta renderização (painel aberto +
+				// mensagem): a barra de endereço fica com a URL limpa.
+				if isHXRequest(r) {
+					w.Header().Set("HX-Replace-Url", slug.ArtistPath(artist))
+				}
 			}
 		}
 
 		token := ensureCSRFCookie(w, r)
 		render(w, pages.ArtistDetail(pages.ArtistDetailData{
 			Artist: artist, Songs: items, Cover: artistCover, IsManualCover: isManualCover,
-			Player:          buildPlayerData(r.Context(), app, config.DefaultGenre),
-			CSRFToken:       token,
-			IsAdmin:         isAdmin,
-			CoverCandidates: candidates,
-			SearchedCovers:  searchedCovers,
-			InfoURL:         artistInfoURL(artist),
+			Player:     buildPlayerData(r.Context(), app, config.DefaultGenre),
+			CSRFToken:  token,
+			IsAdmin:    isAdmin,
+			CoverState: coverState,
+			EditOpen:   editOpen,
+			Notice:     notice,
+			InfoURL:    artistInfoURL(artist),
 		}))
+	}
+}
+
+// artistEditNotices traduz o ?editar=<código> com que as ações de admin do
+// artista redirecionam (ver redirectArtistEditor em admin.go) na mensagem
+// mostrada no painel "Editar artista". Código desconhecido (ex.: "1") só
+// abre o painel.
+var artistEditNotices = map[string]pages.ArtistEditNotice{
+	"capa-salva":      {Text: "Capa atualizada. Ela já vale no player, nos blocos e em todas as páginas."},
+	"capa-automatica": {Text: "Capa customizada removida. A busca automática foi iniciada e a capa aparece em instantes (recarregue a página)."},
+	"capa-padrao":     {Text: "Capa trocada pelo logotipo padrão. A busca automática fica travada para este artista."},
+	"erro-arquivo":    {Text: "Arquivo inválido ou maior que 10 MB.", IsError: true},
+	"erro-imagem":     {Text: "Não foi possível converter a imagem enviada. Tente outro arquivo (JPG, PNG ou WebP).", IsError: true},
+	"erro-escolha":    {Text: "Não foi possível baixar a capa escolhida. Tente outra opção ou faça uma nova busca.", IsError: true},
+	"erro-interno":    {Text: "Erro interno ao salvar a capa. Tente de novo.", IsError: true},
+}
+
+// artistCoverState descreve, para o painel de admin, de onde vem a capa
+// atual do artista e se a busca automática ainda pode trocá-la.
+func artistCoverState(r *http.Request, app *App, artist string) pages.ArtistCoverState {
+	row, err := app.ArtistCovers.Get(r.Context(), artist)
+	if err != nil || row == nil {
+		return pages.ArtistCoverState{Kind: "none"}
+	}
+	source := ""
+	if row.Source != nil {
+		source = *row.Source
+	}
+	hasCover := row.CoverPath != nil && *row.CoverPath != ""
+	switch {
+	case row.IsManual && source == "default":
+		return pages.ArtistCoverState{Kind: "default"}
+	case row.IsManual:
+		return pages.ArtistCoverState{Kind: "manual", Source: source}
+	case hasCover:
+		return pages.ArtistCoverState{Kind: "auto", Source: source}
+	default:
+		return pages.ArtistCoverState{Kind: "none"}
 	}
 }
 

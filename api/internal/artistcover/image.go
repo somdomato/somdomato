@@ -2,6 +2,8 @@ package artistcover
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
@@ -64,10 +66,16 @@ func downloadImage(ctx context.Context, client *http.Client, url string) ([]byte
 
 // SaveCover recebe os bytes crus de uma imagem (baixada de uma fonte
 // externa, ou enviada manualmente pelo admin), converte para webp via
-// cwebp e move para o caminho final e compreensível
-// [coversDir]/artistas/[slug-do-artista]/cover.webp — retorna a URL pública
-// (/covers/artistas/[slug]/cover.webp), já que coversDir é servido em
-// /covers/ (ver api/internal/httpserver/files.go).
+// cwebp e move para [coversDir]/artistas/[slug-do-artista]/[hash].webp —
+// retorna a URL pública (/covers/artistas/[slug]/[hash].webp), já que
+// coversDir é servido em /covers/ (ver api/internal/httpserver/files.go).
+//
+// O nome do arquivo é o hash do conteúdo, nunca um nome fixo: cada capa nova
+// ganha uma URL nova. Isso evita (1) o navegador reaproveitar a capa antiga
+// do cache — a URL muda em todo lugar que a mostra (player, blocos,
+// páginas) — e (2) uma busca automática em voo sobrescrever no disco a capa
+// que o admin acabou de escolher: cada gravação vai para o seu próprio
+// arquivo e só o banco (artist_covers.cover_path) decide qual vale.
 //
 // cwebpPath é o caminho resolvido do binário cwebp (via exec.LookPath) —
 // vazio significa que a conversão não está disponível neste ambiente, e o
@@ -99,8 +107,12 @@ func SaveCover(cwebpPath, artistName string, data []byte, coversDir string) (str
 	if err := os.MkdirAll(finalDir, 0o755); err != nil {
 		return "", fmt.Errorf("criando diretório de capa do artista: %w", err)
 	}
-	finalPath := filepath.Join(finalDir, "cover.webp")
-	tmpDest := finalPath + ".tmp"
+	tmpFile, err := os.CreateTemp(finalDir, ".cover-*.tmp")
+	if err != nil {
+		return "", fmt.Errorf("criando arquivo temporário da capa: %w", err)
+	}
+	tmpDest := tmpFile.Name()
+	tmpFile.Close()
 	defer os.Remove(tmpDest)
 
 	// -resize 600 0: limita o lado maior a 600px mantendo a proporção
@@ -119,11 +131,31 @@ func SaveCover(cwebpPath, artistName string, data []byte, coversDir string) (str
 		}
 	}
 
-	if err := os.Rename(tmpDest, finalPath); err != nil {
+	converted, err := os.ReadFile(tmpDest)
+	if err != nil || len(converted) == 0 {
+		return "", fmt.Errorf("lendo capa convertida: %w", err)
+	}
+	sum := sha256.Sum256(converted)
+	name := hex.EncodeToString(sum[:])[:16] + ".webp"
+	if err := os.Chmod(tmpDest, 0o644); err != nil {
+		return "", fmt.Errorf("ajustando permissão da capa: %w", err)
+	}
+	if err := os.Rename(tmpDest, filepath.Join(finalDir, name)); err != nil {
 		return "", fmt.Errorf("movendo capa para o caminho final: %w", err)
 	}
 
-	return "/covers/artistas/" + slug + "/cover.webp", nil
+	return "/covers/artistas/" + slug + "/" + name, nil
+}
+
+// LocalFile converte uma URL de capa de artista (/covers/artistas/...) no
+// caminho do arquivo em disco; ok=false para qualquer outra coisa (capa
+// padrão do site, capa de música, URL externa).
+func LocalFile(coversDir, coverPath string) (string, bool) {
+	rel, ok := strings.CutPrefix(coverPath, "/covers/artistas/")
+	if !ok || rel == "" || strings.Contains(rel, "..") {
+		return "", false
+	}
+	return filepath.Join(coversDir, "artistas", filepath.FromSlash(rel)), true
 }
 
 // normalizeArtistName remove acentos e baixa a caixa, preservando espaços —

@@ -30,6 +30,7 @@ import (
 	"github.com/somdomato/somdomato/api/models"
 	"github.com/somdomato/somdomato/api/rbac"
 	"github.com/somdomato/somdomato/api/slug"
+	"github.com/somdomato/somdomato/web/templates/pages"
 	admintpl "github.com/somdomato/somdomato/web/templates/pages/admin"
 )
 
@@ -55,6 +56,7 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("POST /admin/artistas/{artist}/capa", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminArtistCoverUpload(app))))
 	mux.HandleFunc("POST /admin/artistas/{artist}/capa/remover", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminArtistCoverRemove(app))))
 	mux.HandleFunc("POST /admin/artistas/{artist}/capa/apagar", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminArtistCoverDelete(app))))
+	mux.HandleFunc("GET /admin/artistas/{artist}/capa/candidatas", requirePermission(app, rbac.PermSongsEditTags, handleAdminArtistCoverCandidates(app)))
 	mux.HandleFunc("POST /admin/artistas/{artist}/capa/escolher", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminArtistCoverChoose(app))))
 
 	mux.HandleFunc("GET /admin/pedidos", requirePermission(app, rbac.PermRequestsManage, handleAdminRequestsList(app)))
@@ -746,6 +748,34 @@ func handleAdminArtistRename(app *App) http.HandlerFunc {
 // acima de qualquer foto razoável, só uma trava de sanidade.
 const maxArtistCoverUpload = 10 << 20 // 10MB
 
+// Todas as ações de capa do artista voltam para a página do artista com o
+// painel "Editar artista" aberto e uma mensagem de resultado (ver
+// artistEditNotices em public.go). Erros também redirecionam: os
+// formulários são enviados pelo hx-boost, e o htmx descarta respostas 4xx/5xx
+// sem mostrar nada — era isso que fazia a troca de capa "às vezes não
+// funcionar" sem nenhum aviso.
+func redirectArtistEditor(w http.ResponseWriter, r *http.Request, artist, notice string) {
+	http.Redirect(w, r, slug.ArtistPath(artist)+"?editar="+url.QueryEscape(notice), http.StatusSeeOther)
+}
+
+// replaceArtistCover troca a capa do artista em artist_covers (via set) e
+// apaga do disco o arquivo anterior, se ninguém mais o usa. Como cada capa
+// tem um nome de arquivo próprio (ver artistcover.SaveCover), o arquivo
+// antigo nunca é o novo.
+func replaceArtistCover(r *http.Request, app *App, artist string, set func() error) error {
+	existing, err := app.ArtistCovers.Get(r.Context(), artist)
+	if err != nil {
+		return err
+	}
+	if err := set(); err != nil {
+		return err
+	}
+	if existing != nil && existing.CoverPath != nil {
+		app.ArtistCoverResolver.RemoveUnusedFile(r.Context(), *existing.CoverPath)
+	}
+	return nil
+}
+
 // handleAdminArtistCoverUpload recebe uma imagem enviada pelo admin,
 // converte pra webp (mesmo helper usado pela busca automática) e marca a
 // capa como manual — a partir daí artistcover.Resolve nunca mais sobrescreve
@@ -755,40 +785,44 @@ func handleAdminArtistCoverUpload(app *App) http.HandlerFunc {
 		artist := r.PathValue("artist")
 
 		if err := r.ParseMultipartForm(maxArtistCoverUpload); err != nil {
-			http.Error(w, "arquivo inválido ou grande demais", http.StatusBadRequest)
+			redirectArtistEditor(w, r, artist, "erro-arquivo")
 			return
 		}
 		file, _, err := r.FormFile("cover")
 		if err != nil {
-			http.Error(w, "capa não enviada", http.StatusBadRequest)
+			redirectArtistEditor(w, r, artist, "erro-arquivo")
 			return
 		}
 		defer file.Close()
 
 		data, err := io.ReadAll(io.LimitReader(file, maxArtistCoverUpload+1))
 		if err != nil || len(data) == 0 || len(data) > maxArtistCoverUpload {
-			http.Error(w, "arquivo inválido ou grande demais", http.StatusBadRequest)
+			redirectArtistEditor(w, r, artist, "erro-arquivo")
 			return
 		}
 
 		path, err := artistcover.SaveCover(app.ArtistCoverResolver.CwebpPath(), artist, data, app.Cfg.CoversDir)
 		if err != nil {
 			app.Log.Error("salvando capa manual de artista", "error", err)
-			http.Error(w, "não foi possível processar a imagem enviada", http.StatusInternalServerError)
+			redirectArtistEditor(w, r, artist, "erro-imagem")
 			return
 		}
-		if err := app.ArtistCovers.SetManual(r.Context(), artist, path, "manual"); err != nil {
+		if err := replaceArtistCover(r, app, artist, func() error {
+			return app.ArtistCovers.SetManual(r.Context(), artist, path, "manual")
+		}); err != nil {
 			app.Log.Error("gravando capa manual de artista", "error", err)
-			http.Error(w, "erro interno", http.StatusInternalServerError)
+			app.ArtistCoverResolver.RemoveUnusedFile(r.Context(), path)
+			redirectArtistEditor(w, r, artist, "erro-interno")
 			return
 		}
 
-		http.Redirect(w, r, slug.ArtistPath(artist), http.StatusSeeOther)
+		redirectArtistEditor(w, r, artist, "capa-salva")
 	}
 }
 
-// handleAdminArtistCoverRemove apaga a customização manual, devolvendo o
-// artista à busca automática na próxima vez que uma música dele tocar.
+// handleAdminArtistCoverRemove apaga a customização manual e devolve o
+// artista à busca automática — que já é disparada aqui, em segundo plano,
+// em vez de esperar a próxima música dele tocar.
 func handleAdminArtistCoverRemove(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		artist := r.PathValue("artist")
@@ -796,109 +830,80 @@ func handleAdminArtistCoverRemove(app *App) http.HandlerFunc {
 		oldPath, err := app.ArtistCovers.ClearManual(r.Context(), artist)
 		if err != nil {
 			app.Log.Error("removendo capa manual de artista", "error", err)
-			http.Error(w, "erro interno", http.StatusInternalServerError)
+			redirectArtistEditor(w, r, artist, "erro-interno")
 			return
 		}
-		if oldPath != nil && *oldPath != "" {
-			removeArtistCoverFile(app, *oldPath)
+		if oldPath != nil {
+			app.ArtistCoverResolver.RemoveUnusedFile(r.Context(), *oldPath)
 		}
+		go app.ArtistCoverResolver.Resolve(app.backgroundContext(), artist)
 
-		http.Redirect(w, r, slug.ArtistPath(artist), http.StatusSeeOther)
-	}
-}
-
-// removeArtistCoverFile apaga do disco o arquivo apontado por um cover_path
-// salvo em artist_covers, se ele for um arquivo local gerenciado por nós
-// (prefixo /covers/) — usado antes de sobrescrever uma capa antiga, tanto em
-// handleAdminArtistCoverRemove (acima) quanto em handleAdminArtistCoverDelete.
-func removeArtistCoverFile(app *App, coverPath string) {
-	rel, ok := strings.CutPrefix(coverPath, "/covers/")
-	if !ok {
-		return
-	}
-	// A edição de uma música pode copiar a capa para outro nome de artista
-	// (ver songs.carryArtistCover), deixando dois nomes no mesmo arquivo:
-	// só apaga quando mais ninguém aponta para ele.
-	var shared bool
-	if err := app.Pool.QueryRow(context.Background(),
-		`SELECT EXISTS (SELECT 1 FROM artist_covers WHERE cover_path = $1)`, coverPath).Scan(&shared); err != nil || shared {
-		return
-	}
-	if err := os.Remove(filepath.Join(app.Cfg.CoversDir, rel)); err != nil && !os.IsNotExist(err) {
-		app.Log.Warn("removendo arquivo de capa antigo", "error", err)
+		redirectArtistEditor(w, r, artist, "capa-automatica")
 	}
 }
 
 // handleAdminArtistCoverDelete descarta a capa atual do artista (automática
 // ou manual) e volta pro logotipo padrão do site, travando a busca
-// automática — ver Store.SetDefault. Existe separado de
-// handleAdminArtistCoverRemove: "remover" devolve o artista à busca
-// automática (útil quando uma capa manual foi um engano), "apagar" é o
-// oposto — pra descartar de vez uma capa ruim (ex.: a silhueta genérica que
-// artistcover.Resolve podia salvar antes do filtro de placeholder existir)
-// sem que a próxima música do artista dispare uma nova tentativa.
+// automática — ver Store.SetDefault. É o oposto de
+// handleAdminArtistCoverRemove: serve pra descartar de vez uma capa ruim sem
+// que a próxima música do artista dispare uma nova tentativa.
 func handleAdminArtistCoverDelete(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		artist := r.PathValue("artist")
-
-		existing, err := app.ArtistCovers.Get(r.Context(), artist)
-		if err != nil {
-			app.Log.Error("buscando capa de artista antes de apagar", "error", err)
-			http.Error(w, "erro interno", http.StatusInternalServerError)
-			return
-		}
-
-		if err := app.ArtistCovers.SetDefault(r.Context(), artist, cover.DefaultCover); err != nil {
+		if err := replaceArtistCover(r, app, artist, func() error {
+			return app.ArtistCovers.SetDefault(r.Context(), artist, cover.DefaultCover)
+		}); err != nil {
 			app.Log.Error("apagando capa de artista", "error", err)
-			http.Error(w, "erro interno", http.StatusInternalServerError)
+			redirectArtistEditor(w, r, artist, "erro-interno")
 			return
 		}
-
-		if existing != nil && existing.CoverPath != nil && *existing.CoverPath != "" {
-			removeArtistCoverFile(app, *existing.CoverPath)
-		}
-
-		http.Redirect(w, r, slug.ArtistPath(artist), http.StatusSeeOther)
+		redirectArtistEditor(w, r, artist, "capa-padrao")
 	}
 }
 
-// handleAdminArtistCoverChoose baixa, converte e grava a capa candidata que
-// o admin escolheu na busca forçada (ver handleArtistDetail em public.go,
-// acionado por ?buscar_capa=1, e Resolver.FindCandidates) — troca por
-// completo a capa anterior do artista, então também remove o arquivo antigo
-// do disco se ele era um arquivo local nosso.
+// handleAdminArtistCoverCandidates faz a busca forçada de capas (Deezer,
+// iTunes e Wikidata, ver Resolver.FindCandidates) e devolve só o fragmento
+// com as miniaturas — carregado via htmx dentro do painel "Editar artista",
+// sem navegar, pra que o painel continue aberto e o admin veja o indicador
+// de carregamento enquanto a busca roda.
+func handleAdminArtistCoverCandidates(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		artist := r.PathValue("artist")
+		var candidates []pages.CoverCandidate
+		for _, c := range app.ArtistCoverResolver.FindCandidates(r.Context(), artist) {
+			candidates = append(candidates, pages.CoverCandidate{Source: c.Source, ThumbURL: c.ThumbURL, FullURL: c.FullURL})
+		}
+		render(w, pages.ArtistCoverCandidates(artist, candidates, ensureCSRFCookie(w, r)))
+	}
+}
+
+// handleAdminArtistCoverChoose baixa, converte e grava como capa manual a
+// candidata que o admin escolheu na busca forçada.
 func handleAdminArtistCoverChoose(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		artist := r.PathValue("artist")
 		chosenURL := r.FormValue("url")
 		source := r.FormValue("source")
 		if chosenURL == "" {
-			http.Error(w, "capa não informada", http.StatusBadRequest)
+			redirectArtistEditor(w, r, artist, "erro-escolha")
 			return
 		}
 
-		existing, err := app.ArtistCovers.Get(r.Context(), artist)
-		if err != nil {
-			app.Log.Error("buscando capa de artista antes de escolher candidata", "error", err)
-			http.Error(w, "erro interno", http.StatusInternalServerError)
-			return
-		}
-
-		newPath, err := app.ArtistCoverResolver.ApplyCandidate(r.Context(), artist, source, chosenURL)
-		if err != nil {
+		var newPath string
+		if err := replaceArtistCover(r, app, artist, func() error {
+			p, err := app.ArtistCoverResolver.ApplyCandidate(r.Context(), artist, source, chosenURL)
+			newPath = p
+			return err
+		}); err != nil {
 			app.Log.Error("aplicando capa candidata", "artist", artist, "error", err)
-			http.Error(w, "não foi possível salvar a capa escolhida", http.StatusInternalServerError)
+			if newPath != "" {
+				app.ArtistCoverResolver.RemoveUnusedFile(r.Context(), newPath)
+			}
+			redirectArtistEditor(w, r, artist, "erro-escolha")
 			return
 		}
 
-		// O caminho é determinístico por artista (…/<slug>/cover.webp), então
-		// normalmente o arquivo antigo é o mesmo que acabou de ser
-		// sobrescrito — apagá-lo aqui deixaria a capa nova quebrada.
-		if existing != nil && existing.CoverPath != nil && *existing.CoverPath != "" && *existing.CoverPath != newPath {
-			removeArtistCoverFile(app, *existing.CoverPath)
-		}
-
-		http.Redirect(w, r, slug.ArtistPath(artist), http.StatusSeeOther)
+		redirectArtistEditor(w, r, artist, "capa-salva")
 	}
 }
 

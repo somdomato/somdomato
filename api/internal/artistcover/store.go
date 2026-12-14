@@ -63,20 +63,49 @@ func (s *Store) MarkAttempt(ctx context.Context, artistName string) error {
 }
 
 // UpsertFound grava uma capa encontrada automaticamente. Nunca sobrescreve
-// uma capa definida manualmente pelo admin (WHERE NOT is_manual), mesmo que
-// uma busca automática já estivesse em voo quando o upload manual aconteceu.
-func (s *Store) UpsertFound(ctx context.Context, artistName, coverPath, source string) error {
-	_, err := s.pool.Exec(ctx, `
+// uma capa definida manualmente pelo admin nem uma capa que já exista
+// (WHERE ...), mesmo que a busca automática já estivesse em voo quando o
+// admin escolheu/enviou outra. applied=false indica que a gravação foi
+// descartada — o chamador deve apagar o arquivo que acabou de criar.
+func (s *Store) UpsertFound(ctx context.Context, artistName, coverPath, source string) (applied bool, err error) {
+	tag, err := s.pool.Exec(ctx, `
 		INSERT INTO artist_covers (artist_name, cover_path, source, is_manual)
 		VALUES ($1, $2, $3, false)
 		ON CONFLICT (artist_name) DO UPDATE
 		SET cover_path = $2, source = $3, updated_at = now()
-		WHERE NOT artist_covers.is_manual`,
+		WHERE NOT artist_covers.is_manual
+		  AND (artist_covers.cover_path IS NULL OR artist_covers.cover_path = '')`,
 		artistName, coverPath, source)
 	if err != nil {
-		return fmt.Errorf("gravando capa encontrada: %w", err)
+		return false, fmt.Errorf("gravando capa encontrada: %w", err)
 	}
-	return nil
+	return tag.RowsAffected() > 0, nil
+}
+
+// IsReferenced diz se algum artista ainda aponta para coverPath — a edição
+// de uma música pode copiar a capa para outro nome de artista (ver
+// songs.carryArtistCover), deixando dois nomes no mesmo arquivo.
+func (s *Store) IsReferenced(ctx context.Context, coverPath string) (bool, error) {
+	var shared bool
+	err := s.pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM artist_covers WHERE cover_path = $1)`, coverPath).Scan(&shared)
+	return shared, err
+}
+
+// CurrentInDir devolve a capa atual de um artista cujo arquivo fica em
+// /covers/artistas/<dir>/ — usado para redirecionar URLs de capas antigas
+// (já apagadas, mas ainda presas em páginas abertas ou no "tocando agora")
+// para a capa vigente do mesmo artista. "" se não houver.
+func (s *Store) CurrentInDir(ctx context.Context, dir string) (string, error) {
+	var path string
+	err := s.pool.QueryRow(ctx, `
+		SELECT cover_path FROM artist_covers
+		WHERE starts_with(cover_path, $1)
+		ORDER BY updated_at DESC LIMIT 1`, "/covers/artistas/"+dir+"/").Scan(&path)
+	if err == pgx.ErrNoRows {
+		return "", nil
+	}
+	return path, err
 }
 
 // SetManual grava uma capa escolhida explicitamente pelo admin — seja um

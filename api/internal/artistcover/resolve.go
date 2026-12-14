@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -130,8 +131,30 @@ func (r *Resolver) Resolve(ctx context.Context, artistName string) {
 		return
 	}
 
-	if err := r.Store.UpsertFound(ctx, artistName, path, source); err != nil {
+	applied, err := r.Store.UpsertFound(ctx, artistName, path, source)
+	if err != nil {
 		r.log.Error("artistcover: persistindo capa encontrada", "artist", artistName, "error", err)
+	}
+	if !applied {
+		// O admin definiu uma capa enquanto esta busca estava em voo: a
+		// escolha dele vale, e o arquivo recém-criado vira lixo.
+		r.RemoveUnusedFile(ctx, path)
+	}
+}
+
+// RemoveUnusedFile apaga do disco o arquivo de uma capa de artista que
+// deixou de ser usada — só se for um arquivo nosso (/covers/artistas/...)
+// e nenhum artista ainda apontar para ele.
+func (r *Resolver) RemoveUnusedFile(ctx context.Context, coverPath string) {
+	file, ok := LocalFile(r.coversDir, coverPath)
+	if !ok {
+		return
+	}
+	if shared, err := r.Store.IsReferenced(ctx, coverPath); err != nil || shared {
+		return
+	}
+	if err := os.Remove(file); err != nil && !os.IsNotExist(err) {
+		r.log.Warn("artistcover: removendo arquivo de capa antigo", "path", coverPath, "error", err)
 	}
 }
 
@@ -146,26 +169,59 @@ func (r *Resolver) FindCandidates(ctx context.Context, artistName string) []Cand
 	if artistName == "" {
 		return nil
 	}
+	// As três fontes rodam em paralelo (a do Wikidata encadeia até 4
+	// requisições com rate limit do MusicBrainz) e o total é limitado, pra
+	// que o admin nunca fique esperando indefinidamente.
+	ctx, cancel := context.WithTimeout(ctx, findCandidatesTimeout)
+	defer cancel()
 
 	titles := r.catalogTitles(ctx, artistName)
+	var deezer, itunes, wiki []Candidate
+	var wg sync.WaitGroup
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		cands, err := deezerCandidates(ctx, r.httpClient, artistName, titles)
+		if err != nil {
+			r.log.Warn("artistcover: candidatos deezer falharam", "artist", artistName, "error", err)
+		}
+		deezer = cands
+	}()
+	go func() {
+		defer wg.Done()
+		cands, err := itunesCandidates(ctx, r.httpClient, artistName, titles)
+		if err != nil {
+			r.log.Warn("artistcover: candidatos itunes falharam", "artist", artistName, "error", err)
+		}
+		itunes = cands
+	}()
+	go func() {
+		defer wg.Done()
+		imageURL, err := r.fetchWikidata(ctx, artistName, titles)
+		if err != nil {
+			r.log.Warn("artistcover: candidato wikidata falhou", "artist", artistName, "error", err)
+		} else if imageURL != "" {
+			wiki = []Candidate{{Source: "wikidata", ThumbURL: imageURL, FullURL: imageURL}}
+		}
+	}()
+	wg.Wait()
+
+	seen := make(map[string]bool)
 	var out []Candidate
-	if cands, err := deezerCandidates(ctx, r.httpClient, artistName, titles); err != nil {
-		r.log.Warn("artistcover: candidatos deezer falharam", "artist", artistName, "error", err)
-	} else {
-		out = append(out, cands...)
-	}
-	if cands, err := itunesCandidates(ctx, r.httpClient, artistName, titles); err != nil {
-		r.log.Warn("artistcover: candidatos itunes falharam", "artist", artistName, "error", err)
-	} else {
-		out = append(out, cands...)
-	}
-	if imageURL, err := r.fetchWikidata(ctx, artistName, titles); err != nil {
-		r.log.Warn("artistcover: candidato wikidata falhou", "artist", artistName, "error", err)
-	} else if imageURL != "" {
-		out = append(out, Candidate{Source: "wikidata", ThumbURL: imageURL, FullURL: imageURL})
+	for _, group := range [][]Candidate{deezer, itunes, wiki} {
+		for _, c := range group {
+			if c.FullURL == "" || seen[c.FullURL] {
+				continue
+			}
+			seen[c.FullURL] = true
+			out = append(out, c)
+		}
 	}
 	return out
 }
+
+// findCandidatesTimeout limita a busca forçada do admin como um todo.
+const findCandidatesTimeout = 25 * time.Second
 
 // ApplyCandidate baixa, converte pra webp e grava como capa manual do
 // artista uma das opções devolvidas por FindCandidates — usado quando o
