@@ -38,4 +38,9 @@ const (
 	pagerBtn  = "rounded-lg bg-surface-raised px-3 py-1 hover:bg-white/10"
 	pagerOff  = "rounded-lg px-3 py-1 text-neutral-600"
 	pagerInfo = "text-xs text-neutral-400"
+
+	// pagerNum é um número de página do paginador numerado (/admin/musicas);
+	// pagerNumOn marca a página atual.
+	pagerNum   = "inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 text-xs tabular-nums text-neutral-300 transition hover:bg-white/10 hover:text-white"
+	pagerNumOn = "bg-brand-600/25 font-semibold text-brand-200 ring-1 ring-inset ring-brand-500/40 hover:bg-brand-600/25"
 )

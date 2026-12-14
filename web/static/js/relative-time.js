@@ -30,6 +30,11 @@
 			var date = new Date(iso);
 			if (isNaN(date.getTime())) return;
 			el.textContent = formatRelative(date);
+			// data-relative-title: data e hora completas (no fuso do
+			// navegador) como tooltip.
+			if (el.hasAttribute("data-relative-title")) {
+				el.title = date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+			}
 		});
 	}
 

@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/models"
@@ -20,6 +22,13 @@ type SongsPageInfo struct {
 	Sort    string // chave de songs.AdminSortColumns
 	Dir     string // "asc" ou "desc"
 }
+
+// SongsPerPageOptions são os tamanhos de página aceitos em /admin/musicas;
+// 0 representa "Tudo" (sem paginação).
+var SongsPerPageOptions = []int{10, 25, 50, 100, 250, 500, 0}
+
+// SongsDefaultPerPage é o tamanho de página quando nenhum (válido) é pedido.
+const SongsDefaultPerPage = 50
 
 // SongsDefaultSort é a ordenação padrão da lista (mais recentes primeiro).
 const SongsDefaultSort = "created"
@@ -81,6 +90,126 @@ func (p SongsPageInfo) TotalPages() int {
 		return 1
 	}
 	return pages
+}
+
+// songsPageURL é o link para a página n mantendo busca, tamanho e ordenação.
+func songsPageURL(p SongsPageInfo, n int) string {
+	return "/admin/musicas?" + songsQuery(p, n, p.Sort, p.Dir)
+}
+
+// songsPageItems devolve os números de página exibidos no paginador: sempre
+// a primeira e a última, e uma janela de 2 páginas em torno da atual; 0
+// marca uma reticência ("…") entre blocos não contíguos (se a reticência
+// esconderia uma página só, mostra a própria página).
+func songsPageItems(cur, total int) []int {
+	const window = 2
+	items := make([]int, 0, 2*window+5)
+	last := 0
+	for n := 1; n <= total; n++ {
+		if n != 1 && n != total && (n < cur-window || n > cur+window) {
+			continue
+		}
+		if last != 0 && n-last == 2 {
+			items = append(items, last+1)
+		} else if last != 0 && n-last > 2 {
+			items = append(items, 0)
+		}
+		items = append(items, n)
+		last = n
+	}
+	return items
+}
+
+// songsPageNumClass esconde no celular os números longe da página atual
+// (ficam só primeira, última e vizinhas imediatas).
+func songsPageNumClass(n, cur, total int) string {
+	if n == cur {
+		return pagerNum + " " + pagerNumOn
+	}
+	if n == 1 || n == total || (n >= cur-1 && n <= cur+1) {
+		return pagerNum
+	}
+	return pagerNum + " hidden sm:inline-flex"
+}
+
+// songsRange descreve o intervalo exibido, ex. "51–100 de 1.234".
+func songsRange(p SongsPageInfo) string {
+	if p.Total == 0 {
+		return "0 músicas"
+	}
+	if p.PerPage <= 0 {
+		return thousands(p.Total) + " músicas"
+	}
+	from := (p.Page-1)*p.PerPage + 1
+	to := min(p.Page*p.PerPage, p.Total)
+	return thousands(from) + "–" + thousands(to) + " de " + thousands(p.Total)
+}
+
+// thousands formata n com ponto como separador de milhar (pt-BR).
+func thousands(n int) string {
+	s := strconv.Itoa(n)
+	var b strings.Builder
+	for i, c := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
+}
+
+// songsOrderOptions são as ordenações do seletor compacto, usado nas telas
+// em que os cabeçalhos clicáveis ficam escondidos. Valor: "chave.direção".
+var songsOrderOptions = []struct{ Value, Label string }{
+	{"created.desc", "Mais recentes"},
+	{"created.asc", "Mais antigas"},
+	{"title.asc", "Música (A–Z)"},
+	{"title.desc", "Música (Z–A)"},
+	{"artist.asc", "Artista (A–Z)"},
+	{"artist.desc", "Artista (Z–A)"},
+	{"genre.asc", "Gênero (A–Z)"},
+	{"genre.desc", "Gênero (Z–A)"},
+	{"rotation.desc", "Rotação (maior)"},
+	{"rotation.asc", "Rotação (menor)"},
+	{"likes.desc", "Mais curtidas"},
+	{"likes.asc", "Menos curtidas"},
+	{"plays.desc", "Mais tocadas"},
+	{"plays.asc", "Menos tocadas"},
+}
+
+// songAddedISO é o instante de adição em RFC 3339, lido pelo
+// relative-time.js para mostrar "há 3 dias" e a data/hora no tooltip.
+func songAddedISO(t time.Time) string {
+	return t.UTC().Format(time.RFC3339)
+}
+
+// songAdded mostra a data de adição: relativa no texto e data/hora
+// completas no tooltip (ambas no fuso do navegador, via relative-time.js;
+// o conteúdo do servidor é só o fallback sem JS).
+templ songAdded(t time.Time, class string) {
+	if !t.IsZero() {
+		<time
+			datetime={ songAddedISO(t) }
+			data-relative
+			data-relative-title
+			title={ t.Format("02/01/2006 15:04") }
+			class={ "cursor-help whitespace-nowrap tabular-nums", class }
+		>{ t.Format("02/01/06") }</time>
+	}
+}
+
+templ songsOrderOption(value, label, current string) {
+	if value == current {
+		<option value={ value } selected>{ label }</option>
+	} else {
+		<option value={ value }>{ label }</option>
+	}
+}
+
+templ songsPageBtn(p SongsPageInfo, n int, class, label, aria string) {
+	<button type="button" hx-get={ songsPageURL(p, n) } hx-target="#songs-table" hx-swap="innerHTML show:#songs-table:top" class={ class } aria-label={ aria } title={ aria }>
+		{ label }
+	</button>
 }
 
 templ SongsList(songsList []models.Song, query, csrfToken string, page SongsPageInfo, exclusive GenreExclusiveInfo, player *components.PlayerData) {
@@ -200,6 +329,7 @@ templ songStats(s models.Song) {
 			@playIcon("h-3 w-3 text-brand-400/80")
 			{ itoaInt(s.PlaysCount) }
 		</span>
+		@songAdded(s.CreatedAt, "")
 	</span>
 }
 
@@ -220,30 +350,52 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 		<input type="hidden" name="dir" value={ page.Dir }/>
 	</div>
 	<div class={ tblMeta }>
-		<span>{ itoaInt(page.Total) } música(s)</span>
-		<form
-			hx-get="/admin/musicas"
-			hx-target="#songs-table"
-			hx-trigger="change"
-			class="flex items-center gap-2"
-		>
-			<input type="hidden" name="q" value={ page.Query }/>
-			<input type="hidden" name="sort" value={ page.Sort }/>
-			<input type="hidden" name="dir" value={ page.Dir }/>
-			<label class="flex items-center gap-2">
-				Por página
-				<span class="relative inline-block">
-					<select name="per_page" class="appearance-none rounded-lg bg-surface-raised py-1 pl-2 pr-9">
-						@songsPerPageOption(20, "20", page.PerPage)
-						@songsPerPageOption(50, "50", page.PerPage)
-						@songsPerPageOption(100, "100", page.PerPage)
-						@songsPerPageOption(200, "200", page.PerPage)
-						@songsPerPageOption(0, "Tudo", page.PerPage)
+		<span class="tabular-nums">{ songsRange(page) }</span>
+		<div class="flex flex-wrap items-center gap-2">
+			// Ordenação compacta: só onde os cabeçalhos clicáveis somem.
+			<form
+				hx-get="/admin/musicas"
+				hx-target="#songs-table"
+				hx-trigger="change"
+				class="lg:hidden"
+			>
+				<input type="hidden" name="q" value={ page.Query }/>
+				<input type="hidden" name="per_page" value={ itoaInt(page.PerPage) }/>
+				<label class="relative inline-block">
+					<span class="sr-only">Ordenar por</span>
+					<select name="order" class="appearance-none rounded-lg bg-surface-raised py-1 pl-2 pr-9">
+						for _, o := range songsOrderOptions {
+							@songsOrderOption(o.Value, o.Label, page.Sort+"."+page.Dir)
+						}
 					</select>
 					@components.SelectArrow()
-				</span>
-			</label>
-		</form>
+				</label>
+			</form>
+			<form
+				hx-get="/admin/musicas"
+				hx-target="#songs-table"
+				hx-trigger="change"
+			>
+				<input type="hidden" name="q" value={ page.Query }/>
+				<input type="hidden" name="sort" value={ page.Sort }/>
+				<input type="hidden" name="dir" value={ page.Dir }/>
+				<label class="flex items-center gap-1.5">
+					<span class="hidden sm:inline">Por página</span>
+					<span class="relative inline-block">
+						<select name="per_page" aria-label="Músicas por página" class="appearance-none rounded-lg bg-surface-raised py-1 pl-2 pr-9">
+							for _, n := range SongsPerPageOptions {
+								if n == 0 {
+									@songsPerPageOption(0, "Tudo", page.PerPage)
+								} else {
+									@songsPerPageOption(n, itoaInt(n), page.PerPage)
+								}
+							}
+						</select>
+						@components.SelectArrow()
+					</span>
+				</label>
+			</form>
+		</div>
 	</div>
 	@songPickTemplates()
 	<div class={ tblWrap }>
@@ -270,13 +422,16 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 						@playIcon("h-3 w-3")
 						<span class="sr-only">Reproduções</span>
 					}
+					@songsSortTh(page, "created", "hidden sm:table-cell", "Ordenar por data de adição") {
+						Adicionada
+					}
 					<th class={ tblTh, "w-px text-right" }><span class="sr-only">Ações</span></th>
 				</tr>
 			</thead>
 			<tbody class={ tblBody }>
 				if len(songsList) == 0 {
 					<tr>
-						<td colspan="7" class={ tblEmpty }>
+						<td colspan="8" class={ tblEmpty }>
 							if page.Query != "" {
 								Nenhuma música encontrada para "{ page.Query }".
 							} else {
@@ -288,7 +443,7 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 				for _, s := range songsList {
 					<tr id={ "song-row-" + itoa64(s.ID) } data-song-id={ itoa64(s.ID) } class={ tblRow, "data-previewing:bg-brand-500/[0.06]" }>
 						<td class={ tblMainTd }>
-							<div class="flex min-w-0 items-center gap-2.5">
+							<div class="flex min-w-0 items-center gap-1.5">
 								@songCoverPreview(s)
 								<div class="min-w-0 flex-1">
 									<p class={ tblTitle }>
@@ -306,7 +461,7 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 							</div>
 						</td>
 						<td class={ tblTd, "hidden text-neutral-300 md:table-cell" }>
-							<div class="max-w-[12rem] xl:max-w-[14rem]">
+							<div class="-ml-1 max-w-[12rem] xl:max-w-[14rem]">
 								@songEditable(s, "artist", s.Artist, "Artista")
 							</div>
 						</td>
@@ -344,6 +499,9 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 						</td>
 						<td class={ tblTd, "hidden text-center tabular-nums text-neutral-300 sm:table-cell" }>{ itoaInt(s.LikesCount) }</td>
 						<td class={ tblTd, "hidden text-center tabular-nums text-neutral-300 sm:table-cell" }>{ itoaInt(s.PlaysCount) }</td>
+						<td class={ tblTd, "hidden text-xs text-neutral-400 sm:table-cell" }>
+							@songAdded(s.CreatedAt, "")
+						</td>
 						<td class={ tblTd }>
 							<div class="flex items-center justify-end gap-0.5">
 								<button
@@ -381,33 +539,51 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 		</table>
 	</div>
 	if page.PerPage > 0 && page.TotalPages() > 1 {
-		<div class={ pagerWrap }>
+		<nav class={ pagerWrap } aria-label="Paginação">
 			if page.Page > 1 {
-				<form hx-get="/admin/musicas" hx-target="#songs-table">
-					<input type="hidden" name="q" value={ page.Query }/>
-					<input type="hidden" name="per_page" value={ itoaInt(page.PerPage) }/>
-					<input type="hidden" name="page" value={ itoaInt(page.Page - 1) }/>
-					<input type="hidden" name="sort" value={ page.Sort }/>
-					<input type="hidden" name="dir" value={ page.Dir }/>
-					<button type="submit" class={ pagerBtn }>Anterior</button>
-				</form>
+				@songsPageBtn(page, 1, pagerBtn+" hidden sm:inline-flex", "«", "Primeira página")
+				@songsPageBtn(page, page.Page-1, pagerBtn, "‹", "Página anterior")
 			} else {
-				<span class={ pagerOff }>Anterior</span>
+				<span class={ pagerOff, "hidden sm:inline-flex" } aria-hidden="true">«</span>
+				<span class={ pagerOff } aria-hidden="true">‹</span>
 			}
-			<span class={ pagerInfo }>Página { itoaInt(page.Page) } de { itoaInt(page.TotalPages()) }</span>
+			for _, n := range songsPageItems(page.Page, page.TotalPages()) {
+				if n == 0 {
+					<span class="px-0.5 text-neutral-600" aria-hidden="true">…</span>
+				} else if n == page.Page {
+					<span class={ songsPageNumClass(n, page.Page, page.TotalPages()) } aria-current="page">{ itoaInt(n) }</span>
+				} else {
+					@songsPageBtn(page, n, songsPageNumClass(n, page.Page, page.TotalPages()), itoaInt(n), "Página "+itoaInt(n))
+				}
+			}
 			if page.Page < page.TotalPages() {
-				<form hx-get="/admin/musicas" hx-target="#songs-table">
-					<input type="hidden" name="q" value={ page.Query }/>
-					<input type="hidden" name="per_page" value={ itoaInt(page.PerPage) }/>
-					<input type="hidden" name="page" value={ itoaInt(page.Page + 1) }/>
-					<input type="hidden" name="sort" value={ page.Sort }/>
-					<input type="hidden" name="dir" value={ page.Dir }/>
-					<button type="submit" class={ pagerBtn }>Próxima</button>
-				</form>
+				@songsPageBtn(page, page.Page+1, pagerBtn, "›", "Próxima página")
+				@songsPageBtn(page, page.TotalPages(), pagerBtn+" hidden sm:inline-flex", "»", "Última página")
 			} else {
-				<span class={ pagerOff }>Próxima</span>
+				<span class={ pagerOff } aria-hidden="true">›</span>
+				<span class={ pagerOff, "hidden sm:inline-flex" } aria-hidden="true">»</span>
 			}
-		</div>
+			<form hx-get="/admin/musicas" hx-target="#songs-table" hx-swap="innerHTML show:#songs-table:top" class="ml-1 flex items-center gap-1 text-xs text-neutral-500">
+				<input type="hidden" name="q" value={ page.Query }/>
+				<input type="hidden" name="per_page" value={ itoaInt(page.PerPage) }/>
+				<input type="hidden" name="sort" value={ page.Sort }/>
+				<input type="hidden" name="dir" value={ page.Dir }/>
+				<label class="flex items-center gap-1">
+					<span class="hidden sm:inline">Ir para</span>
+					<input
+						type="number"
+						name="page"
+						min="1"
+						max={ itoaInt(page.TotalPages()) }
+						value={ itoaInt(page.Page) }
+						inputmode="numeric"
+						aria-label={ "Ir para a página (1 a " + itoaInt(page.TotalPages()) + ")" }
+						class="h-7 w-12 rounded-lg border border-white/10 bg-surface-raised px-1.5 text-center text-xs tabular-nums text-neutral-200 [appearance:textfield] focus:border-brand-500 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+					/>
+				</label>
+				<span class="tabular-nums">/ { itoaInt(page.TotalPages()) }</span>
+			</form>
+		</nav>
 	}
 }
 
@@ -602,7 +778,7 @@ const (
 	// artista: parece texto comum, ganha um contorno suave no hover e vira
 	// um campo de verdade no foco. Continua numa linha só (rolando na
 	// horizontal) para a tabela não recalcular a largura das colunas.
-	songEditableClass = "-mx-1 inline-block max-w-full cursor-text truncate rounded px-1 align-top outline-none transition hover:bg-white/5 hover:ring-1 hover:ring-inset hover:ring-white/10 focus:text-clip focus:bg-surface focus:text-neutral-100 focus:ring-1 focus:ring-inset focus:ring-brand-500/60 data-saving:opacity-60 data-error:ring-1 data-error:ring-red-500/70"
+	songEditableClass = "inline-block max-w-full cursor-text truncate rounded px-1 align-top outline-none transition hover:bg-white/5 hover:ring-1 hover:ring-inset hover:ring-white/10 focus:text-clip focus:bg-surface focus:text-neutral-100 focus:ring-1 focus:ring-inset focus:ring-brand-500/60 data-saving:opacity-60 data-error:ring-1 data-error:ring-red-500/70"
 )
 
 // songEditable é um título/artista editável direto na tabela: Enter ou sair

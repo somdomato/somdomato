@@ -2325,3 +2325,198 @@ html.pl-has-dock #pl-toast.pl-toast { bottom: calc(5.75rem + env(safe-area-inset
 @media (prefers-reduced-motion: reduce) {
   .listeners-bump { animation: none; }
 }
+
+/* ── Avisos (toasts) — ver static/js/toast.js e /admin/avisos ──────────────
+   O contêiner é um popover (camada de topo, acima dos modais). Posição,
+   estilo e tempo vêm da configuração do admin (data-position, data-mobile,
+   data-style, --sdm-toast-duration). No celular os avisos ocupam a largura
+   da tela, no topo (abaixo do cabeçalho) ou na base (acima da playlist). */
+.sdm-toasts {
+  --sdm-toast-gap: 0.625rem;
+  --sdm-toast-edge: 1rem;
+  --sdm-toast-bottom: calc(var(--sdm-toast-edge) + env(safe-area-inset-bottom));
+  position: fixed;
+  inset: auto;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sdm-toast-gap);
+  width: min(24rem, calc(100vw - 2 * var(--sdm-toast-edge)));
+  max-height: calc(100dvh - 2 * var(--sdm-toast-edge));
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  pointer-events: none;
+}
+.sdm-toasts:empty { display: none; }
+html.pl-has-dock .sdm-toasts { --sdm-toast-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+.sdm-toasts[data-position^="top"] { top: calc(var(--sdm-toast-header, 0px) + 0.75rem); }
+.sdm-toasts[data-position^="bottom"] { bottom: var(--sdm-toast-bottom); }
+.sdm-toasts[data-position$="left"] { left: calc(var(--sdm-toast-edge) + env(safe-area-inset-left)); }
+.sdm-toasts[data-position$="right"] { right: calc(var(--sdm-toast-edge) + env(safe-area-inset-right)); }
+.sdm-toasts[data-position$="center"] { left: 50%; translate: -50% 0; }
+
+@media (max-width: 639px) {
+  .sdm-toasts.sdm-toasts {
+    --sdm-toast-edge: 0.75rem;
+    top: auto;
+    bottom: auto;
+    left: calc(var(--sdm-toast-edge) + env(safe-area-inset-left));
+    right: calc(var(--sdm-toast-edge) + env(safe-area-inset-right));
+    width: auto;
+    translate: none;
+  }
+  .sdm-toasts.sdm-toasts[data-mobile="top"] { top: calc(var(--sdm-toast-header, 0px) + 0.5rem); }
+  .sdm-toasts.sdm-toasts[data-mobile="bottom"] { bottom: var(--sdm-toast-bottom); }
+}
+
+.sdm-toast {
+  --tone: var(--color-brand-400);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem 0.75rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  color: rgb(245 245 245);
+  pointer-events: auto;
+  touch-action: pan-y;
+  user-select: none;
+  box-shadow:
+    0 18px 40px -14px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(255 255 255 / 0.08) inset;
+}
+.sdm-toast[data-kind="error"] { --tone: oklch(0.7 0.18 25); }
+.sdm-toast[data-kind="info"] { --tone: oklch(0.75 0.12 230); }
+
+.sdm-toast[data-style="glass"] {
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--tone) 14%, transparent), transparent 55%),
+    color-mix(in oklab, var(--color-surface-raised) 80%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+.sdm-toast[data-style="solid"] {
+  background: var(--color-surface-raised);
+  box-shadow:
+    0 18px 40px -14px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(255 255 255 / 0.1) inset,
+    inset 3px 0 0 var(--tone);
+}
+.sdm-toast[data-style="accent"] {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--tone) 78%, black), color-mix(in oklab, var(--tone) 52%, black));
+}
+
+/* Capa da música com o ícone do tipo de aviso no canto — ou só o ícone. */
+.sdm-toast-media {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.sdm-toast-media.has-cover { width: 3rem; height: 3rem; }
+.sdm-toast-media img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.625rem;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.sdm-toast-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--tone) 35%, transparent) inset;
+}
+.sdm-toast-icon svg { width: 1.125rem; height: 1.125rem; }
+.sdm-toast-media.has-cover .sdm-toast-icon {
+  position: absolute;
+  right: -0.375rem;
+  bottom: -0.375rem;
+  width: 1.375rem;
+  height: 1.375rem;
+  color: rgb(255 255 255);
+  background: var(--tone);
+  box-shadow: 0 0 0 2px var(--color-surface-raised);
+}
+.sdm-toast-media.has-cover .sdm-toast-icon svg { width: 0.75rem; height: 0.75rem; }
+.sdm-toast[data-style="accent"] .sdm-toast-icon { color: rgb(255 255 255); background: rgb(255 255 255 / 0.18); box-shadow: none; }
+.sdm-toast[data-style="accent"] .sdm-toast-media.has-cover .sdm-toast-icon { background: rgb(0 0 0 / 0.45); }
+.sdm-toast.is-busy .sdm-toast-icon svg { animation: sdm-toast-busy 1.1s ease-in-out infinite; }
+
+.sdm-toast-body { min-width: 0; flex: 1; }
+.sdm-toast-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.sdm-toast-msg {
+  margin-top: 0.125rem;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: rgb(212 212 212);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sdm-toast[data-style="accent"] .sdm-toast-msg { color: rgb(255 255 255 / 0.85); }
+
+.sdm-toast-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  align-self: flex-start;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.25rem -0.25rem 0 0;
+  border-radius: 9999px;
+  color: rgb(163 163 163);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.sdm-toast-close:hover { color: rgb(255 255 255); background: rgb(255 255 255 / 0.1); }
+.sdm-toast-close:focus-visible { outline: 2px solid var(--tone); outline-offset: 1px; }
+.sdm-toast-close svg { width: 0.875rem; height: 0.875rem; }
+@media (pointer: coarse) {
+  .sdm-toast-close { width: 2.25rem; height: 2.25rem; margin: -0.5rem -0.5rem 0 0; }
+}
+
+/* A barra é o cronômetro: o aviso some no fim da animação (toast.js), então
+   pausá-la pausa o tempo. Sem "barra de tempo" ela só fica invisível. */
+.sdm-toast-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  transform-origin: left;
+  background: var(--tone);
+  opacity: 0;
+  animation: sdm-toast-timer var(--sdm-toast-duration, 5s) linear forwards;
+}
+.sdm-toast.has-bar .sdm-toast-bar { opacity: 0.85; }
+.sdm-toast[data-style="accent"] .sdm-toast-bar { background: rgb(255 255 255 / 0.7); }
+.sdm-toast.is-held .sdm-toast-bar,
+.sdm-toast.is-pausable:hover .sdm-toast-bar,
+.sdm-toast.is-pausable:focus-within .sdm-toast-bar { animation-play-state: paused; }
+
+@keyframes sdm-toast-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@keyframes sdm-toast-busy {
+  0%, 100% { transform: translateY(-1.5px); }
+  50% { transform: translateY(1.5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sdm-toast.is-busy .sdm-toast-icon svg { animation: none; }
+}

@@ -1,0 +1,167 @@
+package admin
+
+import "github.com/somdomato/somdomato/web/templates/components"
+
+// ToastSettingsPage alimenta /admin/avisos: como aparecem os avisos (toasts)
+// mostrados ao pedir ou enviar uma música. Espelha settings.Toast
+// (api/internal/settings, inacessível daqui por ser "internal").
+type ToastSettingsPage struct {
+	Enabled              bool
+	Position             string
+	MobilePosition       string
+	Style                string
+	DurationSeconds      int
+	ErrorDurationSeconds int
+	MaxVisible           int
+	ShowProgress         bool
+	PauseOnHover         bool
+	ShowClose            bool
+	ShowCover            bool
+	OnRequest            bool
+	OnSend               bool
+	OnSendDone           bool
+
+	MinSeconds, MaxSeconds  int
+	MinVisible, MaxVisible2 int
+
+	CSRFToken string
+	Notice    string
+	Error     string
+}
+
+type toastOption struct{ Value, Label, Hint string }
+
+// No grid de posição, Hint guarda o alinhamento do "aviso" desenhado na
+// célula (classes Tailwind).
+var toastPositionGrid = []toastOption{
+	{"top-left", "Topo à esquerda", "items-start justify-start"},
+	{"top-center", "Topo ao centro", "items-start justify-center"},
+	{"top-right", "Topo à direita", "items-start justify-end"},
+	{"bottom-left", "Base à esquerda", "items-end justify-start"},
+	{"bottom-center", "Base ao centro", "items-end justify-center"},
+	{"bottom-right", "Base à direita", "items-end justify-end"},
+}
+
+var toastMobileOptions = []toastOption{
+	{"top", "No topo", "Abaixo do cabeçalho, ocupando a largura da tela."},
+	{"bottom", "Na base", "Perto do polegar, acima da barra da playlist."},
+}
+
+var toastStyleOptions = []toastOption{
+	{"glass", "Vidro", "Translúcido, com desfoque do fundo."},
+	{"solid", "Sólido", "Fundo opaco, máximo contraste."},
+	{"accent", "Colorido", "Fundo na cor do tipo de aviso."},
+}
+
+templ ToastSettings(p ToastSettingsPage, player *components.PlayerData) {
+	@Shell("Avisos", "toasts", player) {
+		<h1 class="text-xl font-bold">Avisos</h1>
+		<p class="mt-1 text-sm text-neutral-400">
+			Os avisos aparecem quando alguém pede uma música ou envia uma nova (início e fim do download). Ajuste onde e como eles aparecem; use os botões de teste para ver o resultado antes de salvar.
+		</p>
+		if p.Notice != "" {
+			<p class="mt-3 text-sm text-emerald-300">{ p.Notice }</p>
+		}
+		if p.Error != "" {
+			<p class="mt-3 text-sm text-red-400">{ p.Error }</p>
+		}
+		<form method="POST" action="/admin/avisos" data-toast-form class="mt-4 space-y-4 text-sm">
+			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
+			<section class="rounded-xl bg-surface-raised p-4 ring-1 ring-white/5 sm:p-5">
+				<h2 class="font-semibold">Quando avisar</h2>
+				<div class="mt-3 grid gap-3 sm:grid-cols-2">
+					@displaySwitch("enabled", "Avisos ligados", "Desligado, nenhum aviso aparece: o resultado fica só na própria lista, e o modal de pedidos/envio não fecha sozinho.", p.Enabled)
+					@displaySwitch("on_request", "Pedido de música", "Pedido aceito ou recusado (ex.: música tocou há pouco).", p.OnRequest)
+					@displaySwitch("on_send", "Envio iniciado", "Quando o download de uma música enviada começa (ou é recusado).", p.OnSend)
+					@displaySwitch("on_send_done", "Envio concluído", "Quando o download termina ou falha — mesmo que a pessoa tenha fechado o modal ou mudado de página.", p.OnSendDone)
+				</div>
+			</section>
+			<section class="rounded-xl bg-surface-raised p-4 ring-1 ring-white/5 sm:p-5">
+				<h2 class="font-semibold">Posição</h2>
+				<div class="mt-3 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+					<fieldset>
+						<legend class="text-xs font-semibold uppercase tracking-wide text-neutral-400">Computador e tablet</legend>
+						<div class="mt-2 grid aspect-[16/10] grid-cols-3 grid-rows-2 gap-1.5 rounded-xl bg-surface/60 p-1.5 ring-1 ring-white/10">
+							for _, o := range toastPositionGrid {
+								<label
+									title={ o.Label }
+									class={ "group flex cursor-pointer rounded-lg p-2 ring-1 ring-white/5 transition hover:bg-white/5 has-[:checked]:bg-brand-500/15 has-[:checked]:ring-brand-500/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-400", o.Hint }
+								>
+									<input type="radio" name="position" value={ o.Value } class="sr-only" checked?={ p.Position == o.Value } required/>
+									<span class="sr-only">{ o.Label }</span>
+									<span class="h-2.5 w-8 rounded-full bg-white/15 transition group-has-[:checked]:bg-brand-400" aria-hidden="true"></span>
+								</label>
+							}
+						</div>
+					</fieldset>
+					<fieldset>
+						<legend class="text-xs font-semibold uppercase tracking-wide text-neutral-400">Celular</legend>
+						<div class="mt-2 grid gap-2">
+							for _, o := range toastMobileOptions {
+								@toastRadio("mobile_position", o, p.MobilePosition == o.Value)
+							}
+						</div>
+					</fieldset>
+				</div>
+			</section>
+			<section class="rounded-xl bg-surface-raised p-4 ring-1 ring-white/5 sm:p-5">
+				<h2 class="font-semibold">Aparência</h2>
+				<fieldset class="mt-3">
+					<legend class="sr-only">Estilo</legend>
+					<div class="grid gap-2 sm:grid-cols-3">
+						for _, o := range toastStyleOptions {
+							@toastRadio("style", o, p.Style == o.Value)
+						}
+					</div>
+				</fieldset>
+				<div class="mt-3 grid gap-3 sm:grid-cols-2">
+					@displaySwitch("show_cover", "Mostrar capa", "Capa da música no aviso — a mesma do player.", p.ShowCover)
+					@displaySwitch("show_progress", "Barra de tempo", "Linha fina que mostra quanto falta para o aviso sumir.", p.ShowProgress)
+					@displaySwitch("pause_on_hover", "Pausar ao passar o mouse", "O tempo para enquanto o cursor (ou o dedo) estiver sobre o aviso.", p.PauseOnHover)
+					@displaySwitch("show_close", "Botão de fechar", "No celular o aviso também pode ser dispensado arrastando para o lado.", p.ShowClose)
+				</div>
+			</section>
+			<section class="rounded-xl bg-surface-raised p-4 ring-1 ring-white/5 sm:p-5">
+				<h2 class="font-semibold">Tempo</h2>
+				<div class="mt-3 grid gap-4 sm:grid-cols-3">
+					@toastNumber("duration_seconds", "Sucesso e informação (s)", p.DurationSeconds, p.MinSeconds, p.MaxSeconds)
+					@toastNumber("error_duration_seconds", "Erros (s)", p.ErrorDurationSeconds, p.MinSeconds, p.MaxSeconds)
+					@toastNumber("max_visible", "Avisos ao mesmo tempo", p.MaxVisible, p.MinVisible, p.MaxVisible2)
+				</div>
+			</section>
+			<div class="flex flex-wrap items-center gap-2">
+				<span class="mr-1 text-xs text-neutral-400">Testar:</span>
+				<button type="button" data-toast-preview="success" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/15">Pedido aceito</button>
+				<button type="button" data-toast-preview="info" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/15">Envio iniciado</button>
+				<button type="button" data-toast-preview="error" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/15">Erro</button>
+				<button type="submit" class="ml-auto rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Salvar</button>
+			</div>
+		</form>
+	}
+}
+
+templ toastRadio(name string, o toastOption, checked bool) {
+	<label class="flex cursor-pointer items-start gap-3 rounded-lg bg-surface/50 p-3 ring-1 ring-white/5 transition hover:ring-white/10 has-[:checked]:bg-brand-500/10 has-[:checked]:ring-brand-500/40">
+		<input type="radio" name={ name } value={ o.Value } class="mt-1 accent-brand-500" checked?={ checked } required/>
+		<span class="min-w-0">
+			<span class="block font-semibold text-neutral-100">{ o.Label }</span>
+			<span class="block text-xs text-neutral-400">{ o.Hint }</span>
+		</span>
+	</label>
+}
+
+templ toastNumber(name, label string, value, min, max int) {
+	<label class="block">
+		{ label }
+		<input
+			type="number"
+			name={ name }
+			min={ itoaInt(min) }
+			max={ itoaInt(max) }
+			value={ itoaInt(value) }
+			required
+			class="mt-1 block w-28 rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-white/10"
+		/>
+		<span class="mt-1 block text-xs text-neutral-500">{ itoaInt(min) } a { itoaInt(max) }</span>
+	</label>
+}

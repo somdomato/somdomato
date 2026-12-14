@@ -103,7 +103,7 @@ var RotationTiers = []RotationType{
 // VoteRotationThreshold é o número de curtidas (ou descurtidas) líquidas
 // necessário para deslocar uma música um degrau de RotationTiers acima
 // (ou abaixo).
-const VoteRotationThreshold = 5
+const VoteRotationThreshold = 3
 
 // VoteWeightStep é o multiplicador de peso no sorteio por voto líquido:
 // cada curtida multiplica a chance da música por esse valor e cada

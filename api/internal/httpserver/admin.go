@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -71,6 +72,7 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 
 	registerAdminJingleRoutes(mux, app)
 	registerAdminHomeRoutes(mux, app)
+	registerAdminToastRoutes(mux, app)
 
 	mux.HandleFunc("GET /admin/usuarios", requirePermission(app, rbac.PermUsersManage, handleAdminUsersList(app)))
 	mux.HandleFunc("POST /admin/usuarios", requirePermission(app, rbac.PermUsersManage, requireCSRF(handleAdminUserCreate(app))))
@@ -223,24 +225,15 @@ func requestLiquidsoapSkip(ctx context.Context, app *App, genre string, flush bo
 
 // --- Músicas -------------------------------------------------------------
 
-// songsPerPageOptions são os tamanhos de página aceitos em /admin/musicas;
-// 0 representa "Tudo" (sem paginação).
-var songsPerPageOptions = []int{20, 50, 100, 200, 0}
-
 func songsPerPage(raw string) int {
-	if raw == "" {
-		return 50
-	}
 	n, err := strconv.Atoi(raw)
 	if err != nil {
-		return 50
+		return admintpl.SongsDefaultPerPage
 	}
-	for _, opt := range songsPerPageOptions {
-		if opt == n {
-			return n
-		}
+	if slices.Contains(admintpl.SongsPerPageOptions, n) {
+		return n
 	}
-	return 50
+	return admintpl.SongsDefaultPerPage
 }
 
 // songsPageFromValues lê o estado de busca/paginação/ordenação da lista de
@@ -250,11 +243,15 @@ func songsPageFromValues(v url.Values) admintpl.SongsPageInfo {
 	if page < 1 {
 		page = 1
 	}
-	sort := v.Get("sort")
+	sort, dir := v.Get("sort"), v.Get("dir")
+	// "order" (seletor compacto do celular) traz chave e direção juntas,
+	// ex. "created.desc".
+	if order := v.Get("order"); order != "" {
+		sort, dir, _ = strings.Cut(order, ".")
+	}
 	if _, ok := songs.AdminSortColumns[sort]; !ok {
 		sort = admintpl.SongsDefaultSort
 	}
-	dir := v.Get("dir")
 	if dir != "asc" && dir != "desc" {
 		dir = admintpl.SongsDefaultDir(sort)
 	}

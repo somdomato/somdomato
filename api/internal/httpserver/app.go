@@ -5,6 +5,7 @@ package httpserver
 import (
 	"log/slog"
 	"net/http"
+	"sync/atomic"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/somdomato/somdomato/api/config"
@@ -82,6 +83,9 @@ type App struct {
 	// Listeners guarda os ouvintes de cada rádio e os recordes de
 	// audiência mostrados no player (alimentado pelo polling do Icecast).
 	Listeners *listeners.Tracker
+
+	// toastCfg é o cache da configuração dos avisos (ver toast.go).
+	toastCfg atomic.Pointer[settings.Toast]
 }
 
 func NewRouter(app *App) http.Handler {
@@ -90,6 +94,7 @@ func NewRouter(app *App) http.Handler {
 	if app.Analytics != nil {
 		templates.SetTotalClicksSource(app.Analytics.TotalClicks)
 	}
+	templates.SetToastConfigSource(app.toastConfigJSON)
 
 	registerInternalRadioRoutes(mux, app)
 	registerFileRoutes(mux, app)

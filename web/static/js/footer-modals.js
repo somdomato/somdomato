@@ -118,10 +118,16 @@ if (!window.__sdmRemoteModals) {
 			return;
 		}
 		if (state !== "true") return;
-		if (query) {
-			const input = dialog.querySelector('[data-modal-body] input[type="search"]');
-			if (input && input.value !== query) {
+		const input = dialog.querySelector('[data-modal-body] input[type="search"]');
+		if (input) {
+			if (query && input.value !== query) {
 				input.value = query;
+				htmx.trigger(input.form, "search");
+			} else if (input.value.trim() && dialog.querySelector('[data-panel="pedidos"]')) {
+				// O painel de pedidos fica carregado entre aberturas: refaz a
+				// busca (local, barata) para não exibir resultados velhos —
+				// ex.: "Nenhuma música encontrada" logo após baixar a música
+				// pelo modal de envio. O de envio não refaz (consulta o Deezer).
 				htmx.trigger(input.form, "search");
 			}
 		}
@@ -129,16 +135,15 @@ if (!window.__sdmRemoteModals) {
 	};
 
 	// Pedido aceito / download iniciado dentro do modal: o servidor manda
-	// HX-Trigger "sdmModalDone" (ver setModalDoneTrigger em
-	// api/internal/httpserver/public.go) só no sucesso, então o modal fecha e
-	// a confirmação vai para o toast. Nas páginas /pedidos e /enviar (fora de
-	// um <dialog>) a resposta inline já basta e nada acontece aqui.
+	// HX-Trigger "sdmModalDone" (ver respondToast em
+	// api/internal/httpserver/toast.go) só no sucesso e só quando o aviso
+	// (toast.js, evento "sdmToast" na mesma resposta) vai aparecer, então o
+	// modal fecha e a confirmação fica no aviso. Nas páginas /pedidos e
+	// /enviar (fora de um <dialog>) nada acontece aqui.
 	document.addEventListener("sdmModalDone", (evt) => {
 		const dialog = evt.target.closest?.("dialog[data-modal-src]");
 		if (!dialog?.open) return;
 		dialog.close();
-		const message = evt.detail?.message;
-		if (message) window.sdmPlaylists?.toast?.(message);
 	});
 
 	document.addEventListener(

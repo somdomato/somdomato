@@ -188,6 +188,7 @@ templ LayoutWithMeta(title string, meta *PageMeta, player *components.PlayerData
 			<script src={ "/static/js/cover-skeleton.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/htmx.min.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/htmx-sse.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/toast.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/relative-time.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/list-animations.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/enviar-search.js?v=" + web.AssetVersion() }></script>
@@ -329,6 +330,10 @@ templ Footer() {
 	@contactModal()
 	@pedidosModal()
 	@enviarModal()
+	// Configuração dos avisos (toasts) para static/js/toast.js. Fica no <body>
+	// (e não no <head>) para que a navegação via hx-boost, que troca só o
+	// body, traga sempre a versão salva mais recente pelo admin.
+	<div id="sdm-toast-config" hidden data-config={ toastConfigJSON() }></div>
 	<script src={ "/static/js/footer-modals.js?v=" + web.AssetVersion() }></script>
 }
 

@@ -362,20 +362,27 @@ func handleEnviarBaixar(app *App) http.HandlerFunc {
 		// antes do handler e o htmx não troca o conteúdo do alvo em respostas
 		// não-2xx por padrão, então o usuário não via mensagem nenhuma.
 		isAdmin := isAdminRequest(app, r)
+		reject := func(message string) {
+			respondToast(w, r, app, toastPayload{
+				Kind: "error", Event: toastEventSend, Title: "Envio não iniciado",
+				Message: title + " — " + message, Cover: thumbnail,
+			}, false)
+			render(w, components.EnviarBaixarError(trackID, title, artist, message))
+		}
 		if !isAdmin && !enviarDownloadLimiter.Allow(clientIP(r)) {
-			render(w, components.EnviarBaixarError(trackID, title, artist, "limite de downloads atingido — tente novamente mais tarde"))
+			reject("limite de downloads atingido — tente novamente mais tarde")
 			return
 		}
 		if !enviarDownloadGlobalLimiter.Allow(enviarDownloadGlobalKey) {
-			render(w, components.EnviarBaixarError(trackID, title, artist, "limite de downloads atingido — tente novamente mais tarde"))
+			reject("limite de downloads atingido — tente novamente mais tarde")
 			return
 		}
 		if app.Deezer == nil {
-			render(w, components.EnviarBaixarError(trackID, title, artist, "download de músicas está desativado no momento"))
+			reject("download de músicas está desativado no momento")
 			return
 		}
 		if activeJobs.Load() >= maxActiveJobs {
-			render(w, components.EnviarBaixarError(trackID, title, artist, "muitos downloads em andamento — tente novamente em alguns minutos"))
+			reject("muitos downloads em andamento — tente novamente em alguns minutos")
 			return
 		}
 
@@ -387,7 +394,16 @@ func handleEnviarBaixar(app *App) http.HandlerFunc {
 		clientIP := clientIP(r)
 		go runDownloadJob(app, job, jobID, trackID, title, artist, thumbnail, clientIP, isAdmin)
 
-		setModalDoneTrigger(w, "Baixando “"+title+"”…")
+		started := toastPayload{
+			Kind: "info", Event: toastEventSend, Title: "Baixando sua música…",
+			Message: title + " — " + artist, Cover: thumbnail,
+		}
+		// O aviso de término só é acompanhado pelo navegador se o admin quiser
+		// avisos para esse evento (ver static/js/toast.js).
+		if toastWanted(app.toastConfig(r.Context()), toastEventSendDone) {
+			started.JobID = jobID
+		}
+		respondToast(w, r, app, started, true)
 		render(w, components.EnviarJobStarted(jobID, title, artist))
 	}
 }
@@ -419,7 +435,11 @@ func runDownloadJob(app *App, job *downloadJob, jobID, trackID, title, artist, t
 	})
 	if err != nil {
 		app.Log.Warn("download deezer falhou", "track_id", trackID, "ip", clientIP, "error", err)
-		job.publish(renderFragment(ctx, components.EnviarError(title, artist, downloadErrorMessage(err, isAdmin))))
+		msg := downloadErrorMessage(err, isAdmin)
+		job.publish(renderFragment(ctx, components.EnviarError(title, artist, msg, toastAttr(toastPayload{
+			Kind: "error", Event: toastEventSendDone, ID: "job-" + jobID, Title: "O envio falhou",
+			Message: title + " — " + msg, Cover: thumbnail,
+		}))))
 		return
 	}
 
@@ -428,11 +448,17 @@ func runDownloadJob(app *App, job *downloadJob, jobID, trackID, title, artist, t
 		Filename: result.Filename, Path: result.Path, Duration: result.Duration, RequestedIP: clientIP,
 	}); err != nil {
 		app.Log.Error("salvando upload", "error", err)
-		job.publish(renderFragment(ctx, components.EnviarError(title, artist, "erro ao salvar — tente novamente")))
+		job.publish(renderFragment(ctx, components.EnviarError(title, artist, "erro ao salvar — tente novamente", toastAttr(toastPayload{
+			Kind: "error", Event: toastEventSendDone, ID: "job-" + jobID, Title: "O envio falhou",
+			Message: title + " — erro ao salvar, tente novamente", Cover: thumbnail,
+		}))))
 		return
 	}
 
-	job.publish(renderFragment(ctx, components.EnviarDone(result.Title, result.Artist)))
+	job.publish(renderFragment(ctx, components.EnviarDone(result.Title, result.Artist, toastAttr(toastPayload{
+		Kind: "success", Event: toastEventSendDone, ID: "job-" + jobID, Title: "Música enviada!",
+		Message: result.Title + " — " + result.Artist + ". Agora ela passa pela avaliação automática.", Cover: thumbnail,
+	}))))
 }
 
 // downloadErrorMessage monta a mensagem exibida no lugar da linha de

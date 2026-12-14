@@ -117,14 +117,26 @@ templ EnviarProgress(title, artist string, percent int) {
 	</div>
 }
 
-templ EnviarDone(title, artist string) {
+// EnviarDone e EnviarError são o estado final do download. toast (JSON, pode
+// ser "") é o aviso que static/js/toast.js mostra quando o download termina —
+// lido do atributo data-sdm-toast pelo navegador, que acompanha o mesmo
+// stream /enviar/progresso/<id> mesmo depois de o modal ter sido fechado.
+templ EnviarDone(title, artist, toast string) {
 	<p class="truncate text-sm font-medium">{ title }</p>
 	<p class="truncate text-xs text-brand-300">{ artist } · baixada! aguardando avaliação automática.</p>
+	@toastMarker(toast)
 }
 
-templ EnviarError(title, artist, message string) {
+templ EnviarError(title, artist, message, toast string) {
 	<p class="truncate text-sm font-medium">{ title }</p>
 	<p class="truncate text-xs text-red-400">{ artist } · { message }</p>
+	@toastMarker(toast)
+}
+
+templ toastMarker(toast string) {
+	if toast != "" {
+		<span hidden data-sdm-toast={ toast }></span>
+	}
 }
 
 // EnviarBaixarError substitui a linha de resultado (mesmo alvo/outerHTML de
@@ -135,7 +147,7 @@ templ EnviarError(title, artist, message string) {
 templ EnviarBaixarError(trackID, title, artist, message string) {
 	<li class="flex items-center gap-3 px-4 py-2" id={ "track-" + trackID }>
 		<div class="min-w-0 flex-1">
-			@EnviarError(title, artist, message)
+			@EnviarError(title, artist, message, "")
 		</div>
 	</li>
 }

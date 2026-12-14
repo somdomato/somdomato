@@ -533,10 +533,6 @@ function refreshNowPlaying() {
 			nowPlaying.innerHTML = `
 				<div class="relative h-12 w-12 shrink-0 sm:h-11 sm:w-11" data-song-cover data-song-id="${escape(now.id)}">${cover}</div>
 				<div class="min-w-0 leading-tight">
-					<p class="mb-0.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-300">
-						<span class="relative flex h-1.5 w-1.5 shrink-0"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60"></span><span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500"></span></span>
-						Ao vivo
-					</p>
 					${texts}
 				</div>`;
 			// Os links novos ficam dentro do <header hx-boost>, mas criados via

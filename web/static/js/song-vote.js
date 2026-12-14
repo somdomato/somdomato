@@ -48,7 +48,7 @@
 		if (dislikeCount) dislikeCount.textContent = String(data.dislikes);
 		likeBtn?.setAttribute("aria-pressed", String(data.userVote === 1));
 		dislikeBtn?.setAttribute("aria-pressed", String(data.userVote === -1));
-		applyWeight(panel, data.rotation);
+		applyWeight(panel, data.rotation, data.weight);
 	};
 
 	// Nomes exibidos para cada rotação (config.RotationType). "inativo" não
@@ -65,11 +65,20 @@
 	// Marca no medidor (components.songWeightMeter) o nível atual com
 	// data-active e os anteriores com data-filled. Um voto pode deslocar a
 	// rotação (songs.Store.Vote), por isso roda a cada GET e POST.
-	const applyWeight = (panel, rotation) => {
+	// O rótulo também mostra o peso efetivo (degrau × votos, ver
+	// rotation.SongWeight), no mesmo formato do "Peso" da lista "Últimas"
+	// (components.formatWeight): cada curtida já o altera, mesmo sem
+	// trocar de degrau.
+	const formatWeight = (w) => w.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+
+	const applyWeight = (panel, rotation, weight) => {
 		const meter = panel.querySelector("[data-song-weight]");
 		if (!meter) return;
 		const label = meter.querySelector("[data-song-weight-label]");
-		if (label) label.textContent = WEIGHT_NAMES[rotation] ?? "—";
+		if (label) {
+			const name = WEIGHT_NAMES[rotation] ?? "—";
+			label.textContent = typeof weight === "number" && weight > 0 ? `${name} · ${formatWeight(weight)}` : name;
+		}
 		const steps = [...meter.querySelectorAll("[data-weight]")];
 		const activeIndex = steps.findIndex((li) => li.dataset.weight === rotation);
 		steps.forEach((li, i) => {

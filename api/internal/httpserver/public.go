@@ -4,13 +4,10 @@ package httpserver
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/banners"
@@ -210,6 +207,15 @@ type songVoteResponse struct {
 	// Rotation é o peso atual da música (config.RotationType), mostrado no
 	// medidor do painel da capa — um voto pode deslocá-lo.
 	Rotation string `json:"rotation"`
+	// Weight é o peso efetivo no sorteio (rotation.SongWeight): degrau ×
+	// multiplicador por votos — cada curtida já o altera, mesmo sem
+	// trocar de degrau. Mesmo valor do "Peso" da lista "Últimas".
+	Weight float64 `json:"weight"`
+}
+
+func newSongVoteResponse(likes, dislikes, userVote int, rot string) songVoteResponse {
+	weight := rotation.SongWeight(models.Song{Rotation: rot, LikesCount: likes, DislikesCount: dislikes})
+	return songVoteResponse{Likes: likes, Dislikes: dislikes, UserVote: userVote, Rotation: rot, Weight: weight}
 }
 
 // handleSongVotesGet devolve o placar de curtidas/descurtidas de uma
@@ -228,7 +234,7 @@ func handleSongVotesGet(app *App) http.HandlerFunc {
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, http.StatusOK, songVoteResponse{Likes: res.Likes, Dislikes: res.Dislikes, UserVote: res.UserVote, Rotation: string(res.Rotation)})
+		writeJSON(w, http.StatusOK, newSongVoteResponse(res.Likes, res.Dislikes, res.UserVote, string(res.Rotation)))
 	}
 }
 
@@ -254,7 +260,7 @@ func handleSongVotesPost(app *App) http.HandlerFunc {
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, http.StatusOK, songVoteResponse{Likes: res.Likes, Dislikes: res.Dislikes, UserVote: res.UserVote, Rotation: string(res.Rotation)})
+		writeJSON(w, http.StatusOK, newSongVoteResponse(res.Likes, res.Dislikes, res.UserVote, string(res.Rotation)))
 	}
 }
 
@@ -409,12 +415,17 @@ func handlePedidosSolicitar(app *App) http.HandlerFunc {
 		}
 
 		result, err := app.Requests.Add(r.Context(), songID, skipRepetitionCheck)
+		toast := requestToast(r.Context(), app, songID)
 		if err != nil {
 			app.Log.Error("adicionando pedido", "error", err)
+			toast.Kind, toast.Title, toast.Message = "error", "Não deu para pedir agora", "Erro ao processar o pedido. Tente de novo em instantes."
+			respondToast(w, r, app, toast, false)
 			_ = components.RequestFeedback("Erro ao processar o pedido.", false).Render(r.Context(), w)
 			return
 		}
 		if result.Repeated {
+			toast.Kind, toast.Title, toast.Message = "error", "Pedido não aceito", result.Message
+			respondToast(w, r, app, toast, false)
 			_ = components.RequestFeedback(result.Message, false).Render(r.Context(), w)
 			return
 		}
@@ -423,9 +434,24 @@ func handlePedidosSolicitar(app *App) http.HandlerFunc {
 		// real em quem estiver com a home aberta.
 		broadcastQueueUpdated(app, r.Context(), string(config.GenreGeral))
 		broadcastTop10Updated(app, r.Context())
-		setModalDoneTrigger(w, "Pedido adicionado à fila!")
+		toast.Kind, toast.Title = "success", "Pedido adicionado à fila!"
+		respondToast(w, r, app, toast, true)
 		_ = components.RequestFeedback("Pedido adicionado à fila!", true).Render(r.Context(), w)
 	}
+}
+
+// requestToast prepara o aviso de um pedido com a música (título, artista e
+// a mesma capa do player — ver cover.FallbackSQL); Kind/Title ficam a cargo
+// do chamador.
+func requestToast(ctx context.Context, app *App, songID int64) toastPayload {
+	t := toastPayload{Event: toastEventRequest}
+	song, err := app.Songs.GetByID(ctx, songID)
+	if err != nil || song == nil {
+		return t
+	}
+	t.Message = song.Title + " — " + song.Artist
+	t.Cover = song.Cover
+	return t
 }
 
 func handleArtistas(app *App) http.HandlerFunc {
@@ -589,30 +615,4 @@ func artistCoverState(r *http.Request, app *App, artist string) pages.ArtistCove
 	default:
 		return pages.ArtistCoverState{Kind: "none"}
 	}
-}
-
-// setModalDoneTrigger sinaliza (HX-Trigger "sdmModalDone") que uma ação
-// feita dentro dos modais de Pedidos/Enviar foi aceita: static/js/footer-modals.js
-// fecha o modal e mostra a mensagem num toast. Erros não disparam o evento,
-// para que a mensagem continue visível no próprio modal. O JSON é escapado
-// para ASCII (\uXXXX) porque o XHR lê os headers como Latin-1 e acentos
-// chegariam corrompidos.
-func setModalDoneTrigger(w http.ResponseWriter, message string) {
-	b, err := json.Marshal(map[string]map[string]string{"sdmModalDone": {"message": message}})
-	if err != nil {
-		return
-	}
-	var sb strings.Builder
-	for _, r := range string(b) {
-		switch {
-		case r < 0x80:
-			sb.WriteRune(r)
-		case r <= 0xFFFF:
-			fmt.Fprintf(&sb, `\u%04x`, r)
-		default:
-			r1, r2 := utf16.EncodeRune(r)
-			fmt.Fprintf(&sb, `\u%04x\u%04x`, r1, r2)
-		}
-	}
-	w.Header().Set("HX-Trigger", sb.String())
 }

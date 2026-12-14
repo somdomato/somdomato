@@ -80,14 +80,14 @@ func TestApplyVoteShift(t *testing.T) {
 		wantRotation config.RotationType
 		wantShift    int
 	}{
-		{"saldo abaixo do limiar não desloca", config.RotationNormal, 0, 4, 0, config.RotationNormal, 0},
-		{"5 curtidas líquidas sobe um degrau", config.RotationNormal, 0, 5, 0, config.RotationPesado, 1},
-		{"10 curtidas líquidas sobe dois degraus", config.RotationNormal, 0, 10, 0, config.RotationUltrapesada, 2},
-		{"5 descurtidas líquidas desce um degrau", config.RotationNormal, 0, 0, 5, config.RotationLeve, -1},
-		{"não desce abaixo de ultraleve", config.RotationUltraleve, 0, 0, 50, config.RotationUltraleve, -10},
-		{"não sobe acima de ultrapesada", config.RotationUltrapesada, 0, 50, 0, config.RotationUltrapesada, 10},
-		{"inativo nunca é deslocado por voto", config.RotationInativo, 0, 20, 0, config.RotationInativo, 4},
-		{"desfazer uma curtida desce de volta", config.RotationPesado, 1, 4, 0, config.RotationNormal, 0},
+		{"saldo abaixo do limiar não desloca", config.RotationNormal, 0, 2, 0, config.RotationNormal, 0},
+		{"3 curtidas líquidas sobe um degrau", config.RotationNormal, 0, 3, 0, config.RotationPesado, 1},
+		{"6 curtidas líquidas sobe dois degraus", config.RotationNormal, 0, 6, 0, config.RotationUltrapesada, 2},
+		{"3 descurtidas líquidas desce um degrau", config.RotationNormal, 0, 0, 3, config.RotationLeve, -1},
+		{"não desce abaixo de ultraleve", config.RotationUltraleve, 0, 0, 30, config.RotationUltraleve, -10},
+		{"não sobe acima de ultrapesada", config.RotationUltrapesada, 0, 30, 0, config.RotationUltrapesada, 10},
+		{"inativo nunca é deslocado por voto", config.RotationInativo, 0, 12, 0, config.RotationInativo, 4},
+		{"desfazer uma curtida desce de volta", config.RotationPesado, 1, 2, 0, config.RotationNormal, 0},
 	}
 
 	for _, tc := range cases {
