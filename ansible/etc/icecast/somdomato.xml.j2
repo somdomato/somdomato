@@ -10,11 +10,12 @@
              derrubá-lo ("fallen too far behind"). 100 KB (~6s a 128 kbps)
              desconectava quem tinha qualquer oscilação de rede (4G, Wi-Fi
              fraco), e o player só voltava após a reconexão — a "travada".
-             512 KB (~32s) é o default do Icecast. -->
-        <queue-size>524288</queue-size>
-        <client-timeout>30</client-timeout>
+             512 KB (~32s) é o default do Icecast; usamos 1 MB (~65s), o
+             mesmo valor que já roda em produção. -->
+        <queue-size>1048576</queue-size>
+        <client-timeout>60</client-timeout>
         <header-timeout>15</header-timeout>
-        <source-timeout>10</source-timeout>
+        <source-timeout>30</source-timeout>
         <burst-on-connect>1</burst-on-connect>
         <!-- Rajada enviada ao conectar (~8s a 128 kbps): enche o buffer do
              navegador logo de início, dando folga para absorver oscilações.

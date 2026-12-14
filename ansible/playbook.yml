@@ -413,6 +413,23 @@
       loop: [/var/log/liquidsoap, /var/lib/liquidsoap]
       tags: [liquidsoap]
 
+    # Lido pelo playbook do repo stream quando ele roda no próprio servidor
+    # (deploy via GitHub Actions), onde ../somdomato/.env não existe.
+    - name: Gerar /etc/default/somdomato-liquidsoap (variáveis do repo stream)
+      ansible.builtin.copy:
+        dest: /etc/default/somdomato-liquidsoap
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          DOMAIN={{ domain }}
+          API_HTTP_PORT={{ api_http_port }}
+          RADIO_INTERNAL_TOKEN={{ radio_internal_token }}
+          HARBOR_PASSWORD={{ harbor_password }}
+          ICECAST_SOURCE_PASSWORD={{ icecast_source_password }}
+      no_log: true
+      tags: [liquidsoap, icecast, streaming, stream-env]
+
     - name: Gerar script Liquidsoap a partir do vault
       ansible.builtin.template:
         src: etc/liquidsoap/somdomato.liq.j2
