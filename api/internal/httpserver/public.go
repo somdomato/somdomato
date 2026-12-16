@@ -32,7 +32,8 @@ func registerPublicRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("POST /pedidos/solicitar", withRateLimit(publicRequestLimiter, requireCSRF(handlePedidosSolicitar(app))))
 	mux.HandleFunc("GET /artistas", handleArtistas(app))
 	mux.HandleFunc("GET /artistas/{artist}", handleArtistDetail(app))
-	mux.HandleFunc("GET /artistas/{artist}/{song}", handleSongDetail(app))
+	mux.HandleFunc("GET /musicas/{artist}/{song}", handleSongDetail(app))
+	mux.HandleFunc("GET /artistas/{artist}/{song}", handleLegacySongRedirect)
 	mux.HandleFunc("GET /api/now-playing", handleNowPlayingAPI(app))
 	mux.HandleFunc("GET /api/songs/{id}/votes", handleSongVotesGet(app))
 	mux.HandleFunc("POST /api/songs/{id}/votes", withRateLimit(songVoteLimiter, requireCSRFHeader(handleSongVotesPost(app))))
@@ -495,13 +496,13 @@ func handleArtistas(app *App) http.HandlerFunc {
 // /artistas/alan-e-aladim); links antigos com o nome escapado ou com o slug
 // antigo (/artistas/alan-aladim) recebem 301 para o slug. Responde 404 (e devolve ok=false) quando nada bate.
 func resolveArtistSlug(app *App, w http.ResponseWriter, r *http.Request) (string, bool) {
-	return resolveArtistSlugWithSuffix(app, w, r, "")
+	return resolveArtistSlugFor(app, w, r, slug.ArtistPath)
 }
 
-// resolveArtistSlugWithSuffix é o resolveArtistSlug para rotas abaixo de
-// /artistas/{artist} (ex.: a página da música): suffix é o resto do caminho
-// já escapado ("/evidencias"), mantido nos redirects para o slug canônico.
-func resolveArtistSlugWithSuffix(app *App, w http.ResponseWriter, r *http.Request, suffix string) (string, bool) {
+// resolveArtistSlugFor é o resolveArtistSlug para qualquer rota com {artist}
+// (ex.: a página da música): pathFor monta, a partir do nome do artista, a
+// URL canônica (já escapada) usada nos redirects.
+func resolveArtistSlugFor(app *App, w http.ResponseWriter, r *http.Request, pathFor func(artist string) string) (string, bool) {
 	param := r.PathValue("artist")
 	artists, err := app.Songs.ListArtists(r.Context())
 	if err != nil {
@@ -514,7 +515,7 @@ func resolveArtistSlugWithSuffix(app *App, w http.ResponseWriter, r *http.Reques
 	var bySlug, byLegacy string
 	for _, a := range artists {
 		if a == param {
-			if canonical := slug.ArtistPath(a) + suffix; canonical != r.URL.EscapedPath() {
+			if canonical := pathFor(a); canonical != r.URL.EscapedPath() {
 				target := canonical
 				if r.URL.RawQuery != "" {
 					target += "?" + r.URL.RawQuery
@@ -533,13 +534,13 @@ func resolveArtistSlugWithSuffix(app *App, w http.ResponseWriter, r *http.Reques
 	}
 	if bySlug == "" && byLegacy != "" {
 		// Slug antigo, sem o "e" no lugar do "&" (ex.: /artistas/clayton-romario).
-		http.Redirect(w, r, slug.ArtistPath(byLegacy)+suffix, http.StatusMovedPermanently)
+		http.Redirect(w, r, pathFor(byLegacy), http.StatusMovedPermanently)
 		return "", false
 	}
 	if bySlug != "" {
 		if param != wanted {
 			// Slug fora do formato canônico (ex.: maiúsculas) -> normaliza.
-			http.Redirect(w, r, slug.ArtistPath(bySlug)+suffix, http.StatusMovedPermanently)
+			http.Redirect(w, r, pathFor(bySlug), http.StatusMovedPermanently)
 			return "", false
 		}
 		return bySlug, true

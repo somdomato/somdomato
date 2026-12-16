@@ -38,7 +38,7 @@ func (n NowPlaying) ArtistURL() string {
 }
 
 // SongURL aponta para a página da música pelo id
-// (/artistas/{artista}/{id}): handleSongDetail redireciona para a URL
+// (/musicas/{artista}/{id}): handleSongDetail redireciona para a URL
 // canônica com o slug do título, que depende da lista inteira do artista
 // (ver slug.SongSlugs) e não compensa calcular a cada troca de faixa.
 func (n NowPlaying) SongURL() string {

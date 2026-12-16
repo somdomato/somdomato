@@ -62,17 +62,21 @@ func makeSlug(s string) string {
 // Se o nome não gerar slug (só símbolos), cai no nome escapado para a rota
 // continuar resolvendo.
 func ArtistPath(name string) string {
+	return "/artistas/" + artistSegment(name)
+}
+
+func artistSegment(name string) string {
 	if s := Make(name); s != "" {
-		return "/artistas/" + s
+		return s
 	}
-	return "/artistas/" + url.PathEscape(name)
+	return url.PathEscape(name)
 }
 
 // SongPath devolve a URL pública da página de uma música
-// (/artistas/{artista}/{musica}). songSlug vem de SongSlugs, que já resolve
+// (/musicas/{artista}/{musica}). songSlug vem de SongSlugs, que já resolve
 // títulos sem slug e títulos repetidos do mesmo artista.
 func SongPath(artist, songSlug string) string {
-	return ArtistPath(artist) + "/" + songSlug
+	return "/musicas/" + artistSegment(artist) + "/" + songSlug
 }
 
 // SongSlugs atribui um slug único a cada música de um mesmo artista, na

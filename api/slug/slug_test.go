@@ -28,7 +28,7 @@ func TestSongSlugs(t *testing.T) {
 			t.Errorf("SongSlugs[%d] = %q, quero %q", i, got[i], want[i])
 		}
 	}
-	if p := SongPath("Zezé Di Camargo & Luciano", "e-o-amor"); p != "/artistas/zeze-di-camargo-e-luciano/e-o-amor" {
+	if p := SongPath("Zezé Di Camargo & Luciano", "e-o-amor"); p != "/musicas/zeze-di-camargo-e-luciano/e-o-amor" {
 		t.Errorf("SongPath = %q", p)
 	}
 }

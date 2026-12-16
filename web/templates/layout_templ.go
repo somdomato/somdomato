@@ -280,11 +280,11 @@ func ogDescription(player *components.PlayerData) string {
 
 // PageMeta sobrescreve as tags OpenGraph/Twitter Card padrão (que descrevem
 // a faixa tocando agora) — usado em páginas com conteúdo próprio para
-// compartilhar, como a página de uma música (/artistas/{artista}/{musica}).
+// compartilhar, como a página de uma música (/musicas/{artista}/{musica}).
 type PageMeta struct {
 	Title       string
 	Description string
-	// Image e Path são caminhos do site (ex.: /covers/x.jpg, /artistas/a/b);
+	// Image e Path são caminhos do site (ex.: /covers/x.jpg, /musicas/a/b);
 	// viram URLs absolutas aqui.
 	Image string
 	Path  string

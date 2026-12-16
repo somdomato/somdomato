@@ -266,23 +266,58 @@ func rotationBadgeClass(r string) string {
 
 // songsSortTh é um cabeçalho clicável que ordena a lista pela coluna key.
 templ songsSortTh(p SongsPageInfo, key, class, title string) {
-	<th class={ tblTh, class } title={ title } aria-sort={ songsAriaSort(p, key) }>
-		<button
-			type="button"
-			hx-get={ songsSortURL(p, key) }
-			hx-target="#songs-table"
-			class={ "inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-neutral-200", templ.KV("text-brand-300", p.Sort == key) }
-		>
+	<th class={ songTh, class } title={ title } aria-sort={ songsAriaSort(p, key) }>
+		@songsSortBtn(p, key) {
 			{ children... }
-			if p.Sort == key {
-				if p.Dir == "asc" {
-					<span aria-hidden="true">▲</span>
-				} else {
-					<span aria-hidden="true">▼</span>
-				}
-			}
-		</button>
+		}
 	</th>
+}
+
+// songsTitleTh é o cabeçalho da coluna principal, que reúne música e
+// artista: cada nome ordena pelo seu campo.
+templ songsTitleTh(p SongsPageInfo) {
+	<th class={ songTh } aria-sort={ songsTitleAriaSort(p) }>
+		<span class="inline-flex items-center gap-1.5">
+			<span title="Ordenar por música">
+				@songsSortBtn(p, "title") {
+					Música
+				}
+			</span>
+			<span aria-hidden="true" class="text-neutral-600">/</span>
+			<span title="Ordenar por artista">
+				@songsSortBtn(p, "artist") {
+					Artista
+				}
+			</span>
+		</span>
+	</th>
+}
+
+// songsTitleAriaSort é o aria-sort da coluna que reúne música e artista.
+func songsTitleAriaSort(p SongsPageInfo) string {
+	if p.Sort == "artist" {
+		return songsAriaSort(p, "artist")
+	}
+	return songsAriaSort(p, "title")
+}
+
+// songsSortBtn é o botão de ordenação usado dentro dos cabeçalhos.
+templ songsSortBtn(p SongsPageInfo, key string) {
+	<button
+		type="button"
+		hx-get={ songsSortURL(p, key) }
+		hx-target="#songs-table"
+		class={ "inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-neutral-200", templ.KV("text-brand-300", p.Sort == key) }
+	>
+		{ children... }
+		if p.Sort == key {
+			if p.Dir == "asc" {
+				<span aria-hidden="true">▲</span>
+			} else {
+				<span aria-hidden="true">▼</span>
+			}
+		}
+	</button>
 }
 
 templ songsPerPageOption(value int, label string, current int) {
@@ -318,7 +353,7 @@ templ xIcon() {
 }
 
 // songStats é o resumo de curtidas/reproduções mostrado na linha secundária
-// da música no celular, onde as colunas próprias ficam escondidas.
+// da música nas telas em que as colunas próprias ficam escondidas.
 templ songStats(s models.Song) {
 	<span class="inline-flex shrink-0 items-center gap-2 tabular-nums text-neutral-500">
 		<span class="inline-flex items-center gap-0.5" title="Curtidas">
@@ -402,36 +437,31 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 		<table class={ tbl }>
 			<thead class={ tblHead }>
 				<tr>
-					@songsSortTh(page, "title", "", "Ordenar por música") {
-						Música
-					}
-					@songsSortTh(page, "artist", "hidden md:table-cell", "Ordenar por artista") {
-						Artista
-					}
+					@songsTitleTh(page)
 					@songsSortTh(page, "genre", "hidden lg:table-cell", "Ordenar por gênero") {
 						Gênero
 					}
 					@songsSortTh(page, "rotation", "hidden sm:table-cell", "Ordenar por rotação") {
 						Rotação
 					}
-					@songsSortTh(page, "likes", "hidden w-14 text-center sm:table-cell", "Curtidas") {
+					@songsSortTh(page, "likes", "hidden text-center lg:table-cell", "Curtidas") {
 						@heartIcon("h-3 w-3")
 						<span class="sr-only">Curtidas</span>
 					}
-					@songsSortTh(page, "plays", "hidden w-14 text-center sm:table-cell", "Reproduções") {
+					@songsSortTh(page, "plays", "hidden text-center lg:table-cell", "Reproduções") {
 						@playIcon("h-3 w-3")
 						<span class="sr-only">Reproduções</span>
 					}
-					@songsSortTh(page, "created", "hidden sm:table-cell", "Ordenar por data de adição") {
+					@songsSortTh(page, "created", "hidden lg:table-cell", "Ordenar por data de adição") {
 						Adicionada
 					}
-					<th class={ tblTh, "w-px text-right" }><span class="sr-only">Ações</span></th>
+					<th class={ songTh, "w-px text-right" }><span class="sr-only">Ações</span></th>
 				</tr>
 			</thead>
 			<tbody class={ tblBody }>
 				if len(songsList) == 0 {
 					<tr>
-						<td colspan="8" class={ tblEmpty }>
+						<td colspan="7" class={ tblEmpty }>
 							if page.Query != "" {
 								Nenhuma música encontrada para "{ page.Query }".
 							} else {
@@ -442,30 +472,25 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 				}
 				for _, s := range songsList {
 					<tr id={ "song-row-" + itoa64(s.ID) } data-song-id={ itoa64(s.ID) } class={ tblRow, "data-previewing:bg-brand-500/[0.06]" }>
-						<td class={ tblMainTd }>
+						<td class={ songTitleTd }>
 							<div class="flex min-w-0 items-center gap-1.5">
 								@songCoverPreview(s)
 								<div class="min-w-0 flex-1">
 									<p class={ tblTitle }>
 										@songEditable(s, "title", s.Title, "Título")
 									</p>
-									<p class={ tblSub, "md:hidden" }>
+									<p class={ tblSub }>
 										<span class="min-w-0">
 											@songEditable(s, "artist", s.Artist, "Artista")
 										</span>
-										<span class="sm:hidden">
+										<span class="lg:hidden">
 											@songStats(s)
 										</span>
 									</p>
 								</div>
 							</div>
 						</td>
-						<td class={ tblTd, "hidden text-neutral-300 md:table-cell" }>
-							<div class="-ml-1 max-w-[12rem] xl:max-w-[14rem]">
-								@songEditable(s, "artist", s.Artist, "Artista")
-							</div>
-						</td>
-						<td class={ tblTd, "hidden lg:table-cell" }>
+						<td class={ songTd, "hidden lg:table-cell" }>
 							<button
 								type="button"
 								data-song-pick="genre"
@@ -480,7 +505,7 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 								@chevronIcon()
 							</button>
 						</td>
-						<td class={ tblTd, "hidden sm:table-cell" }>
+						<td class={ songTd, "hidden sm:table-cell" }>
 							<button
 								type="button"
 								data-song-pick="rotation"
@@ -497,12 +522,12 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 								@chevronIcon()
 							</button>
 						</td>
-						<td class={ tblTd, "hidden text-center tabular-nums text-neutral-300 sm:table-cell" }>{ itoaInt(s.LikesCount) }</td>
-						<td class={ tblTd, "hidden text-center tabular-nums text-neutral-300 sm:table-cell" }>{ itoaInt(s.PlaysCount) }</td>
-						<td class={ tblTd, "hidden text-xs text-neutral-400 sm:table-cell" }>
+						<td class={ songTd, "hidden text-center tabular-nums text-neutral-300 lg:table-cell" }>{ itoaInt(s.LikesCount) }</td>
+						<td class={ songTd, "hidden text-center tabular-nums text-neutral-300 lg:table-cell" }>{ itoaInt(s.PlaysCount) }</td>
+						<td class={ songTd, "hidden text-xs text-neutral-400 lg:table-cell" }>
 							@songAdded(s.CreatedAt, "")
 						</td>
-						<td class={ tblTd }>
+						<td class={ songTd }>
 							<div class="flex items-center justify-end gap-0.5">
 								<button
 									type="button"
@@ -766,6 +791,15 @@ templ songEditFormBody(s models.Song, csrfToken string, inModal bool) {
 		<button type="submit" class="mt-6 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-500">Salvar alterações</button>
 	}
 }
+
+// Células da tabela de músicas: a primeira (título com o artista embaixo)
+// fica com toda a sobra; as demais têm o tamanho do conteúdo e menos respiro
+// que nas outras tabelas, por serem muitas.
+const (
+	songTh      = "whitespace-nowrap px-2 py-2 font-semibold first:pl-3 last:pr-3"
+	songTd      = "whitespace-nowrap px-2 py-1.5 last:pr-3"
+	songTitleTd = "w-full max-w-0 py-1.5 pl-3 pr-2"
+)
 
 // Classes dos controles de edição direta na tabela (ver static/js/admin.js).
 const (

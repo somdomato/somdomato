@@ -470,7 +470,7 @@ function refreshNowPlaying() {
 			// curtir-descurtir (song-vote.js), para que continuem funcionando
 			// depois de trocar de rádio pelo <select>.
 			const now = data.now;
-			// Só caminhos internos (/artistas/...) viram link.
+			// Só caminhos internos (/artistas/..., /musicas/...) viram link.
 			const internal = (url) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : "");
 			const artistUrl = now.id ? internal(now.artistUrl) : "";
 			const songUrl = artistUrl ? internal(now.songUrl) : "";

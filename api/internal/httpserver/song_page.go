@@ -1,4 +1,4 @@
-// Página pública de uma música (/artistas/{artista}/{musica}): capa grande,
+// Página pública de uma música (/musicas/{artista}/{musica}): capa grande,
 // player de prévia independente da rádio (ver static/js/song-preview.js),
 // números da música e as demais faixas do mesmo artista.
 package httpserver
@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/models"
@@ -58,10 +59,23 @@ func resolveArtistCover(ctx context.Context, app *App, artist, fallback string) 
 	return fallback, row.IsManual
 }
 
+// handleLegacySongRedirect manda o endereço antigo da página da música
+// (/artistas/{artista}/{musica}) para o atual (/musicas/{artista}/{musica}),
+// para não quebrar links já compartilhados ou indexados.
+func handleLegacySongRedirect(w http.ResponseWriter, r *http.Request) {
+	target := "/musicas/" + strings.TrimPrefix(r.URL.EscapedPath(), "/artistas/")
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusMovedPermanently)
+}
+
 func handleSongDetail(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		param := r.PathValue("song")
-		artist, ok := resolveArtistSlugWithSuffix(app, w, r, "/"+url.PathEscape(param))
+		artist, ok := resolveArtistSlugFor(app, w, r, func(a string) string {
+			return slug.SongPath(a, url.PathEscape(param))
+		})
 		if !ok {
 			return
 		}

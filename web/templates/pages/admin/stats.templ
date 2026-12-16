@@ -71,6 +71,9 @@ func pageLabel(path string) string {
 	if strings.HasPrefix(path, "/artistas/") {
 		return "Artista: " + strings.TrimPrefix(path, "/artistas/")
 	}
+	if strings.HasPrefix(path, "/musicas/") {
+		return "Música: " + strings.TrimPrefix(path, "/musicas/")
+	}
 	return path
 }
 
