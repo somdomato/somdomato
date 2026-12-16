@@ -87,6 +87,10 @@ func handleHome(app *App) http.HandlerFunc {
 		player := buildPlayerData(ctx, app, genre)
 		player.Shared = sharedSong(ctx, app, r, genre)
 
+		// A home é um retrato do instante (tocando agora, últimas, próximas):
+		// sem no-store o navegador a reusa, velha, ao restaurar ou reabrir a
+		// aba, e as listas ficam erradas até a próxima troca de faixa.
+		w.Header().Set("Cache-Control", "no-store")
 		render(w, pages.Home(pages.HomeData{
 			Player: player, Last: last, Next: next, Top10: top10, IsAdmin: isAdminRequest(app, r),
 			Banners: buildBannerSlider(ctx, app, display), ChatEnabled: display.ChatEnabled,

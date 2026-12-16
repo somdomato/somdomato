@@ -470,6 +470,10 @@ function refreshNowPlaying() {
 			// curtir-descurtir (song-vote.js), para que continuem funcionando
 			// depois de trocar de rádio pelo <select>.
 			const now = data.now;
+			// Já é a música exibida: não recria o card (fecharia o painel de
+			// votos aberto e piscaria a capa à toa).
+			const shownID = nowPlaying.querySelector("[data-song-cover]")?.dataset.songId;
+			if (now.id && String(now.id) === shownID) return;
 			// Só caminhos internos (/artistas/..., /musicas/...) viram link.
 			const internal = (url) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : "");
 			const artistUrl = now.id ? internal(now.artistUrl) : "";
@@ -543,17 +547,21 @@ function refreshNowPlaying() {
 		.catch(() => {});
 }
 
-// htmx:sseOpen dispara a cada (re)conexão do EventSource; a primeira vem
-// junto do render inicial, que já está atualizado. Só o sse-connect do
-// player importa aqui (a home tem a própria conexão para as listas).
+// htmx:sseOpen dispara a cada (re)conexão do EventSource. Ressincroniza
+// inclusive na primeira: o HTML inicial nem sempre é novo — ao restaurar ou
+// reabrir uma aba (ou voltar no histórico) o navegador reusa a página
+// guardada, sem ir ao servidor, e o card mostrava a música de minutos atrás
+// até a próxima troca de faixa. Só o sse-connect do player importa aqui (a
+// home tem a própria conexão para as listas).
 document.addEventListener("htmx:sseOpen", (event) => {
 	const nowPlaying = document.getElementById("now-playing");
 	if (!nowPlaying || !event.target.contains(nowPlaying)) return;
-	if (!event.target.sdmSseOpened) {
-		event.target.sdmSseOpened = true;
-		return;
-	}
 	refreshNowPlaying();
+});
+
+// Página devolvida pelo bfcache: o DOM é o de quando ela foi deixada.
+window.addEventListener("pageshow", (event) => {
+	if (event.persisted) refreshNowPlaying();
 });
 
 // Navegadores móveis congelam abas em segundo plano: o EventSource pode
