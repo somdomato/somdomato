@@ -13,6 +13,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/cover"
 	"github.com/somdomato/somdomato/api/internal/rotation"
 	"github.com/somdomato/somdomato/api/models"
+	"github.com/somdomato/somdomato/api/slug"
 )
 
 type Store struct {
@@ -63,8 +64,34 @@ func (s *Store) Search(ctx context.Context, query string, limit int) ([]models.S
 	return scanAll(rows)
 }
 
+// artistVariants devolve todas as grafias do catálogo que caem na mesma URL
+// de `artist` (ex.: "Cezar & Paulinho" e "Cézar & Paulinho"), a canônica
+// primeiro (ver ListArtists). Vazio se o artista não está no catálogo. Nome
+// sem slug (só símbolos) só combina com ele mesmo.
+func (s *Store) artistVariants(ctx context.Context, artist string) ([]string, error) {
+	all, err := s.ListArtists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	wanted := slug.Make(artist)
+	var out []string
+	for _, a := range all {
+		if a == artist || (wanted != "" && slug.Make(a) == wanted) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+// ListByArtist lista as músicas do artista, juntando todas as grafias do
+// nome que compartilham a mesma URL (ver artistVariants).
 func (s *Store) ListByArtist(ctx context.Context, artist string) ([]models.Song, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+selectFields+` `+selectFrom+` WHERE s.artist = $1 ORDER BY s.title`, artist)
+	names, err := s.artistVariants(ctx, artist)
+	if err != nil {
+		return nil, err
+	}
+	// s.id desempata títulos iguais: slug.SongSlugs depende da ordem.
+	rows, err := s.pool.Query(ctx, `SELECT `+selectFields+` `+selectFrom+` WHERE s.artist = ANY($1) ORDER BY s.title, s.id`, names)
 	if err != nil {
 		return nil, fmt.Errorf("listando músicas do artista: %w", err)
 	}
@@ -158,8 +185,11 @@ func (s *Store) PlayCounts(ctx context.Context, songIDs []int64) (map[int64]int,
 	return out, rows.Err()
 }
 
+// ListArtists lista os nomes de artista do catálogo, os com mais músicas
+// primeiro: entre grafias com o mesmo slug, a primeira da lista é a
+// canônica (mesmo critério de mergeArtistCards).
 func (s *Store) ListArtists(ctx context.Context) ([]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT artist FROM songs ORDER BY artist`)
+	rows, err := s.pool.Query(ctx, `SELECT artist FROM songs GROUP BY artist ORDER BY count(*) DESC, artist`)
 	if err != nil {
 		return nil, fmt.Errorf("listando artistas: %w", err)
 	}
@@ -178,6 +208,7 @@ func (s *Store) ListArtists(ctx context.Context) ([]string, error) {
 
 // ListArtistsWithCovers é como ListArtists, mas já traz a capa mais recente
 // e a contagem de músicas de cada artista — usado para os cards de /artistas.
+// Grafias diferentes com a mesma URL viram um card só.
 func (s *Store) ListArtistsWithCovers(ctx context.Context) ([]models.ArtistCard, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT s.artist,
@@ -203,7 +234,46 @@ func (s *Store) ListArtistsWithCovers(ctx context.Context) ([]models.ArtistCard,
 		}
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	return mergeArtistCards(out), rows.Err()
+}
+
+// mergeArtistCards junta os cards de artistas com o mesmo slug, somando as
+// músicas. Fica o nome (e a posição) da grafia com mais músicas — no empate,
+// a primeira — e a capa dela, a não ser que só a outra tenha capa própria.
+func mergeArtistCards(cards []models.ArtistCard) []models.ArtistCard {
+	best := make(map[string]int, len(cards)) // slug -> índice da grafia canônica
+	for i, c := range cards {
+		key := slug.Make(c.Name)
+		if j, ok := best[key]; !ok || c.SongCount > cards[j].SongCount {
+			best[key] = i
+		}
+	}
+	total := make(map[string]int, len(best))
+	covers := make(map[string]string, len(best))
+	for _, c := range cards {
+		key := slug.Make(c.Name)
+		total[key] += c.SongCount
+		if covers[key] == "" && c.Cover != cover.DefaultCover {
+			covers[key] = c.Cover
+		}
+	}
+	out := make([]models.ArtistCard, 0, len(cards))
+	for i, c := range cards {
+		key := slug.Make(c.Name)
+		if key == "" { // só símbolos: sem slug para comparar
+			out = append(out, c)
+			continue
+		}
+		if best[key] != i {
+			continue
+		}
+		c.SongCount = total[key]
+		if c.Cover == cover.DefaultCover && covers[key] != "" {
+			c.Cover = covers[key]
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // VoteResult é o estado de curtidas/descurtidas de uma música após um
@@ -325,16 +395,45 @@ func (s *Store) Vote(ctx context.Context, songID int64, voterIP string, vote int
 }
 
 // RenameArtist atualiza o nome do artista em todas as músicas dele —
-// usado pelo admin a partir da página de detalhe do artista.
+// usado pelo admin a partir da página de detalhe do artista. Como essa
+// página junta todas as grafias com a mesma URL, todas são renomeadas.
 func (s *Store) RenameArtist(ctx context.Context, oldName, newName string) error {
+	oldNames, err := s.artistVariants(ctx, oldName)
+	if err != nil {
+		return fmt.Errorf("renomeando artista: %w", err)
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("renomeando artista: %w", err)
 	}
 	defer tx.Rollback(ctx)
 
+	for _, name := range oldNames {
+		if name == newName {
+			continue
+		}
+		if err := renameArtistTx(ctx, tx, name, newName); err != nil {
+			return err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("renomeando artista: %w", err)
+	}
+	return nil
+}
+
+func renameArtistTx(ctx context.Context, tx pgx.Tx, oldName, newName string) error {
 	if _, err := tx.Exec(ctx, `UPDATE songs SET artist = $1 WHERE artist = $2`, newName, oldName); err != nil {
 		return fmt.Errorf("renomeando artista: %w", err)
+	}
+
+	// Linha sem capa do nome novo (só tentativas da busca automática) dá
+	// lugar à capa do nome antigo, se houver.
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM artist_covers WHERE artist_name = $2 AND NOT is_manual AND COALESCE(cover_path, '') = ''
+		AND EXISTS (SELECT 1 FROM artist_covers WHERE artist_name = $1 AND cover_path <> '')`, oldName, newName); err != nil {
+		return fmt.Errorf("renomeando artista (capa): %w", err)
 	}
 
 	// artist_covers segue o mesmo nome livre de songs.artist (não há FK).
@@ -353,10 +452,6 @@ func (s *Store) RenameArtist(ctx context.Context, oldName, newName string) error
 	// nome corrigido, o artista é confirmado de novo (ver internal/musicinfo).
 	if _, err := tx.Exec(ctx, `DELETE FROM artist_info WHERE artist_name = $1`, oldName); err != nil {
 		return fmt.Errorf("renomeando artista (informações): %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("renomeando artista: %w", err)
 	}
 	return nil
 }
@@ -580,11 +675,20 @@ type CreateInput struct {
 	Genre     string
 }
 
-// Create insere uma música nova; usado pelo seed. Idempotente por `path`
-// (ON CONFLICT DO NOTHING) — pode rodar em todo boot sem duplicar.
+// Create insere uma música nova; usado pelo seed e pelos envios aprovados.
+// Idempotente por `path` (ON CONFLICT DO NOTHING) — pode rodar em todo boot
+// sem duplicar. Se o artista já está no catálogo com outra grafia de mesma
+// URL ("Cezar" x "Cézar"), a música entra com o nome já cadastrado.
 func (s *Store) Create(ctx context.Context, in CreateInput) (int64, bool, error) {
+	names, err := s.artistVariants(ctx, in.Artist)
+	if err != nil {
+		return 0, false, fmt.Errorf("inserindo música: %w", err)
+	}
+	if len(names) > 0 {
+		in.Artist = names[0]
+	}
 	var id int64
-	err := s.pool.QueryRow(ctx, `
+	err = s.pool.QueryRow(ctx, `
 		INSERT INTO songs (title, artist, album, path, cover, time_slots, rotation, genre)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (path) DO NOTHING

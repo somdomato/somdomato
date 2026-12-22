@@ -106,6 +106,7 @@ func NewRouter(app *App) http.Handler {
 	registerOGImageRoutes(mux, app)
 	registerSSERoutes(mux, app)
 	registerPublicRoutes(mux, app)
+	registerPWARoutes(mux, app)
 	registerMusicInfoRoutes(mux, app)
 	registerEnviarRoutes(mux, app)
 	registerAdminRoutes(mux, app)

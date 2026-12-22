@@ -19,9 +19,9 @@ import (
 	"github.com/somdomato/somdomato/api/slug"
 )
 
-// songChangedEvents lista "song-changed-<genre>" de todas as rádios, no
+// SongChangedEvents lista "song-changed-<genre>" de todas as rádios, no
 // formato de sse-swap (separado por vírgula) — ver PlayerBar.
-func songChangedEvents() string {
+func SongChangedEvents() string {
 	names := make([]string, len(config.AllGenres))
 	for i, g := range config.AllGenres {
 		names[i] = "song-changed-" + string(g)
@@ -481,7 +481,7 @@ func PlayerBar(data PlayerData) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var17 string
-		templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(songChangedEvents()).Resolve(ctx)
+		templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(SongChangedEvents()).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/player.templ`, Line: 250, Col: 33}
 		}
@@ -1187,8 +1187,8 @@ func NowPlayingCard(now NowPlaying) templ.Component {
 	})
 }
 
-// genreTagline é a linha de apoio de cada rádio no menu do GenreSwitcher.
-func genreTagline(g config.Genre) string {
+// GenreTagline é a linha de apoio de cada rádio no menu do GenreSwitcher.
+func GenreTagline(g config.Genre) string {
 	switch g {
 	case config.GenreGeral:
 		return "Sertanejo de tudo um pouco"
@@ -1470,7 +1470,7 @@ func GenreSwitcher(active config.Genre, options []GenreOption) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var73 string
-			templ_7745c5c3_Var73, templ_7745c5c3_Err = templ.JoinStringErrs(genreTagline(opt.Genre))
+			templ_7745c5c3_Var73, templ_7745c5c3_Err = templ.JoinStringErrs(GenreTagline(opt.Genre))
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/player.templ`, Line: 691, Col: 85}
 			}

@@ -1,0 +1,335 @@
+package templates
+
+import (
+	"github.com/somdomato/somdomato/api/config"
+	"github.com/somdomato/somdomato/web"
+	"github.com/somdomato/somdomato/web/templates/components"
+)
+
+// AppData alimenta /app, a versão instalável (PWA) e simplificada do site.
+type AppData struct {
+	Player   components.PlayerData
+	Schedule AppScheduleData
+}
+
+type AppScheduleData struct {
+	Genre config.Genre
+	Last  []components.SongListItem
+	Next  []components.SongListItem
+	Top10 []components.TopRequestItem
+}
+
+templ appHead(title string) {
+	<meta charset="UTF-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+	<title>{ title }</title>
+	<meta name="robots" content="noindex"/>
+	<meta name="apple-mobile-web-app-capable" content="yes"/>
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+	<link rel="icon" type="image/svg+xml" href={ "/static/images/logotipo.svg?v=" + web.AssetVersion() }/>
+	<link rel="stylesheet" href={ "/static/css/output.css?v=" + web.AssetVersion() }/>
+}
+
+// App é uma página única com quatro abas: nenhuma navegação interrompe o
+// áudio. Reaproveita os scripts do site (player.js, listeners.js, toast.js,
+// footer-modals.js...) e as listas/painéis de components; o que é próprio da
+// tela fica em static/js/app.js e css/app.css.
+templ App(data AppData) {
+	<!DOCTYPE html>
+	<html lang="pt-BR" class="dark is-app">
+		<head>
+			@appHead("Som do Mato")
+			@installHead()
+			<script src={ "/static/js/cover-skeleton.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/htmx.min.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/htmx-sse.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/toast.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/relative-time.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/list-animations.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/enviar-search.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/search-clear.js?v=" + web.AssetVersion() }></script>
+		</head>
+		<body class="app bg-surface font-sans text-neutral-100" hx-ext="sse" data-current-view="ouvir" data-current-list="proximas">
+			<div class="app-ambient" aria-hidden="true"><img data-art-copy alt=""/></div>
+			<div
+				class="app-shell"
+				sse-connect="/events"
+				data-player
+				data-state="idle"
+				data-stream-url={ data.Player.StreamURL }
+				data-radio-name={ data.Player.Genre.RadioName() }
+			>
+				@appBridge(data.Player)
+				@InstallBanner()
+				<header class="app-top" data-listeners data-listeners-state={ data.Player.Listeners.JSON() }>
+					<span hidden data-listeners-feed sse-swap="listeners-update"></span>
+					<img src={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } alt="" class="h-8 w-8"/>
+					<span class="flex-1 text-lg font-bold">Som do Mato</span>
+					<span class="app-listeners" title="Ouvintes nesta rádio agora">
+						@appIcon("headphones", "h-4 w-4")
+						<span data-listeners-now class="tabular-nums">{ components.FormatThousands(int64(data.Player.Listeners.Genre(data.Player.Genre).Now)) }</span>
+						<span class="sr-only">ouvintes agora</span>
+					</span>
+				</header>
+				<main>
+					<section data-view="ouvir" aria-label="Ouvir">
+						@appListen(data.Player)
+					</section>
+					<section data-view="programacao" aria-label="Programação" hidden>
+						<h1 class="app-title">Programação</h1>
+						<p class="app-subtitle">Rádio <span data-app-station>{ data.Player.Genre.Label() }</span></p>
+						<div class="app-segments mt-4" role="group" aria-label="Escolha a lista">
+							<button type="button" data-segment="proximas" aria-pressed="true">A seguir</button>
+							<button type="button" data-segment="ultimas" aria-pressed="false">Já tocaram</button>
+							<button type="button" data-segment="top10" aria-pressed="false">Top 10</button>
+						</div>
+						<div id="app-schedule" class="mt-4">
+							@AppSchedule(data.Schedule)
+						</div>
+					</section>
+					<section data-view="pedir" aria-label="Pedir música" hidden>
+						<h1 class="app-title">Peça sua música</h1>
+						<p class="app-subtitle">O pedido toca na rádio Geral.</p>
+						<div data-requests class="app-requests mt-4">
+							@remoteModalSkeleton()
+						</div>
+						<div data-requests-error hidden class="py-12 text-center">
+							<p class="text-neutral-300">Não deu para carregar os pedidos.</p>
+							<button type="button" data-requests-retry class="mt-4 min-h-11 rounded-full bg-white/10 px-5 font-bold active:scale-95">Tentar de novo</button>
+						</div>
+					</section>
+					<section data-view="mais" aria-label="Mais opções" hidden>
+						@appMore()
+					</section>
+				</main>
+				@appDock(data.Player)
+			</div>
+			@InstallModal()
+			@enviarModal()
+			@termsModal()
+			@privacyModal()
+			@contactModal()
+			<div id="sdm-toast-config" hidden data-config={ toastConfigJSON() }></div>
+			<script src={ "/static/js/footer-modals.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/player.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/listeners.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/analytics.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/app.js?v=" + web.AssetVersion() }></script>
+		</body>
+	</html>
+}
+
+// appBridge são os elementos que os scripts do site esperam encontrar e que o
+// app não mostra: o card "tocando agora" trocado via SSE (app.js copia dele
+// para a tela), o <select> de rádio e o volume (no celular, é o do aparelho).
+templ appBridge(p components.PlayerData) {
+	<div hidden>
+		<div id="now-playing" data-genre={ string(p.Genre) } sse-swap={ components.SongChangedEvents() } hx-swap="innerHTML">
+			@components.NowPlayingCard(p.Now)
+		</div>
+		<select data-genre-select name="genre" autocomplete="off" aria-label="Rádio" hx-get="/app/programacao" hx-trigger="change" hx-target="#app-schedule" hx-sync="this:replace">
+			for _, opt := range p.GenreOptions {
+				<option value={ string(opt.Genre) } data-stream-url={ opt.StreamURL } data-radio-name={ opt.Genre.RadioName() } selected?={ opt.Genre == p.Genre }>{ opt.Genre.Label() }</option>
+			}
+		</select>
+		<input type="range" data-player-volume min="0" max="1" step="0.01" value="1" aria-label="Volume"/>
+		<audio data-player-audio preload="none"></audio>
+	</div>
+}
+
+templ appListen(p components.PlayerData) {
+	<div class="app-now">
+		<div class="app-art" data-art></div>
+		<div class="mt-6 text-center">
+			<p class="app-live"><span class="app-live-dot" aria-hidden="true"></span><span>Ao vivo · <span data-app-station>{ p.Genre.Label() }</span></span></p>
+			<h1 data-app-title class="mt-2 line-clamp-2 text-balance text-2xl font-bold leading-tight">{ p.Now.Title }</h1>
+			<p data-app-artist class="mt-1 truncate text-base text-neutral-300">{ p.Now.Artist }</p>
+		</div>
+		<div class="app-controls">
+			<button type="button" data-app-vote="-1" aria-pressed="false" aria-label="Não curti" class="app-round app-vote">
+				@appIcon("dislike", "h-6 w-6")
+				<span data-app-vote-count class="app-vote-count"></span>
+			</button>
+			<button type="button" data-app-vote="1" aria-pressed="false" aria-label="Curtir" class="app-round app-vote">
+				@appIcon("like", "h-6 w-6")
+				<span data-app-vote-count class="app-vote-count"></span>
+			</button>
+			<button type="button" data-player-toggle aria-label="Reproduzir" class="app-play">
+				<svg data-icon-play class="h-9 w-9 translate-x-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
+				<svg data-icon-pause class="hidden h-9 w-9" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg>
+				<svg data-icon-loading class="hidden h-8 w-8 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-9-9"></path></svg>
+			</button>
+			<button type="button" data-app-share aria-label="Compartilhar música" class="app-round">
+				@appIcon("share", "h-6 w-6")
+			</button>
+			<button type="button" data-player-reload aria-label="Recarregar transmissão" class="app-round">
+				@appIcon("reload", "h-6 w-6")
+			</button>
+		</div>
+		<p data-player-message class="mx-auto mt-4 hidden max-w-xs rounded-xl bg-red-500/15 px-4 py-2 text-center text-sm text-red-200" role="status" aria-live="polite"></p>
+	</div>
+	<h2 class="mb-3 mt-8 text-lg font-bold">Rádios</h2>
+	<div class="app-stations">
+		for _, opt := range p.GenreOptions {
+			<button type="button" data-station={ string(opt.Genre) } aria-pressed={ boolString(opt.Genre == p.Genre) } class="app-station">
+				<img src={ "/static/images/app/" + string(opt.Genre) + ".webp" } alt="" width="800" height="450" decoding="async"/>
+				<span class="app-station-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+				<span class="app-station-text">
+					<b>{ opt.Genre.Label() }</b>
+					<span>{ components.GenreTagline(opt.Genre) }</span>
+				</span>
+			</button>
+		}
+	</div>
+}
+
+// AppSchedule é o conteúdo de #app-schedule: recarregado inteiro ao trocar de
+// rádio, porque o nome dos eventos SSE carrega o gênero.
+templ AppSchedule(d AppScheduleData) {
+	<div data-list="proximas" id="app-next" data-flip-list sse-swap={ "queue-updated-" + string(d.Genre) } hx-swap="innerHTML">
+		@components.SongListItemsFragment(d.Next, "A fila está sendo preparada.", true)
+	</div>
+	<div data-list="ultimas" id="app-last" data-flip-list sse-swap={ "history-updated-" + string(d.Genre) } hx-swap="innerHTML">
+		@components.SongListItemsFragment(d.Last, "Ainda não há histórico nesta rádio.", false)
+	</div>
+	<div data-list="top10" id="app-top10" data-flip-list sse-swap="top10-updated" hx-swap="innerHTML">
+		@components.TopRequestItemsFragment(d.Top10, "Ainda não há pedidos suficientes.")
+	</div>
+}
+
+templ appMore() {
+	<h1 class="app-title">Mais</h1>
+	<div class="app-menu mt-4">
+		<a href="/enviar" data-modal-link="enviar-modal">
+			@appIcon("upload", "")
+			<span><b>Enviar música</b><small>Não achou no pedido? Mande para a rádio</small></span>
+		</a>
+		<button type="button" data-app-share-app>
+			@appIcon("share", "")
+			<span><b>Indicar o aplicativo</b><small>Mande para quem gosta de sertanejo</small></span>
+		</button>
+		<button type="button" data-install-guide class="app-install-item">
+			@appIcon("phone", "")
+			<span><b>Instalar no celular</b><small>Veja o passo a passo</small></span>
+		</button>
+	</div>
+	<div class="app-menu mt-4">
+		<button type="button" data-modal-open="contact-modal">
+			@appIcon("mail", "")
+			<span><b>Contato e redes sociais</b></span>
+		</button>
+		<button type="button" data-modal-open="terms-modal">
+			@appIcon("doc", "")
+			<span><b>Termos de uso</b></span>
+		</button>
+		<button type="button" data-modal-open="privacy-modal">
+			@appIcon("lock", "")
+			<span><b>Privacidade</b></span>
+		</button>
+	</div>
+	<p class="mt-8 text-center text-sm text-neutral-400">Rádio Som do Mato, a mais sertaneja.</p>
+}
+
+templ appDock(p components.PlayerData) {
+	<div class="app-dock">
+		<div class="app-mini">
+			<a href="#ouvir" data-tab="ouvir" class="flex min-w-0 flex-1 items-center gap-3" aria-label="Abrir o player">
+				<img data-art-copy alt="" class="h-11 w-11 shrink-0 rounded-lg object-cover"/>
+				<span class="min-w-0 leading-tight">
+					<b data-app-title class="block truncate text-sm">{ p.Now.Title }</b>
+					<span data-app-artist class="block truncate text-xs text-neutral-300">{ p.Now.Artist }</span>
+				</span>
+			</a>
+			<button type="button" data-mini-toggle aria-label="Tocar ou pausar" class="app-mini-play">
+				<svg data-when="idle" class="h-6 w-6 translate-x-px" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
+				<svg data-when="playing" class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg>
+				<svg data-when="loading" class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-9-9"></path></svg>
+			</button>
+		</div>
+		<nav class="app-tabs" aria-label="Seções">
+			@appTab("ouvir", "radio", "Ouvir")
+			@appTab("programacao", "list", "Programação")
+			@appTab("pedir", "search", "Pedir")
+			@appTab("mais", "more", "Mais")
+		</nav>
+	</div>
+}
+
+templ appTab(view, icon, label string) {
+	<a href={ templ.SafeURL("#" + view) } data-tab={ view }>
+		@appIcon(icon, "h-6 w-6")
+		<span>{ label }</span>
+	</a>
+}
+
+func boolString(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
+
+templ appIcon(name, class string) {
+	<svg class={ class } viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		switch name {
+			case "radio":
+				<path d="M4.9 19.1a10 10 0 0 1 0-14.2M7.8 16.2a6 6 0 0 1 0-8.5M16.2 7.8a6 6 0 0 1 0 8.5M19.1 4.9a10 10 0 0 1 0 14.2"></path>
+				<circle cx="12" cy="12" r="2"></circle>
+			case "list":
+				<path d="M4 6h11M4 12h11M4 18h7M19 6v9"></path>
+				<circle cx="17" cy="16.5" r="2"></circle>
+			case "search":
+				<circle cx="11" cy="11" r="7"></circle>
+				<path d="m20 20-4-4"></path>
+			case "more":
+				<path d="M4 6h16M4 12h16M4 18h16"></path>
+			case "headphones":
+				<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path>
+			case "like":
+				<path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"></path>
+			case "dislike":
+				<path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"></path>
+			case "share":
+				<circle cx="18" cy="5" r="3"></circle>
+				<circle cx="6" cy="12" r="3"></circle>
+				<circle cx="18" cy="19" r="3"></circle>
+				<path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path>
+			case "reload":
+				<path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"></path>
+			case "upload":
+				<path d="M12 16V4M7 9l5-5 5 5M5 20h14"></path>
+			case "phone":
+				<rect x="6" y="2" width="12" height="20" rx="3"></rect>
+				<path d="M12 7v7M9 11.5l3 3 3-3"></path>
+			case "mail":
+				<rect x="3" y="5" width="18" height="14" rx="2"></rect>
+				<path d="m3 7 9 6 9-6"></path>
+			case "doc":
+				<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"></path>
+			case "lock":
+				<rect x="4" y="11" width="16" height="10" rx="2"></rect>
+				<path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+		}
+	</svg>
+}
+
+// AppOffline é guardada pelo service worker (static/js/sw.js) e aparece quando
+// o app abre sem conexão. Recarrega sozinha quando a internet volta.
+templ AppOffline() {
+	<!DOCTYPE html>
+	<html lang="pt-BR" class="dark is-app">
+		<head>
+			@appHead("Sem conexão · Som do Mato")
+			<meta name="theme-color" content={ web.ThemeColor }/>
+		</head>
+		<body class="flex min-h-dvh flex-col items-center justify-center bg-surface px-8 text-center font-sans text-neutral-100">
+			<img src="/static/images/app/icon-192.png" alt="" class="h-24 w-24"/>
+			<h1 class="mt-6 text-2xl font-bold">Você está sem internet</h1>
+			<p class="mt-2 max-w-xs text-neutral-300">A rádio toca ao vivo e precisa de conexão. Assim que ela voltar, o aplicativo abre sozinho.</p>
+			<button type="button" onclick="location.reload()" class="mt-8 min-h-12 rounded-full bg-brand-500 px-7 font-bold text-white active:scale-95">Tentar agora</button>
+			<script>
+				window.addEventListener("online", function () { location.reload(); });
+			</script>
+		</body>
+	</html>
+}

@@ -116,6 +116,23 @@ uma música tocando por gênero. Pedidos sempre têm prioridade sobre o AutoDJ
 e ocupam posições negativas na fila. Detalhes e invariantes documentados em
 `api/internal/queue/queue.go`.
 
+### Aplicativo instalável (PWA, `/app`)
+
+`/app` é a versão simplificada do site para celular: ouvir, programação,
+pedidos e envio, numa página única (o áudio nunca é interrompido pela
+navegação). Reaproveita `player.js`, os eventos SSE e os painéis do site; o
+que é próprio está em `web/templates/app.templ`, `web/static/js/app.js` e
+`web/css/app.css`.
+
+- **Convite de instalação**: `web/templates/install.templ` + `install.js`.
+  Aparece só em celulares fora do app; ao ser fechado, volta em 14 dias. As
+  ilustrações do passo a passo são SVG no próprio template.
+- **Manifesto e service worker**: `api/internal/httpserver/pwa.go`. O worker
+  só controla `/app`: guarda `/static/` e mostra uma tela própria sem internet.
+- Ícones e capturas em `web/static/images/app/` são cacheados como imutáveis:
+  para trocar um deles, use um **nome de arquivo novo**.
+- A instalação exige HTTPS (ou `localhost`).
+
 ### Envio de músicas via Deezer (`/enviar`)
 
 Qualquer visitante pode buscar uma faixa no Deezer e pedir o download em

@@ -2,6 +2,7 @@
    que foram removidos nessa versão) e configuração de tema via @theme,
    substituindo o tailwind.config.js do v3. */
 @import "tailwindcss";
+@import "./app.css" layer(components);
 
 /* Nunito auto-hospedada (subset latin, cobre pt-BR) — evita depender do
    Google Fonts CDN em runtime. */

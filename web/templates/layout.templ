@@ -233,6 +233,7 @@ templ LayoutWithMeta(title string, meta *PageMeta, player *components.PlayerData
 			}
 			<link rel="icon" type="image/svg+xml" href={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } />
 			<link rel="stylesheet" href={ "/static/css/output.css?v=" + web.AssetVersion() }/>
+			@installHead()
 			<script src={ "/static/js/page-loader.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/cover-skeleton.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/htmx.min.js?v=" + web.AssetVersion() }></script>
@@ -245,10 +246,17 @@ templ LayoutWithMeta(title string, meta *PageMeta, player *components.PlayerData
 			<script defer src={ "/static/js/banners.js?v=" + web.AssetVersion() }></script>
 		</head>
 		<body class="flex min-h-screen flex-col bg-surface text-neutral-100 font-sans" hx-ext="sse">
+			if player != nil {
+				@InstallBanner()
+			}
 			@Header(player, isAdmin)
 			<main id="main-content" class="mx-auto w-full max-w-5xl flex-1 px-4 py-3">
 				{ children... }
 			</main>
+			if player != nil {
+				// Antes do Footer: footer-modals.js liga o clique fora do modal.
+				@InstallModal()
+			}
 			@Footer()
 			if player != nil {
 				@components.PlaylistDock()

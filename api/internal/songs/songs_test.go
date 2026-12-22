@@ -137,3 +137,75 @@ func TestUpdateFieldTitleOnUnknownSongReturnsNotFound(t *testing.T) {
 		t.Fatal("esperava erro para música inexistente")
 	}
 }
+
+// Caso real: "Cezar & Paulinho" e "Cézar & Paulinho" têm a mesma URL, e a
+// página do artista só mostrava as músicas de uma das grafias.
+func TestArtistSpellingsWithSameSlugAreMerged(t *testing.T) {
+	pool := testPool(t)
+	store := songs.NewStore(pool)
+	ctx := context.Background()
+	insertSong(t, pool, "Encantos", "Cezar & Paulinho")
+	insertSong(t, pool, "Descaminhos", "Cézar & Paulinho")
+	insertSong(t, pool, "Tijolada", "Cézar & Paulinho")
+	insertSong(t, pool, "Outra", "Cezar")
+	setArtistCover(t, pool, "Cezar & Paulinho", "/covers/cp.webp")
+	setArtistCover(t, pool, "Cézar & Paulinho", "") // busca automática sem resultado
+
+	for _, name := range []string{"Cezar & Paulinho", "Cézar & Paulinho"} {
+		list, err := store.ListByArtist(ctx, name)
+		if err != nil || len(list) != 3 {
+			t.Fatalf("ListByArtist(%q) = %d músicas (err %v), quer 3", name, len(list), err)
+		}
+	}
+
+	cards, err := store.ListArtistsWithCovers(ctx)
+	if err != nil || len(cards) != 2 {
+		t.Fatalf("cards = %+v (err %v), quer 2", cards, err)
+	}
+	for _, c := range cards {
+		if c.Name == "Cezar" {
+			continue
+		}
+		if c.Name != "Cézar & Paulinho" || c.SongCount != 3 || c.Cover != "/covers/cp.webp" {
+			t.Fatalf("card = %+v", c)
+		}
+	}
+
+	// Envio com a grafia minoritária entra com o nome canônico.
+	id, created, err := store.Create(ctx, songs.CreateInput{
+		Title: "Nova", Artist: "CEZAR & PAULINHO", Path: "/tmp/nova.ogg", TimeSlots: 15, Rotation: "normal", Genre: "geral",
+	})
+	if err != nil || !created {
+		t.Fatalf("Create: created=%v err=%v", created, err)
+	}
+	if s, err := store.GetByID(ctx, id); err != nil || s.Artist != "Cézar & Paulinho" {
+		t.Fatalf("artista gravado = %+v (err %v)", s, err)
+	}
+
+	// Renomear pela página junta todas as grafias e preserva a capa.
+	if err := store.RenameArtist(ctx, "Cézar & Paulinho", "Cezar e Paulinho"); err != nil {
+		t.Fatalf("RenameArtist: %v", err)
+	}
+	names, err := store.ListArtists(ctx)
+	if err != nil || len(names) != 2 || names[0] != "Cezar e Paulinho" {
+		t.Fatalf("artistas = %v (err %v)", names, err)
+	}
+	if got := coverOf(t, store, id); got != "/covers/cp.webp" {
+		t.Fatalf("capa após renomear = %q", got)
+	}
+}
+
+func TestCreateKeepsNewArtistName(t *testing.T) {
+	pool := testPool(t)
+	store := songs.NewStore(pool)
+	insertSong(t, pool, "Uma", "Clayton Romário")
+	id, _, err := store.Create(context.Background(), songs.CreateInput{
+		Title: "Duas", Artist: "Clayton & Romário", Path: "/tmp/duas.ogg", TimeSlots: 15, Rotation: "normal", Genre: "geral",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := store.GetByID(context.Background(), id); err != nil || s.Artist != "Clayton & Romário" {
+		t.Fatalf("artista gravado = %+v (err %v)", s, err)
+	}
+}

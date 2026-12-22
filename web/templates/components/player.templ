@@ -10,9 +10,9 @@ import (
 	"github.com/somdomato/somdomato/api/slug"
 )
 
-// songChangedEvents lista "song-changed-<genre>" de todas as rádios, no
+// SongChangedEvents lista "song-changed-<genre>" de todas as rádios, no
 // formato de sse-swap (separado por vírgula) — ver PlayerBar.
-func songChangedEvents() string {
+func SongChangedEvents() string {
 	names := make([]string, len(config.AllGenres))
 	for i, g := range config.AllGenres {
 		names[i] = "song-changed-" + string(g)
@@ -247,7 +247,7 @@ templ PlayerBar(data PlayerData) {
 		<div
 			id="now-playing"
 			data-genre={ string(data.Genre) }
-			sse-swap={ songChangedEvents() }
+			sse-swap={ SongChangedEvents() }
 			hx-swap="innerHTML"
 			data-htmx-fade
 			class="flex min-w-0 flex-1 items-center gap-3"
@@ -593,8 +593,8 @@ templ NowPlayingCard(now NowPlaying) {
 	</div>
 }
 
-// genreTagline é a linha de apoio de cada rádio no menu do GenreSwitcher.
-func genreTagline(g config.Genre) string {
+// GenreTagline é a linha de apoio de cada rádio no menu do GenreSwitcher.
+func GenreTagline(g config.Genre) string {
 	switch g {
 	case config.GenreGeral:
 		return "Sertanejo de tudo um pouco"
@@ -688,7 +688,7 @@ templ GenreSwitcher(active config.Genre, options []GenreOption) {
 					</span>
 					<span class="min-w-0 flex-1 leading-tight">
 						<span class="block truncate text-sm font-semibold">{ opt.Genre.Label() }</span>
-						<span class="block truncate text-xs text-neutral-500">{ genreTagline(opt.Genre) }</span>
+						<span class="block truncate text-xs text-neutral-500">{ GenreTagline(opt.Genre) }</span>
 					</span>
 					<span class="flex shrink-0 items-center gap-1 text-xs tabular-nums text-neutral-500" title="Ouvindo agora">
 						@headphonesIcon("h-3 w-3")

@@ -26,6 +26,10 @@ var staticRoot embed.FS
 // externo a partir do request (proxy/CDN na frente).
 const SiteURL = "https://somdomato.com"
 
+// ThemeColor é --color-surface (css/input.css) em hexadecimal, o formato
+// aceito pelo manifesto e por <meta name="theme-color">.
+const ThemeColor = "#0b0d12"
+
 // StaticFS retorna o filesystem embutido com raiz já dentro de `static/`
 // (assim o handler HTTP expõe /static/js/htmx.min.js, /static/css/output.css etc.
 // diretamente, sem precisar strip-prefixar "static/" toda vez).

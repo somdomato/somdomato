@@ -1,0 +1,347 @@
+/* App instalável (/app, templates/app.templ) e convite de instalação
+   (templates/install.templ). Importado na camada "components": utilitários do
+   Tailwind como .hidden (usado por player.js) continuam vencendo. */
+
+/* ── Convite de instalação ─────────────────────────────────────────── */
+/* As classes do <html> vêm de static/js/install.js. */
+.install-banner,
+.back-to-app,
+.install-in-app,
+.install-now { display: none; }
+
+.install-banner {
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+  background: linear-gradient(100deg, #14573a, #0f3b28);
+}
+html.show-install .install-banner { display: flex; }
+html.is-standalone:not(.is-app) .back-to-app {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-brand-300);
+  background: #0f2a1e;
+}
+html.can-install .install-now,
+html.in-app-browser .install-in-app { display: block; }
+html.is-standalone .app-install-item { display: none; }
+
+html[data-install-platform="ios"] [data-platform="android"],
+html[data-install-platform="android"] [data-platform="ios"],
+html[data-ios-browser="safari26"] [data-ios]:not([data-ios="safari26"]),
+html[data-ios-browser="safari"] [data-ios]:not([data-ios="safari"]),
+html[data-ios-browser="outro"] [data-ios]:not([data-ios="outro"]) { display: none; }
+
+.install-steps { display: grid; gap: 1.5rem; }
+.install-steps > li { display: flex; gap: 0.875rem; }
+.install-steps p { font-size: 0.9375rem; line-height: 1.5; color: var(--color-neutral-300); }
+.install-steps b { color: #fff; }
+.install-step-n {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-brand-300);
+  background: color-mix(in oklch, var(--color-brand-500) 22%, transparent);
+}
+.install-art {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  border-radius: 1rem;
+}
+.art-hit {
+  fill: rgb(255 196 61 / 0.14);
+  stroke: #ffc43d;
+  stroke-width: 2.5;
+  animation: art-hit 1.6s ease-in-out infinite;
+}
+@keyframes art-hit {
+  50% { stroke-opacity: 0.35; fill-opacity: 0.3; }
+}
+
+/* Seletor de opções lado a lado (listas da programação, iPhone/Android). */
+.app-segments {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.07);
+}
+.app-segments button {
+  flex: 1;
+  min-height: 2.5rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-neutral-300);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.app-segments [aria-pressed="true"],
+html[data-install-platform="ios"] [data-install-tab="ios"],
+html[data-install-platform="android"] [data-install-tab="android"] {
+  color: #0b0d12;
+  background: #fff;
+}
+
+/* ── Estrutura do app ──────────────────────────────────────────────── */
+html.is-app { background: var(--color-surface); -webkit-tap-highlight-color: transparent; }
+.app {
+  --app-dock: calc(4rem + env(safe-area-inset-bottom));
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+.app:not([data-current-view="ouvir"]) { --app-dock: calc(8.25rem + env(safe-area-inset-bottom)); }
+.app-shell {
+  position: relative;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding-bottom: calc(var(--app-dock) + 1.5rem);
+}
+.app-shell main { padding: 0 1.25rem; }
+.app-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 1.25rem 0.75rem;
+}
+html.show-install .app { --app-now-rest: 28.75rem; }
+html.show-install .app-top { padding-top: 0.75rem; }
+html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-top)); }
+.app-listeners {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  background: rgb(255 255 255 / 0.1);
+}
+.app-title { padding-top: 0.5rem; font-size: 1.75rem; font-weight: 700; line-height: 1.15; }
+.app-subtitle { margin-top: 0.25rem; color: var(--color-neutral-300); }
+
+/* A capa desfocada tinge o fundo: cada música muda o clima da tela. */
+.app-ambient { position: fixed; inset: 0; overflow: hidden; }
+.app-ambient img {
+  width: 100%;
+  height: 75%;
+  object-fit: cover;
+  opacity: 0.5;
+  filter: blur(48px) saturate(1.3);
+  transform: scale(1.3);
+}
+.app-ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(11 13 18 / 0.35), var(--color-surface) 72%);
+}
+.app:not([data-current-view="ouvir"]) .app-ambient { opacity: 0.45; }
+.app-ambient img:not([src]), .app-mini img:not([src]) { visibility: hidden; }
+
+/* ── Ouvir ─────────────────────────────────────────────────────────── */
+.app-art {
+  position: relative;
+  /* O que sobra da altura depois dos textos, dos botões e das abas: o play
+     nunca fica escondido atrás da barra de baixo. */
+  width: min(74vw, 20rem, max(8rem, 100dvh - var(--app-now-rest, 24.5rem) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  aspect-ratio: 1;
+  margin: 0.75rem auto 0;
+  overflow: hidden;
+  border-radius: 1.75rem;
+  background: var(--color-surface-raised);
+  box-shadow: 0 1.75rem 3.5rem -1rem rgb(0 0 0 / 0.7);
+  transform: scale(0.94);
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-player][data-state="playing"] .app-art { transform: none; }
+.app-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.app-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-brand-300);
+}
+.app-live-dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: currentColor; }
+[data-player][data-state="playing"] .app-live-dot { animation: app-pulse 1.8s ease-out infinite; }
+@keyframes app-pulse {
+  from { box-shadow: 0 0 0 0 var(--color-brand-300); }
+  to { box-shadow: 0 0 0 0.6rem transparent; }
+}
+.app-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 21rem;
+  margin: 1.5rem auto 0;
+}
+.app-round {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  color: var(--color-neutral-200);
+  transition: transform 120ms ease, background-color 160ms ease;
+}
+.app-round:active { transform: scale(0.88); background: rgb(255 255 255 / 0.1); }
+.app-round:disabled { opacity: 0.35; }
+.app-vote-count { position: absolute; top: 100%; margin-top: -0.375rem; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-vote[aria-pressed="true"] svg { fill: color-mix(in oklch, currentColor 30%, transparent); }
+.app-vote[data-app-vote="1"][aria-pressed="true"] { color: var(--color-brand-300); }
+.app-vote[data-app-vote="-1"][aria-pressed="true"] { color: #ff9d94; }
+.app-play {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 9999px;
+  color: #0b0d12;
+  background: #fff;
+  box-shadow: 0 0.75rem 2rem -0.5rem rgb(0 0 0 / 0.6);
+  transition: transform 120ms ease;
+}
+.app-play:active { transform: scale(0.92); }
+.app :is(a, button):focus-visible { outline: 2px solid var(--color-brand-300); outline-offset: 2px; }
+
+.app-stations {
+  position: relative; /* offsetParent dos cartões, ver syncStation em app.js */
+  display: flex;
+  gap: 0.75rem;
+  margin: 0 -1.25rem;
+  padding: 0.25rem 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 1.25rem;
+}
+.app-stations::-webkit-scrollbar { display: none; }
+.app-station {
+  position: relative;
+  width: 11.5rem;
+  height: 7.5rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  text-align: left;
+  scroll-snap-align: center;
+  transition: transform 120ms ease;
+}
+.app-station:active { transform: scale(0.97); }
+.app-station img { width: 100%; height: 100%; object-fit: cover; }
+.app-station::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(transparent 25%, rgb(5 7 10 / 0.88));
+}
+.app-station[aria-pressed="true"]::after { box-shadow: inset 0 0 0 3px var(--color-brand-400); }
+.app-station-text { position: absolute; inset: auto 0.875rem 0.75rem; z-index: 1; line-height: 1.25; }
+.app-station-text b { display: block; font-size: 1.0625rem; }
+.app-station-text span { display: block; overflow: hidden; font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; color: var(--color-neutral-200); }
+.app-station-bars { position: absolute; top: 0.75rem; right: 0.75rem; z-index: 1; display: none; align-items: flex-end; gap: 3px; height: 1rem; }
+.app-station[aria-pressed="true"] .app-station-bars { display: flex; }
+.app-station-bars i { width: 4px; height: 30%; border-radius: 9999px; background: var(--color-brand-300); }
+[data-player][data-state="playing"] .app-station-bars i { animation: eq-bounce 900ms ease-in-out infinite; }
+.app-station-bars i:nth-child(2) { animation-delay: -0.6s !important; }
+.app-station-bars i:nth-child(3) { animation-delay: -0.3s !important; }
+
+/* ── Programação e pedidos ─────────────────────────────────────────── */
+/* As linhas são as mesmas do site (components/songlist.templ), sem os selos
+   de peso e de execuções. !important porque são utilitários lá. */
+[data-list] { display: none; }
+.app[data-current-list="proximas"] [data-list="proximas"],
+.app[data-current-list="ultimas"] [data-list="ultimas"],
+.app[data-current-list="top10"] [data-list="top10"] { display: block; }
+#app-schedule :is([title^="Peso"], [title^="Vezes que"]) { display: none !important; }
+#app-schedule ul { background: none !important; }
+#app-schedule li { padding: 0.625rem 0 !important; }
+#app-schedule li .cover { width: 3rem !important; height: 3rem !important; border-radius: 0.625rem !important; }
+#app-schedule li p:first-child, .app-requests li p:first-child { font-size: 0.9375rem !important; font-weight: 700 !important; }
+#app-schedule li p + p, .app-requests li p + p { font-size: 0.8125rem !important; }
+#app-schedule time { font-size: 0.75rem !important; color: var(--color-neutral-400) !important; }
+#app-schedule .badge-pill { font-size: 0.6875rem !important; letter-spacing: 0 !important; text-transform: none !important; }
+/* 16px: abaixo disso o iOS amplia a tela ao focar o campo. */
+.is-app input[type="search"] { min-height: 3rem; font-size: 1rem !important; }
+.app-requests li button[type="submit"] { min-height: 2.5rem; padding-inline: 1.125rem !important; font-size: 0.875rem !important; font-weight: 700 !important; }
+
+/* ── Mais ──────────────────────────────────────────────────────────── */
+.app-menu { overflow: hidden; border-radius: 1.25rem; background: rgb(255 255 255 / 0.06); }
+.app-menu > * {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  line-height: 1.3;
+}
+.app-menu > * + * { border-top: 1px solid rgb(255 255 255 / 0.07); }
+.app-menu > *:active { background: rgb(255 255 255 / 0.06); }
+.app-menu svg { width: 1.5rem; height: 1.5rem; flex-shrink: 0; color: var(--color-brand-300); }
+.app-menu small { display: block; font-size: 0.8125rem; color: var(--color-neutral-400); }
+
+/* ── Mini player e abas ────────────────────────────────────────────── */
+.app-dock {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  max-width: 30rem;
+  margin: 0 auto;
+  background: rgb(16 18 24 / 0.95);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+}
+.app-mini {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 4.25rem;
+  padding: 0 0.75rem 0 1rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+}
+.app[data-current-view="ouvir"] .app-mini { display: none; }
+.app-mini-play { display: grid; place-items: center; width: 3rem; height: 3rem; flex-shrink: 0; border-radius: 9999px; }
+.app-mini-play:active { background: rgb(255 255 255 / 0.1); }
+.app-mini-play svg { display: none; }
+[data-player][data-state="idle"] [data-when="idle"],
+[data-player][data-state="playing"] [data-when="playing"],
+[data-player][data-state="loading"] [data-when="loading"] { display: block; }
+.app-tabs { display: flex; padding-bottom: env(safe-area-inset-bottom); }
+.app-tabs a {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  height: 4rem;
+  font-size: 0.75rem;
+  color: var(--color-neutral-400);
+}
+.app-tabs a[aria-current] { font-weight: 700; color: var(--color-brand-300); }
+
+/* Avisos acima do mini player; o botão "Abrir em página" do modal de envio
+   sairia do app e cortaria o áudio. */
+html.is-app .sdm-toasts { --sdm-toast-bottom: calc(8.75rem + env(safe-area-inset-bottom)) !important; }
+html.is-app #enviar-modal a[href="/enviar"] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .art-hit, .app-live-dot, .app-station-bars i { animation: none !important; }
+  .app-art, .app-round, .app-play, .app-station { transition: none; }
+}

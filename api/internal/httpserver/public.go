@@ -527,6 +527,11 @@ func resolveArtistSlugFor(app *App, w http.ResponseWriter, r *http.Request, path
 				http.Redirect(w, r, target, http.StatusMovedPermanently)
 				return "", false
 			}
+			if bySlug != "" {
+				// Outra grafia do mesmo slug veio antes: ela é a canônica
+				// (ver songs.Store.ListArtists).
+				return bySlug, true
+			}
 			return a, true
 		}
 		if bySlug == "" && wanted != "" && slug.Make(a) == wanted {
