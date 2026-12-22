@@ -283,6 +283,25 @@
 		}
 	});
 
+	// Formulários de arquivo (envios, vinhetas, banners): numa resposta de erro
+	// o htmx não troca nada na página, e a falha passaria em silêncio. O 413
+	// costuma vir do Nginx (client_max_body_size), antes de chegar à API.
+	const uploadForm = (evt) => evt.detail.elt?.closest?.('form[enctype="multipart/form-data"]');
+	document.body.addEventListener("htmx:responseError", (evt) => {
+		if (!uploadForm(evt)) {
+			return;
+		}
+		const status = evt.detail.xhr.status;
+		toast(status === 413
+			? "Envio recusado: arquivo maior que o limite do servidor."
+			: `Não foi possível enviar o arquivo (erro ${status}).`);
+	});
+	document.body.addEventListener("htmx:sendError", (evt) => {
+		if (uploadForm(evt)) {
+			toast("Não foi possível enviar o arquivo: a conexão falhou.");
+		}
+	});
+
 	// Envia uma alteração de campo. Pedidos idênticos (mesma música, mesmo
 	// campo, mesmo valor) já em andamento são reaproveitados em vez de
 	// repetidos; um valor novo para o mesmo campo espera o anterior terminar,

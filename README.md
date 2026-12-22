@@ -293,6 +293,15 @@ deve mostrar o aviso `ffmpeg não foi encontrado`, e os arquivos de novos
 envios em `$MUSIC_DIR/uploads/` passam a terminar em `.ogg`. Para voltar ao comportamento
 antigo basta `AUDIO_FORMAT=mp3` no `.env` + `make provision-tags TAGS=app`.
 
+### Baixar as músicas da VPS (`make pull-music`)
+
+`scripts/pull-music.sh` copia as músicas da VPS para o computador local via
+rsync e pergunta (com [`gum`](https://github.com/charmbracelet/gum)) o
+formato — original, MP3 ou ambos — e a pasta de destino. Requer `gum`,
+`rsync` e, para gerar MP3, `ffmpeg`. Rodar de novo só traz o que mudou; nada
+é apagado, nem na VPS nem no destino. Usa `nginx@tyche` por padrão; para
+outro servidor: `HOST=usuario@host make pull-music`.
+
 ### Capas de artistas (`api/internal/artistcover`)
 
 Além da capa por música (extraída das tags do arquivo, `api/internal/cover`), cada

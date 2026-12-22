@@ -8,7 +8,7 @@ GOBIN = $(shell go env GOPATH)/bin
 .PHONY: help setup dev air up down build-images restart logs ps \
         templ css css-watch migrate seed cleanup-jingles test lint vet fmt \
         build deploy tools clean \
-        provision provision-check provision-tags
+        provision provision-check provision-tags pull-music
 
 help: ## Mostra esta ajuda
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -83,6 +83,9 @@ migrate: ## Aplica migrations pendentes no Postgres — requer 'make up'
 
 cleanup-jingles: ## Lista (dry-run) vinhetas indevidamente inseridas em songs — use CONFIRM=1 para apagar
 	. ./scripts/dev-env.sh && go run ./api/cmd/cleanupjingles $(if $(CONFIRM),-confirm)
+
+pull-music: ## Puxa as músicas da VPS para uma pasta local (OGG, MP3 ou ambos)
+	./scripts/pull-music.sh
 
 # ── Provisionamento da VPS (Ansible) ─────────────────────────────────────────
 
