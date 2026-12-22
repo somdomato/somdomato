@@ -80,6 +80,13 @@ func main() {
 		log.Warn("DEEZER_ARL não configurado — rota /enviar/baixar fica desativada")
 	}
 
+	// Independe de AUDIO_FORMAT: arquivos enviados pelo painel são sempre
+	// normalizados para OGG.
+	transcoder, err := audiofile.NewTranscoder()
+	if err != nil {
+		log.Warn("envio de arquivos em /admin/envios desativado", "error", err)
+	}
+
 	groqEvaluator := groqeval.New(cfg, uploadsStore, songsStore, log)
 
 	app := &httpserver.App{
@@ -99,6 +106,7 @@ func main() {
 		ArtistCovers:        artistCoverStore,
 		ArtistCoverResolver: artistCoverResolver,
 		Deezer:              deezerClient,
+		Transcoder:          transcoder,
 		Settings:            settingsStore,
 		AutoDownload:        autodownload.New(deezerClient, uploadsStore, songsStore, settingsStore, cfg.UploadsDir, log),
 		Banners:             banners.NewStore(pool),

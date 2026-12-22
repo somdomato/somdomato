@@ -240,11 +240,12 @@ func (s *Store) LastAutoCreatedAt(ctx context.Context) (t time.Time, ok bool, er
 // id do Deezer (qualquer status — uma faixa já rejeitada não deve ser
 // baixada de novo), ou uma música do catálogo / envio não rejeitado com o
 // mesmo título e artista (comparação sem acento e sem caixa; o artista do
-// catálogo pode conter o do Deezer, ex.: "X & Y" vs "X").
+// catálogo pode conter o do Deezer, ex.: "X & Y" vs "X"). deezerID vazio
+// (arquivo enviado pelo painel) compara só título e artista.
 func (s *Store) ExistsInRadio(ctx context.Context, deezerID, title, artist string) (bool, error) {
 	var exists bool
 	err := s.pool.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM uploads WHERE deezer_id = $1)
+		SELECT EXISTS (SELECT 1 FROM uploads WHERE $1 <> '' AND deezer_id = $1)
 		    OR EXISTS (
 		        SELECT 1 FROM songs
 		        WHERE lower(unaccent(title)) = lower(unaccent($2))

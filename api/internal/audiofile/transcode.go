@@ -19,7 +19,8 @@ const VorbisQuality = 6
 // Transcoder converte áudio para Ogg Vorbis usando o binário ffmpeg (o
 // mesmo padrão de dependência opcional do cwebp em internal/artistcover).
 type Transcoder struct {
-	ffmpegPath string
+	ffmpegPath  string
+	ffprobePath string // "" se ausente; só Normalize precisa dele
 }
 
 // NewTranscoder resolve o ffmpeg no PATH. Sem ffmpeg, retorna erro — o
@@ -29,7 +30,8 @@ func NewTranscoder() (*Transcoder, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ffmpeg não encontrado no PATH: %w", err)
 	}
-	return &Transcoder{ffmpegPath: p}, nil
+	probe, _ := exec.LookPath("ffprobe") // vem no mesmo pacote do ffmpeg
+	return &Transcoder{ffmpegPath: p, ffprobePath: probe}, nil
 }
 
 // ToOggVorbis converte src para Ogg Vorbis em dst (sobrescrevendo dst).

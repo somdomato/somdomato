@@ -23,6 +23,27 @@
 		input.focus();
 	});
 
+	// Envio de música: recusa outros tipos e arquivos grandes antes de subir
+	// (o "accept" do input é só uma sugestão; o servidor valida de novo).
+	document.addEventListener("change", (evt) => {
+		const input = evt.target.closest?.("input[data-audio-max-mb]");
+		if (!input) {
+			return;
+		}
+		const file = input.files[0];
+		const maxMB = Number(input.dataset.audioMaxMb);
+		let error = "";
+		if (file && !/\.(mp3|ogg|oga)$/i.test(file.name)) {
+			error = "Escolha um arquivo MP3 ou OGG.";
+		} else if (file && file.size >= maxMB * 1024 * 1024) {
+			error = `Arquivo grande demais (máx. ${maxMB}MB).`;
+		}
+		input.setCustomValidity(error);
+		if (error) {
+			input.reportValidity();
+		}
+	});
+
 	// Substitui o confirm() nativo do navegador por um <dialog> estilizado
 	// (ver #confirm-dialog em pages/admin/shell.templ) para qualquer elemento
 	// com hx-confirm no painel admin.

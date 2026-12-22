@@ -168,12 +168,54 @@ templ AutoDownloadPanel(info AutoDownloadInfo, csrfToken string) {
 	</section>
 }
 
-templ UploadsList(list []models.Upload, csrfToken string, page UploadsPageInfo, auto AutoDownloadInfo, player *components.PlayerData) {
+templ uploadFileForm(csrfToken string) {
+	<section class="mt-4 rounded-lg bg-surface-raised p-4 text-sm">
+		<h2 class="font-semibold">Enviar arquivo</h2>
+		<p class="mt-1 text-xs text-neutral-500">
+			MP3 ou OGG, até 50MB e 10 minutos. O arquivo é convertido para o padrão da rádio (Ogg Vorbis) e entra na lista abaixo como pendente. Título e artista em branco são lidos das tags ou do nome do arquivo (Artista - Título).
+		</p>
+		<form method="POST" action="/admin/envios/arquivo" enctype="multipart/form-data" hx-disabled-elt="find button" class="mt-3 flex flex-wrap items-end gap-4">
+			<input type="hidden" name="csrf_token" value={ csrfToken }/>
+			<label>
+				Arquivo de áudio
+				<input
+					type="file"
+					name="file"
+					data-audio-max-mb="50"
+					required
+					accept=".mp3,.ogg,.oga,audio/mpeg,audio/ogg"
+					class="mt-1 block max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-neutral-100"
+				/>
+			</label>
+			<label>
+				Título (opcional)
+				<input type="text" name="title" maxlength="200" class="mt-1 block w-56 max-w-full rounded-lg bg-surface-raised/70 px-3 py-2 ring-1 ring-white/10"/>
+			</label>
+			<label>
+				Artista (opcional)
+				<input type="text" name="artist" maxlength="200" class="mt-1 block w-56 max-w-full rounded-lg bg-surface-raised/70 px-3 py-2 ring-1 ring-white/10"/>
+			</label>
+			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+				<span class="[.htmx-request_&]:hidden">Enviar</span>
+				<span class="hidden [.htmx-request_&]:inline">Enviando e convertendo…</span>
+			</button>
+		</form>
+	</section>
+}
+
+templ UploadsList(list []models.Upload, csrfToken string, page UploadsPageInfo, auto AutoDownloadInfo, notice, errMsg string, player *components.PlayerData) {
 	@Shell("Envios", "uploads", player) {
 		<h1 class="text-xl font-bold">Envios</h1>
 		<p class="mt-1 text-sm text-neutral-500">
-			Faixas baixadas via /enviar ou pelo download automático, aguardando ou já avaliadas pela IA (Groq) antes de entrar no catálogo.
+			Faixas baixadas via /enviar, pelo download automático ou enviadas por aqui, aguardando ou já avaliadas pela IA (Groq) antes de entrar no catálogo.
 		</p>
+		if notice != "" {
+			<p class="mt-3 text-sm text-emerald-300" role="status">{ notice }</p>
+		}
+		if errMsg != "" {
+			<p class="mt-3 text-sm text-red-400" role="alert">{ errMsg }</p>
+		}
+		@uploadFileForm(csrfToken)
 		@AutoDownloadPanel(auto, csrfToken)
 		<form
 			class="mt-4 flex flex-wrap items-center gap-3 text-sm"

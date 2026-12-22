@@ -11,6 +11,7 @@ import (
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/analytics"
 	"github.com/somdomato/somdomato/api/internal/artistcover"
+	"github.com/somdomato/somdomato/api/internal/audiofile"
 	"github.com/somdomato/somdomato/api/internal/auth"
 	"github.com/somdomato/somdomato/api/internal/autodownload"
 	"github.com/somdomato/somdomato/api/internal/banners"
@@ -60,6 +61,10 @@ type App struct {
 	// Deezer é nil quando DEEZER_ARL não está configurado — /enviar/baixar
 	// responde 503 nesse caso em vez de o processo inteiro falhar ao subir.
 	Deezer *deezerdl.Client
+
+	// Transcoder normaliza os arquivos enviados em /admin/envios. nil sem
+	// ffmpeg: o envio de arquivo responde com erro, o resto funciona.
+	Transcoder *audiofile.Transcoder
 
 	// Settings guarda ajustes editáveis pelo painel (ex.: download
 	// automático, ver internal/autodownload).

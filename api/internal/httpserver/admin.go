@@ -65,6 +65,7 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 
 	mux.HandleFunc("GET /admin/envios", requirePermission(app, rbac.PermUploadsManage, handleAdminUploadsList(app)))
 	mux.HandleFunc("POST /admin/envios/automatico", requirePermission(app, rbac.PermUploadsManage, requireCSRF(handleAdminAutoDownloadUpdate(app))))
+	mux.HandleFunc("POST /admin/envios/arquivo", requirePermission(app, rbac.PermUploadsManage, limitBody(maxSongUpload, parseSongUpload(requireCSRF(handleAdminUploadFile(app))))))
 	mux.HandleFunc("GET /admin/envios/{id}", requirePermission(app, rbac.PermUploadsManage, handleAdminUploadEditForm(app)))
 	mux.HandleFunc("POST /admin/envios/{id}", requirePermission(app, rbac.PermUploadsManage, requireCSRF(handleAdminUploadUpdate(app))))
 	mux.HandleFunc("POST /admin/envios/{id}/aprovar", requirePermission(app, rbac.PermUploadsManage, requireCSRF(handleAdminUploadApprove(app))))
@@ -977,7 +978,8 @@ func handleAdminUploadsList(app *App) http.HandlerFunc {
 			return
 		}
 		player := buildPlayerData(r.Context(), app, config.DefaultGenre)
-		render(w, admintpl.UploadsList(list, token, pageInfo, buildAutoDownloadInfo(r.Context(), app), &player))
+		render(w, admintpl.UploadsList(list, token, pageInfo, buildAutoDownloadInfo(r.Context(), app),
+			uploadFileNotice(r), uploadFileErrors[r.URL.Query().Get("erro")], &player))
 	}
 }
 

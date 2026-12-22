@@ -162,6 +162,16 @@ Sem `DEEZER_ARL`, a rota `/enviar/baixar` responde 503 e o resto da app
 sobe normal. Sem `GROQ_API_KEY`, os uploads baixados ficam em `pending`
 indefinidamente (nada quebra, só não são aprovados sozinhos).
 
+**Envio direto de arquivo (`/admin/envios`).** Quem tem a permissão
+`uploads:manage` também pode mandar um `.mp3`, `.ogg` ou `.oga` (até 50MB e
+10 minutos) pelo formulário do painel (`uploads.CreateFromFile`). O conteúdo
+é validado, não só a extensão, e normalizado por `audiofile.Normalize` para
+Ogg Vorbis `-q:a 6`, 44,1 kHz, estéreo; um Ogg Vorbis que já está nesse
+padrão (até 224 kbps) tem o áudio copiado sem reencodar. Capas embutidas
+grandes são reduzidas. O volume não é alterado. O arquivo vai para a mesma
+fila `pending` dos demais envios. Exige `ffmpeg`/`ffprobe` e sempre gera
+`.ogg`, mesmo com `AUDIO_FORMAT=mp3`.
+
 ### Formatos de áudio (MP3 e OGG) — `api/internal/audiofile`
 
 A rádio aceita dois formatos de arquivo, misturados livremente no mesmo
@@ -194,8 +204,9 @@ Todo código que depende de formato passa por `api/internal/audiofile` — é o
   `libvorbis`/`libogg`/`libopus` e FFmpeg, e a imagem de dev
   (`savonet/liquidsoap:v2.3.0`) também decodifica OGG.
 
-**OGG como padrão para arquivos novos (`AUDIO_FORMAT`).** O único lugar
-que cria arquivos de áudio hoje é o download de `/enviar`. O Deezer só
+**OGG como padrão para arquivos novos (`AUDIO_FORMAT`).** Vale
+para os downloads de `/enviar` (arquivos enviados pelo painel são sempre
+convertidos para OGG, ver acima). O Deezer só
 entrega MP3, então com `AUDIO_FORMAT=ogg` (padrão quando a variável não é
 definida) o fluxo de `deezerdl.Download` passa a ser:
 

@@ -30,7 +30,7 @@ func (s *Store) SaveUpload(ctx context.Context, jinglesDir string, kind models.J
 	}
 	br := bufio.NewReader(src)
 	head, _ := br.Peek(4)
-	if !looksLikeAudio(format, head) {
+	if !audiofile.MatchesSignature(format, head) {
 		return nil, ErrUnsupportedFile
 	}
 
@@ -81,22 +81,6 @@ func (s *Store) SaveUpload(ctx context.Context, jinglesDir string, kind models.J
 		return nil, err
 	}
 	return &models.Jingle{Title: title, Filename: filepath.Base(path), Path: path, Active: true, Kind: kind}, nil
-}
-
-// looksLikeAudio confere a assinatura do arquivo — evita gravar, por
-// exemplo, uma imagem renomeada para .mp3 que o Liquidsoap não decodifica.
-func looksLikeAudio(f audiofile.Format, head []byte) bool {
-	if len(head) < 3 {
-		return false
-	}
-	switch f.Ext() {
-	case ".ogg":
-		return len(head) >= 4 && string(head[:4]) == "OggS"
-	case ".mp3":
-		// Tag ID3v2 ou frame MPEG direto (sync de 11 bits).
-		return string(head[:3]) == "ID3" || (head[0] == 0xFF && head[1]&0xE0 == 0xE0)
-	}
-	return false
 }
 
 // RemoveFile apaga o arquivo da vinheta, só se ele estiver dentro de
