@@ -48,6 +48,7 @@ templ App(data AppData) {
 			<script src={ "/static/js/list-animations.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/enviar-search.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/search-clear.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/adereco.js?v=" + web.AssetVersion() }></script>
 		</head>
 		<body class="app bg-surface font-sans text-neutral-100" hx-ext="sse" data-current-view="ouvir" data-current-list="proximas">
 			<div class="app-ambient" aria-hidden="true"><img data-art-copy alt=""/></div>
@@ -63,7 +64,7 @@ templ App(data AppData) {
 				@InstallBanner()
 				<header class="app-top" data-listeners data-listeners-state={ data.Player.Listeners.JSON() }>
 					<span hidden data-listeners-feed sse-swap="listeners-update"></span>
-					<img src={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } alt="" class="h-8 w-8"/>
+					@Logo("", "h-8 w-8")
 					<span class="flex-1 text-lg font-bold">Som do Mato</span>
 					<span class="app-listeners" title="Ouvintes nesta rádio agora">
 						@appIcon("headphones", "h-4 w-4")

@@ -239,6 +239,7 @@ templ LayoutWithMeta(title string, meta *PageMeta, player *components.PlayerData
 			<script src={ "/static/js/htmx.min.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/htmx-sse.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/toast.js?v=" + web.AssetVersion() }></script>
+			<script src={ "/static/js/adereco.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/relative-time.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/list-animations.js?v=" + web.AssetVersion() }></script>
 			<script src={ "/static/js/enviar-search.js?v=" + web.AssetVersion() }></script>
@@ -281,7 +282,7 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 		<div class="mx-auto max-w-5xl px-4">
 			<div class="flex flex-col items-center gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
 				<a href="/" class="flex shrink-0 items-center gap-2">
-					<img src={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } alt="Som do Mato" class="h-8 w-auto sm:h-10"/>
+					@Logo("Som do Mato", "h-8 w-8 sm:h-10 sm:w-10")
 					<span class="text-lg md:text-2xl font-bold">Som do Mato</span>
 				</a>
 				<nav class="scrollbar-hide flex w-full max-w-full justify-center-safe gap-4 overflow-x-auto whitespace-nowrap text-sm font-medium text-neutral-300 sm:w-auto sm:justify-start sm:gap-4 sm:text-sm sm:font-normal">
@@ -315,7 +316,7 @@ templ Footer() {
 		<div class="mx-auto grid max-w-5xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 sm:grid-cols-2 md:grid-cols-4">
 			<div class="col-span-2 flex flex-col gap-3 md:col-span-1">
 				<a href="/" class="flex items-center gap-2">
-					<img src={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } alt="Som do Mato" class="h-8 w-auto"/>
+					@Logo("Som do Mato", "h-8 w-8")
 					<span class="text-lg font-bold text-neutral-100">Som do Mato</span>
 				</a>
 				<p class="max-w-xs text-sm leading-relaxed text-neutral-400">

@@ -19,6 +19,17 @@ server {
     ssl_certificate     /etc/letsencrypt/live/{{ domain }}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/{{ domain }}/privkey.pem;
 
+    # Página exibida quando a API está fora do ar (ex.: reinício no deploy).
+    # Só cobre erros do próprio Nginx: as respostas de erro do Go passam
+    # intactas, pois proxy_intercept_errors fica desligado.
+    error_page 500 502 503 504 /_sdm_erro.html;
+    location = /_sdm_erro.html {
+        internal;
+        alias /var/www/somdomato-errors/error.html;
+        ssi on;
+        add_header Cache-Control "no-store" always;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:{{ api_http_port }};
         proxy_set_header Host $host;

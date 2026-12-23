@@ -133,6 +133,20 @@ que é próprio está em `web/templates/app.templ`, `web/static/js/app.js` e
   para trocar um deles, use um **nome de arquivo novo**.
 - A instalação exige HTTPS (ou `localhost`).
 
+### Adereços do logo (`/admin/aderecos`)
+
+Em datas comemorativas o logo ganha um enfeite animado: aparece 7 dias antes
+e sai à meia-noite, no fim do dia comemorado, sempre em GMT-3 (Brasília).
+Quando dois períodos se cruzam (Natal e Ano-novo), vale a data mais próxima.
+
+- Calendário: `api/internal/ornaments`. Para criar uma data, acrescente um
+  item em `All` e o SVG `web/static/images/aderecos/<ID>.svg`.
+- Os SVGs usam `viewBox="-12 -12 88 88"`: o logo ocupa o quadrado 0–64 e
+  sobram 12 de margem. As animações ficam no próprio arquivo e devem respeitar
+  `prefers-reduced-motion`.
+- `static/js/adereco.js` troca o enfeite na hora certa em páginas que ficaram
+  abertas, consultando `GET /adereco`.
+
 ### Envio de músicas via Deezer (`/enviar`)
 
 Qualquer visitante pode buscar uma faixa no Deezer e pedir o download em
@@ -442,6 +456,9 @@ Para publicar uma nova versão do binário:
 ./scripts/deploy.sh                     # usa nginx@tyche por padrão
 HOST=root@outro-host ./scripts/deploy.sh # ou aponte para outro usuário/host
 ```
+
+Enquanto a API reinicia, o Nginx mostra `errors/error.html`. O deploy não envia
+esse arquivo: depois de alterá-lo, rode `make provision-tags TAGS=nginx`.
 
 Só a porta 80/443 (Nginx) e 8000 (Icecast) ficam expostas publicamente — a
 API Go e o Postgres escutam somente em `127.0.0.1`.

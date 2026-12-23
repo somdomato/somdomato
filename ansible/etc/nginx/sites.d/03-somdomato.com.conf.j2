@@ -1,3 +1,13 @@
+# Texto do status usado por errors/error.html (o Nginx só fornece $status).
+# Vale para todos os sites: map fica no contexto http.
+map $status $status_text {
+    default "Erro inesperado";
+    500     "Erro interno do servidor";
+    502     "Servidor em atualização";
+    503     "Serviço indisponível";
+    504     "Tempo de resposta esgotado";
+}
+
 server {
     listen 80;
     listen [::]:80;
@@ -13,6 +23,17 @@ server {
 
     ssl_certificate     /etc/letsencrypt/live/{{ domain }}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/{{ domain }}/privkey.pem;
+
+    # Página exibida quando a API está fora do ar (ex.: reinício no deploy).
+    # Só cobre erros do próprio Nginx: as respostas de erro do Go passam
+    # intactas, pois proxy_intercept_errors fica desligado.
+    error_page 500 502 503 504 /_sdm_erro.html;
+    location = /_sdm_erro.html {
+        internal;
+        alias /var/www/somdomato-errors/error.html;
+        ssi on;
+        add_header Cache-Control "no-store" always;
+    }
 
     # O Go só escuta em loopback — Nginx é o único ponto de entrada público
     # e faz a terminação TLS.

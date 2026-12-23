@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 88 88">
+<style>
+[class]{transform-box:fill-box;transform-origin:center}
+.t{animation:t 5s ease-in-out infinite}.t1{animation-delay:-2.2s;animation-direction:reverse}.w{animation:w .5s ease-in-out infinite}
+.g{animation:g 2.2s ease-in-out infinite}.e{animation:e 4.5s infinite}.p{transform-origin:50% 100%;animation:p 5s ease-in-out infinite}
+@keyframes t{0%,100%{transform:translate(-2px,2px) rotate(-8deg)}50%{transform:translate(3px,-3px) rotate(8deg)}}
+@keyframes w{50%{transform:scaleX(.68)}}
+@keyframes g{50%{opacity:.55}}
+@keyframes e{0%,46%,52%,100%{transform:none}49%{transform:scaleY(.08)}}
+@keyframes p{0%,80%,100%{transform:none}85%{transform:rotate(-4deg)}92%{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<g transform="translate(8 5) scale(0.85)"><g class="t "><g class="w"><path d="M0-3L1.500-5L2.500-2.500C5-6 9-7 13-5C10.500-4 10 0 10.500 2C8 .5 6 1.500 5 4C3.500 2.500 1.500 3 0 6C-1.500 3-3.500 2.500-5 4C-6 1.500-8 .5-10.500 2C-10 0-10.500-4-13-5C-9-7-5-6-2.500-2.500L-1.500-5Z" fill="#5a2a8f" stroke="#c79bff" stroke-width=".9" stroke-linejoin="round"/></g></g></g><g transform="translate(61 8) scale(0.75)"><g class="t t1"><g class="w"><path d="M0-3L1.500-5L2.500-2.500C5-6 9-7 13-5C10.500-4 10 0 10.500 2C8 .5 6 1.500 5 4C3.500 2.500 1.500 3 0 6C-1.500 3-3.500 2.500-5 4C-6 1.500-8 .5-10.500 2C-10 0-10.500-4-13-5C-9-7-5-6-2.500-2.500L-1.500-5Z" fill="#5a2a8f" stroke="#c79bff" stroke-width=".9" stroke-linejoin="round"/></g></g></g><g class="e"><path d="M22 12C28 11 33 15 33.500 20C28 22 22 19 22 12Z" fill="#241034"/><path d="M50 12C44 11 39 15 38.500 20C44 22 50 19 50 12Z" fill="#241034"/><circle cx="28.500" cy="16.500" r="2" fill="#ffd23f"/><circle cx="43.500" cy="16.500" r="2" fill="#ffd23f"/></g><path d="M23 25Q36 34 49 25L46.500 29L43.500 28.300L41.500 32L38 30.300L36 33.500L34 30.300L30.500 32L28.500 28.300L25.500 29Z" fill="#241034"/><g class="p"><path d="M17 49C16 46 18 43.500 20.500 43L21.500 45C20 46 20 47.500 20 49Z" fill="#4d7a1d"/><ellipse cx="18" cy="59" rx="13.500" ry="10.500" fill="#e8680c"/><ellipse cx="18" cy="59" rx="9" ry="10.500" fill="#ff8420"/><ellipse cx="18" cy="59" rx="4" ry="10.500" fill="#ff9d3f"/><g class="g" fill="#fff09a"><path d="M10 58L13.500 52.500L16 58ZM20 58L22.500 52.500L26 58Z"/><path d="M8.500 60.500Q18 64 27.500 60.500Q25 67 18 67Q11 67 8.500 60.500ZM15 62.200V64.500H18V62.500Z" fill-rule="evenodd"/></g></g>
+</svg>

@@ -1,0 +1,33 @@
+package templates
+
+import "github.com/somdomato/somdomato/web"
+
+// Logo é a árvore do logotipo com o adereço da data comemorativa, se houver.
+// size são as classes de largura e altura: o adereço é posicionado por cima
+// (ver .logo-adereco em css/input.css) e nunca altera o tamanho do bloco.
+templ Logo(alt, size string) {
+	{{ o := currentOrnament() }}
+	<span class={ "logo", size } data-logo data-check-at={ o.checkAtMillis() }>
+		@logoTree(alt)
+		if o.ID != "" {
+			@logoOrnamentImage(o)
+		}
+	</span>
+}
+
+// LogoWith é o logo com um adereço específico, fora do calendário — usado na
+// prévia de /admin/aderecos.
+templ LogoWith(id, size string) {
+	<span class={ "logo", size }>
+		@logoTree("")
+		@logoOrnamentImage(LogoOrnament{ID: id})
+	</span>
+}
+
+templ logoTree(alt string) {
+	<img src={ "/static/images/logotipo.svg?v=" + web.AssetVersion() } alt={ alt } class="h-full w-full"/>
+}
+
+templ logoOrnamentImage(o LogoOrnament) {
+	<img src={ o.Src() } alt="" aria-hidden="true" class="logo-adereco"/>
+}

@@ -320,6 +320,24 @@
         state: present
       tags: [nginx]
 
+    - name: Criar diretório da página de erro do Nginx
+      ansible.builtin.file:
+        path: /var/www/somdomato-errors
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      tags: [nginx]
+
+    - name: Copiar página de erro do Nginx
+      ansible.builtin.copy:
+        src: ../errors/error.html
+        dest: /var/www/somdomato-errors/error.html
+        owner: root
+        group: root
+        mode: "0644"
+      tags: [nginx]
+
     - name: Copiar configuração Nginx - somdomato.com
       ansible.builtin.template:
         src: etc/nginx/sites.d/03-somdomato.com.conf.j2

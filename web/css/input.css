@@ -2521,3 +2521,31 @@ html.pl-has-dock .sdm-toasts { --sdm-toast-bottom: calc(5.75rem + env(safe-area-
 @media (prefers-reduced-motion: reduce) {
   .sdm-toast.is-busy .sdm-toast-icon svg { animation: none; }
 }
+
+/* ── Logo e adereços de datas comemorativas ────────────────────────────────
+   Ver templates/logo.templ e /admin/aderecos. O logo tem viewBox 64×64 e o
+   adereço, o mesmo sistema de coordenadas com 12 de margem em volta (88×88):
+   por isso os 18,75% (12/64) para cada lado. Absoluto e sem eventos de
+   ponteiro, ele não ocupa espaço nem atrapalha o clique no logo. */
+.logo {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+.logo-adereco {
+  position: absolute;
+  top: -18.75%;
+  left: -18.75%;
+  width: 137.5%;
+  height: 137.5%;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  animation: logo-adereco-in 0.5s ease-out;
+}
+@keyframes logo-adereco-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-adereco { animation: none; }
+}

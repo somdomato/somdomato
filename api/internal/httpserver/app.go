@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/somdomato/somdomato/api/config"
@@ -95,6 +96,9 @@ type App struct {
 
 	// toastCfg é o cache da configuração dos avisos (ver toast.go).
 	toastCfg atomic.Pointer[settings.Toast]
+
+	// ornamentsCfg é o cache da configuração dos adereços (ver ornaments.go).
+	ornamentsCfg atomic.Pointer[settings.Ornaments]
 }
 
 func NewRouter(app *App) http.Handler {
@@ -104,6 +108,7 @@ func NewRouter(app *App) http.Handler {
 		templates.SetTotalClicksSource(app.Analytics.TotalClicks)
 	}
 	templates.SetToastConfigSource(app.toastConfigJSON)
+	templates.SetLogoOrnamentSource(func() templates.LogoOrnament { return app.logoOrnament(time.Now()) })
 
 	registerInternalRadioRoutes(mux, app)
 	registerFileRoutes(mux, app)
@@ -114,6 +119,7 @@ func NewRouter(app *App) http.Handler {
 	registerMusicInfoRoutes(mux, app)
 	registerEnviarRoutes(mux, app)
 	registerAdminRoutes(mux, app)
+	registerOrnamentRoutes(mux, app)
 	registerAnalyticsRoutes(mux, app)
 	registerAccessRoutes(mux, app)
 
