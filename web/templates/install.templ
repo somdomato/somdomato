@@ -60,6 +60,14 @@ templ InstallModal() {
 			</div>
 			<ol class="install-steps" data-platform="ios">
 				@installStep("1") {
+					<div data-ios="safari27">
+						<p>
+							No Safari, toque em
+							<svg class="mx-0.5 inline-block h-5 w-5 align-text-bottom text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" role="img" aria-label="Menu da Página"><path d="M4 6h16M4 12h16M4 18h11"></path></svg>
+							à esquerda do endereço e depois em <b>Compartilhar</b>.
+						</p>
+						@artSafari27()
+					</div>
 					<div data-ios="safari26">
 						<p>No Safari, toque em <b>•••</b> ao lado do endereço e depois em <b>Compartilhar</b>.</p>
 						@artSafari26()
@@ -142,6 +150,29 @@ templ artShareIcon(x, y string) {
 	<g transform={ "translate(" + x + " " + y + ")" } fill="none" stroke="#5aa9ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 		<path d="M-4-2h-3v11H7V-2H4M0 4v-13M-4-5.5 0-9.5 4-5.5"></path>
 	</g>
+}
+
+// Safari 27: o botão ••• deu lugar ao de abas, e o menu abre pelo ícone de
+// linhas dentro do campo de endereço.
+templ artSafari27() {
+	@art() {
+		@artPage("0")
+		<rect x="76" y="10" width="168" height="80" rx="16" fill="#343943"></rect>
+		@artShareIcon("98", "34")
+		<text x="118" y="39" font-size="13" font-weight="700" fill="#fff">Compartilhar</text>
+		<path d="M93 58h10v14l-5-4-5 4Z" fill="none" stroke="#9aa0ad" stroke-width="2" stroke-linejoin="round"></path>
+		<rect x="118" y="61" width="86" height="8" rx="4" fill="#5b616e"></rect>
+		<circle cx="42" cy="120" r="17" fill="#343943"></circle>
+		<path d="m45 113-7 7 7 7" fill="none" stroke="#c9cdd6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+		<rect x="70" y="103" width="180" height="34" rx="17" fill="#343943"></rect>
+		<path d="M83 114.5h13M83 120h13M83 125.5h9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"></path>
+		<text x="164" y="125" font-size="13" text-anchor="middle" fill="#e6e8ec">somdomato.com</text>
+		<path d="M236 116.5a5.5 5.5 0 1 0 .5 5M236.5 112v5h-5" fill="none" stroke="#c9cdd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+		<circle cx="278" cy="120" r="17" fill="#343943"></circle>
+		<g fill="none" stroke="#c9cdd6" stroke-width="1.8" stroke-linejoin="round"><rect x="275" y="117" width="11" height="11" rx="2.5"></rect><path d="M272 123h-.5a1.5 1.5 0 0 1-1.5-1.5v-8a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5v.5"></path></g>
+		<circle class="art-hit" cx="89.5" cy="120" r="17"></circle>
+		<rect class="art-hit" x="80" y="16" width="160" height="34" rx="12"></rect>
+	}
 }
 
 templ artSafari26() {

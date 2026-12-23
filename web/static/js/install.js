@@ -9,7 +9,7 @@
 //  html.can-install            o navegador oferece instalação com um toque
 //  html.in-app-browser         navegador interno do Instagram, Facebook...
 //  html[data-install-platform] ios | android (qual guia mostrar)
-//  html[data-ios-browser]      safari26 | safari | outro
+//  html[data-ios-browser]      safari27 | safari26 | safari | outro
 (() => {
 	if (window.sdmInstall) return;
 	window.sdmInstall = true;
@@ -52,9 +52,18 @@
 
 	root.dataset.installPlatform = android ? "android" : "ios";
 	// O iOS 26 congelou a versão do sistema no user agent; a do Safari
-	// ("Version/26.0") continua certa. Nele, Compartilhar foi para o menu •••.
+	// ("Version/26.0") continua certa. No 26, Compartilhar foi para o
+	// menu •••; no 27, para o menu do ícone de linhas, no campo de endereço.
+	// Fora do iPhone (guia aberto no computador), mostra o mais recente.
 	const safari = /Version\/(\d+)/.exec(ua);
-	root.dataset.iosBrowser = ios && (/(CriOS|FxiOS|EdgiOS|OPT)\//.test(ua) || !safari) ? "outro" : ios && Number(safari[1]) < 26 ? "safari" : "safari26";
+	const version = Number(safari?.[1]);
+	let iosBrowser = "safari27";
+	if (ios) {
+		if (/(CriOS|FxiOS|EdgiOS|OPT)\//.test(ua) || !safari) iosBrowser = "outro";
+		else if (version < 26) iosBrowser = "safari";
+		else if (version < 27) iosBrowser = "safari26";
+	}
+	root.dataset.iosBrowser = iosBrowser;
 	if (/FBAN|FBAV|Instagram|BytedanceWebview|musical_ly|TikTok|Twitter|Line\//i.test(ua)) root.classList.add("in-app-browser");
 
 	const refresh = () => {

@@ -127,7 +127,15 @@ func InstallModal() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div data-ios=\"safari26\"><p>No Safari, toque em <b>•••</b> ao lado do endereço e depois em <b>Compartilhar</b>.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div data-ios=\"safari27\"><p>No Safari, toque em <svg class=\"mx-0.5 inline-block h-5 w-5 align-text-bottom text-white\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" role=\"img\" aria-label=\"Menu da Página\"><path d=\"M4 6h16M4 12h16M4 18h11\"></path></svg> à esquerda do endereço e depois em <b>Compartilhar</b>.</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = artSafari27().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><div data-ios=\"safari26\"><p>No Safari, toque em <b>•••</b> ao lado do endereço e depois em <b>Compartilhar</b>.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -135,7 +143,7 @@ func InstallModal() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><div data-ios=\"safari\"><p>No Safari, toque no botão <b>Compartilhar</b>, na barra de baixo.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</div><div data-ios=\"safari\"><p>No Safari, toque no botão <b>Compartilhar</b>, na barra de baixo.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -143,7 +151,7 @@ func InstallModal() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</div><div data-ios=\"outro\"><p>Toque no botão <b>Compartilhar</b>, ao lado do endereço ou no menu do navegador.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div><div data-ios=\"outro\"><p>Toque no botão <b>Compartilhar</b>, ao lado do endereço ou no menu do navegador.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -151,7 +159,7 @@ func InstallModal() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -173,7 +181,7 @@ func InstallModal() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p>Role a lista e toque em <b>Adicionar à Tela de Início</b>. Se não aparecer, toque antes em <b>Ver mais</b>.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<p>Role a lista e toque em <b>Adicionar à Tela de Início</b>. Se não aparecer, toque antes em <b>Ver mais</b>.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -199,7 +207,7 @@ func InstallModal() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<p>Confirme em <b>Adicionar</b>.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p>Confirme em <b>Adicionar</b>.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -225,7 +233,7 @@ func InstallModal() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p>Pronto! Agora é só tocar no ícone para ouvir.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<p>Pronto! Agora é só tocar no ícone para ouvir.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -239,7 +247,7 @@ func InstallModal() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</ol><ol class=\"install-steps\" data-platform=\"android\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</ol><ol class=\"install-steps\" data-platform=\"android\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -255,7 +263,7 @@ func InstallModal() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<p>No Chrome, toque nos <b>três pontinhos</b>, no alto da tela. No navegador da Samsung, use o menu <b>☰</b>, embaixo.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<p>No Chrome, toque nos <b>três pontinhos</b>, no alto da tela. No navegador da Samsung, use o menu <b>☰</b>, embaixo.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -281,7 +289,7 @@ func InstallModal() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<p>Toque em <b>Adicionar à tela inicial</b> ou <b>Instalar app</b>.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<p>Toque em <b>Adicionar à tela inicial</b> ou <b>Instalar app</b>.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -307,7 +315,7 @@ func InstallModal() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<p>Confirme em <b>Instalar</b>.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p>Confirme em <b>Instalar</b>.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -333,7 +341,7 @@ func InstallModal() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p>Pronto! Agora é só tocar no ícone para ouvir.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<p>Pronto! Agora é só tocar no ícone para ouvir.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -347,7 +355,7 @@ func InstallModal() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</ol></div></dialog>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</ol></div></dialog>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -373,20 +381,20 @@ func installStep(n string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var14 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<li><span class=\"install-step-n\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<li><span class=\"install-step-n\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var15 string
 		templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(n)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 113, Col: 53}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 121, Col: 53}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</span><div class=\"min-w-0 flex-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</span><div class=\"min-w-0 flex-1\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -394,7 +402,7 @@ func installStep(n string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</div></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -424,7 +432,7 @@ func art() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var16 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<svg class=\"install-art\" viewBox=\"0 0 320 150\" aria-hidden=\"true\"><rect width=\"320\" height=\"150\" fill=\"#1b1e25\"></rect>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<svg class=\"install-art\" viewBox=\"0 0 320 150\" aria-hidden=\"true\"><rect width=\"320\" height=\"150\" fill=\"#1b1e25\"></rect>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -432,7 +440,7 @@ func art() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</svg>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</svg>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -458,20 +466,20 @@ func artPage(y string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<g transform=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<g transform=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var18 string
 		templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression("translate(0 " + y + ")").Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 133, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 141, Col: 40}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\"><rect x=\"24\" y=\"14\" width=\"56\" height=\"56\" rx=\"10\" fill=\"#0f3b28\"></rect> <image href=\"/static/images/app/icon-192.png\" x=\"24\" y=\"14\" width=\"56\" height=\"56\"></image> <rect x=\"94\" y=\"24\" width=\"130\" height=\"10\" rx=\"5\" fill=\"#4b505c\"></rect> <rect x=\"94\" y=\"44\" width=\"88\" height=\"8\" rx=\"4\" fill=\"#343943\"></rect></g>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\"><rect x=\"24\" y=\"14\" width=\"56\" height=\"56\" rx=\"10\" fill=\"#0f3b28\"></rect> <image href=\"/static/images/app/icon-192.png\" x=\"24\" y=\"14\" width=\"56\" height=\"56\"></image> <rect x=\"94\" y=\"24\" width=\"130\" height=\"10\" rx=\"5\" fill=\"#4b505c\"></rect> <rect x=\"94\" y=\"44\" width=\"88\" height=\"8\" rx=\"4\" fill=\"#343943\"></rect></g>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -496,20 +504,20 @@ func artShareIcon(x, y string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<g transform=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<g transform=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var20 string
 		templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression("translate(" + x + " " + y + ")").Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 142, Col: 48}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 150, Col: 48}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" fill=\"none\" stroke=\"#5aa9ff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M-4-2h-3v11H7V-2H4M0 4v-13M-4-5.5 0-9.5 4-5.5\"></path></g>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\" fill=\"none\" stroke=\"#5aa9ff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M-4-2h-3v11H7V-2H4M0 4v-13M-4-5.5 0-9.5 4-5.5\"></path></g>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -517,7 +525,9 @@ func artShareIcon(x, y string) templ.Component {
 	})
 }
 
-func artSafari26() templ.Component {
+// Safari 27: o botão ••• deu lugar ao de abas, e o menu abre pelo ícone de
+// linhas dentro do campo de endereço.
+func artSafari27() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -550,15 +560,15 @@ func artSafari26() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<rect x=\"150\" y=\"14\" width=\"150\" height=\"76\" rx=\"16\" fill=\"#343943\"></rect>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<rect x=\"76\" y=\"10\" width=\"168\" height=\"80\" rx=\"16\" fill=\"#343943\"></rect>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = artShareIcon("172", "36").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = artShareIcon("98", "34").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<text x=\"190\" y=\"41\" font-size=\"13\" font-weight=\"700\" fill=\"#fff\">Compartilhar</text> <rect x=\"164\" y=\"58\" width=\"16\" height=\"12\" rx=\"3\" fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"2\"></rect> <rect x=\"190\" y=\"60\" width=\"74\" height=\"8\" rx=\"4\" fill=\"#5b616e\"></rect> <circle cx=\"42\" cy=\"120\" r=\"17\" fill=\"#343943\"></circle> <path d=\"m45 113-7 7 7 7\" fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <rect x=\"70\" y=\"103\" width=\"180\" height=\"34\" rx=\"17\" fill=\"#343943\"></rect> <text x=\"160\" y=\"125\" font-size=\"13\" text-anchor=\"middle\" fill=\"#e6e8ec\">somdomato.com</text> <circle cx=\"278\" cy=\"120\" r=\"17\" fill=\"#343943\"></circle> <g fill=\"#fff\"><circle cx=\"271\" cy=\"120\" r=\"2\"></circle><circle cx=\"278\" cy=\"120\" r=\"2\"></circle><circle cx=\"285\" cy=\"120\" r=\"2\"></circle></g> <circle class=\"art-hit\" cx=\"278\" cy=\"120\" r=\"20\"></circle> <rect class=\"art-hit\" x=\"154\" y=\"20\" width=\"142\" height=\"32\" rx=\"12\"></rect>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<text x=\"118\" y=\"39\" font-size=\"13\" font-weight=\"700\" fill=\"#fff\">Compartilhar</text> <path d=\"M93 58h10v14l-5-4-5 4Z\" fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"2\" stroke-linejoin=\"round\"></path> <rect x=\"118\" y=\"61\" width=\"86\" height=\"8\" rx=\"4\" fill=\"#5b616e\"></rect> <circle cx=\"42\" cy=\"120\" r=\"17\" fill=\"#343943\"></circle> <path d=\"m45 113-7 7 7 7\" fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <rect x=\"70\" y=\"103\" width=\"180\" height=\"34\" rx=\"17\" fill=\"#343943\"></rect> <path d=\"M83 114.5h13M83 120h13M83 125.5h9\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"></path> <text x=\"164\" y=\"125\" font-size=\"13\" text-anchor=\"middle\" fill=\"#e6e8ec\">somdomato.com</text> <path d=\"M236 116.5a5.5 5.5 0 1 0 .5 5M236.5 112v5h-5\" fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <circle cx=\"278\" cy=\"120\" r=\"17\" fill=\"#343943\"></circle> <g fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"1.8\" stroke-linejoin=\"round\"><rect x=\"275\" y=\"117\" width=\"11\" height=\"11\" rx=\"2.5\"></rect><path d=\"M272 123h-.5a1.5 1.5 0 0 1-1.5-1.5v-8a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5v.5\"></path></g> <circle class=\"art-hit\" cx=\"89.5\" cy=\"120\" r=\"17\"></circle> <rect class=\"art-hit\" x=\"80\" y=\"16\" width=\"160\" height=\"34\" rx=\"12\"></rect>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -572,7 +582,7 @@ func artSafari26() templ.Component {
 	})
 }
 
-func artSafari() templ.Component {
+func artSafari26() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -605,15 +615,15 @@ func artSafari() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<rect y=\"96\" width=\"320\" height=\"54\" fill=\"#2a2e37\"></rect> <g fill=\"none\" stroke=\"#5aa9ff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m37 114-8 8 8 8\"></path> <path d=\"m93 114 8 8-8 8\" opacity=\".4\"></path> <path d=\"M225 115c-6-3-10-3-14 0v14c4-3 8-3 14 0 6-3 10-3 14 0v-14c-4-3-8-3-14 0Zm0 0v14\"></path> <rect x=\"280\" y=\"117\" width=\"12\" height=\"13\" rx=\"2.5\"></rect> <path d=\"M285 113h9a2 2 0 0 1 2 2v10\"></path></g>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<rect x=\"150\" y=\"14\" width=\"150\" height=\"76\" rx=\"16\" fill=\"#343943\"></rect>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = artShareIcon("160", "123").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = artShareIcon("172", "36").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<circle class=\"art-hit\" cx=\"160\" cy=\"122\" r=\"20\"></circle>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<text x=\"190\" y=\"41\" font-size=\"13\" font-weight=\"700\" fill=\"#fff\">Compartilhar</text> <rect x=\"164\" y=\"58\" width=\"16\" height=\"12\" rx=\"3\" fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"2\"></rect> <rect x=\"190\" y=\"60\" width=\"74\" height=\"8\" rx=\"4\" fill=\"#5b616e\"></rect> <circle cx=\"42\" cy=\"120\" r=\"17\" fill=\"#343943\"></circle> <path d=\"m45 113-7 7 7 7\" fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <rect x=\"70\" y=\"103\" width=\"180\" height=\"34\" rx=\"17\" fill=\"#343943\"></rect> <text x=\"160\" y=\"125\" font-size=\"13\" text-anchor=\"middle\" fill=\"#e6e8ec\">somdomato.com</text> <circle cx=\"278\" cy=\"120\" r=\"17\" fill=\"#343943\"></circle> <g fill=\"#fff\"><circle cx=\"271\" cy=\"120\" r=\"2\"></circle><circle cx=\"278\" cy=\"120\" r=\"2\"></circle><circle cx=\"285\" cy=\"120\" r=\"2\"></circle></g> <circle class=\"art-hit\" cx=\"278\" cy=\"120\" r=\"20\"></circle> <rect class=\"art-hit\" x=\"154\" y=\"20\" width=\"142\" height=\"32\" rx=\"12\"></rect>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -627,7 +637,7 @@ func artSafari() templ.Component {
 	})
 }
 
-func artIOSOther() templ.Component {
+func artSafari() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -656,19 +666,19 @@ func artIOSOther() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = artPage("58").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = artPage("0").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<rect width=\"320\" height=\"52\" fill=\"#2a2e37\"></rect> <rect x=\"20\" y=\"10\" width=\"280\" height=\"32\" rx=\"16\" fill=\"#3b404b\"></rect> <text x=\"150\" y=\"31\" font-size=\"13\" text-anchor=\"middle\" fill=\"#e6e8ec\">somdomato.com</text>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<rect y=\"96\" width=\"320\" height=\"54\" fill=\"#2a2e37\"></rect> <g fill=\"none\" stroke=\"#5aa9ff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m37 114-8 8 8 8\"></path> <path d=\"m93 114 8 8-8 8\" opacity=\".4\"></path> <path d=\"M225 115c-6-3-10-3-14 0v14c4-3 8-3 14 0 6-3 10-3 14 0v-14c-4-3-8-3-14 0Zm0 0v14\"></path> <rect x=\"280\" y=\"117\" width=\"12\" height=\"13\" rx=\"2.5\"></rect> <path d=\"M285 113h9a2 2 0 0 1 2 2v10\"></path></g>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = artShareIcon("280", "27").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = artShareIcon("160", "123").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<circle class=\"art-hit\" cx=\"280\" cy=\"26\" r=\"19\"></circle>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<circle class=\"art-hit\" cx=\"160\" cy=\"122\" r=\"20\"></circle>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -682,7 +692,7 @@ func artIOSOther() templ.Component {
 	})
 }
 
-func artShareSheet() templ.Component {
+func artIOSOther() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -711,7 +721,19 @@ func artShareSheet() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<rect x=\"20\" y=\"12\" width=\"280\" height=\"160\" rx=\"18\" fill=\"#2a2e37\"></rect> <text x=\"38\" y=\"40\" font-size=\"13\" fill=\"#9aa0ad\">Copiar</text> <g fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"1.8\"><rect x=\"266\" y=\"28\" width=\"10\" height=\"12\" rx=\"2\"></rect><path d=\"M270 25h10v12\"></path></g> <path d=\"M34 54h252M34 98h252\" stroke=\"#3f444f\"></path> <text x=\"38\" y=\"81\" font-size=\"13\" font-weight=\"700\" fill=\"#fff\">Adicionar à Tela de Início</text> <g fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"><rect x=\"264\" y=\"68\" width=\"16\" height=\"16\" rx=\"4\"></rect><path d=\"M272 72v8M268 76h8\"></path></g> <text x=\"38\" y=\"124\" font-size=\"13\" fill=\"#9aa0ad\">Adicionar aos Favoritos</text> <path d=\"m272 113 2.5 5 5.5.8-4 4 1 5.5-5-2.7-5 2.7 1-5.5-4-4 5.5-.800Z\" fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"1.8\" stroke-linejoin=\"round\"></path> <rect class=\"art-hit\" x=\"26\" y=\"58\" width=\"268\" height=\"36\" rx=\"12\"></rect>")
+			templ_7745c5c3_Err = artPage("58").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<rect width=\"320\" height=\"52\" fill=\"#2a2e37\"></rect> <rect x=\"20\" y=\"10\" width=\"280\" height=\"32\" rx=\"16\" fill=\"#3b404b\"></rect> <text x=\"150\" y=\"31\" font-size=\"13\" text-anchor=\"middle\" fill=\"#e6e8ec\">somdomato.com</text>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = artShareIcon("280", "27").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<circle class=\"art-hit\" cx=\"280\" cy=\"26\" r=\"19\"></circle>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -725,7 +747,7 @@ func artShareSheet() templ.Component {
 	})
 }
 
-func artIOSConfirm() templ.Component {
+func artShareSheet() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -754,7 +776,7 @@ func artIOSConfirm() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<rect x=\"20\" y=\"12\" width=\"280\" height=\"160\" rx=\"18\" fill=\"#2a2e37\"></rect> <text x=\"36\" y=\"40\" font-size=\"12\" fill=\"#5aa9ff\">Cancelar</text> <rect x=\"214\" y=\"22\" width=\"76\" height=\"28\" rx=\"14\" fill=\"#2f7de0\"></rect> <text x=\"252\" y=\"40\" font-size=\"12\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#fff\">Adicionar</text> <rect x=\"34\" y=\"64\" width=\"252\" height=\"66\" rx=\"14\" fill=\"#3b404b\"></rect> <image href=\"/static/images/app/icon-192.png\" x=\"46\" y=\"75\" width=\"44\" height=\"44\"></image> <text x=\"104\" y=\"94\" font-size=\"14\" font-weight=\"700\" fill=\"#fff\">Som do Mato</text> <text x=\"104\" y=\"112\" font-size=\"11\" fill=\"#9aa0ad\">somdomato.com/app</text> <rect class=\"art-hit\" x=\"210\" y=\"18\" width=\"84\" height=\"36\" rx=\"18\"></rect>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<rect x=\"20\" y=\"12\" width=\"280\" height=\"160\" rx=\"18\" fill=\"#2a2e37\"></rect> <text x=\"38\" y=\"40\" font-size=\"13\" fill=\"#9aa0ad\">Copiar</text> <g fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"1.8\"><rect x=\"266\" y=\"28\" width=\"10\" height=\"12\" rx=\"2\"></rect><path d=\"M270 25h10v12\"></path></g> <path d=\"M34 54h252M34 98h252\" stroke=\"#3f444f\"></path> <text x=\"38\" y=\"81\" font-size=\"13\" font-weight=\"700\" fill=\"#fff\">Adicionar à Tela de Início</text> <g fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"><rect x=\"264\" y=\"68\" width=\"16\" height=\"16\" rx=\"4\"></rect><path d=\"M272 72v8M268 76h8\"></path></g> <text x=\"38\" y=\"124\" font-size=\"13\" fill=\"#9aa0ad\">Adicionar aos Favoritos</text> <path d=\"m272 113 2.5 5 5.5.8-4 4 1 5.5-5-2.7-5 2.7 1-5.5-4-4 5.5-.800Z\" fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"1.8\" stroke-linejoin=\"round\"></path> <rect class=\"art-hit\" x=\"26\" y=\"58\" width=\"268\" height=\"36\" rx=\"12\"></rect>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -768,7 +790,7 @@ func artIOSConfirm() templ.Component {
 	})
 }
 
-func artAndroidBar() templ.Component {
+func artIOSConfirm() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -797,11 +819,7 @@ func artAndroidBar() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = artPage("58").Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<rect width=\"320\" height=\"52\" fill=\"#2a2e37\"></rect> <path d=\"m18 27 8-7 8 7v9H18Z\" fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"2\" stroke-linejoin=\"round\"></path> <rect x=\"48\" y=\"10\" width=\"200\" height=\"32\" rx=\"16\" fill=\"#3b404b\"></rect> <text x=\"66\" y=\"31\" font-size=\"13\" fill=\"#e6e8ec\">somdomato.com</text> <rect x=\"260\" y=\"18\" width=\"16\" height=\"16\" rx=\"4\" fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"2\"></rect> <g fill=\"#fff\"><circle cx=\"298\" cy=\"19\" r=\"2.2\"></circle><circle cx=\"298\" cy=\"26\" r=\"2.2\"></circle><circle cx=\"298\" cy=\"33\" r=\"2.2\"></circle></g> <circle class=\"art-hit\" cx=\"298\" cy=\"26\" r=\"17\"></circle>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<rect x=\"20\" y=\"12\" width=\"280\" height=\"160\" rx=\"18\" fill=\"#2a2e37\"></rect> <text x=\"36\" y=\"40\" font-size=\"12\" fill=\"#5aa9ff\">Cancelar</text> <rect x=\"214\" y=\"22\" width=\"76\" height=\"28\" rx=\"14\" fill=\"#2f7de0\"></rect> <text x=\"252\" y=\"40\" font-size=\"12\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#fff\">Adicionar</text> <rect x=\"34\" y=\"64\" width=\"252\" height=\"66\" rx=\"14\" fill=\"#3b404b\"></rect> <image href=\"/static/images/app/icon-192.png\" x=\"46\" y=\"75\" width=\"44\" height=\"44\"></image> <text x=\"104\" y=\"94\" font-size=\"14\" font-weight=\"700\" fill=\"#fff\">Som do Mato</text> <text x=\"104\" y=\"112\" font-size=\"11\" fill=\"#9aa0ad\">somdomato.com/app</text> <rect class=\"art-hit\" x=\"210\" y=\"18\" width=\"84\" height=\"36\" rx=\"18\"></rect>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -815,7 +833,7 @@ func artAndroidBar() templ.Component {
 	})
 }
 
-func artAndroidMenu() templ.Component {
+func artAndroidBar() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -844,11 +862,11 @@ func artAndroidMenu() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = artPage("10").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = artPage("58").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<rect x=\"96\" y=\"10\" width=\"212\" height=\"170\" rx=\"14\" fill=\"#343943\"></rect> <g fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M120 26v12M114 32h12\"></path> <rect x=\"113\" y=\"66\" width=\"11\" height=\"17\" rx=\"2.5\" stroke=\"#fff\"></rect> <path d=\"M127 70v9M123 75l4 4 4-4\" stroke=\"#fff\"></path> <path d=\"M114 112h12M114 118h12M114 124h7\"></path></g> <text x=\"140\" y=\"37\" font-size=\"13\" fill=\"#9aa0ad\">Nova guia</text> <text x=\"140\" y=\"79\" font-size=\"13\" font-weight=\"700\" fill=\"#fff\">Adicionar à tela inicial</text> <text x=\"140\" y=\"123\" font-size=\"13\" fill=\"#9aa0ad\">Histórico</text> <rect class=\"art-hit\" x=\"102\" y=\"56\" width=\"200\" height=\"37\" rx=\"12\"></rect>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<rect width=\"320\" height=\"52\" fill=\"#2a2e37\"></rect> <path d=\"m18 27 8-7 8 7v9H18Z\" fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"2\" stroke-linejoin=\"round\"></path> <rect x=\"48\" y=\"10\" width=\"200\" height=\"32\" rx=\"16\" fill=\"#3b404b\"></rect> <text x=\"66\" y=\"31\" font-size=\"13\" fill=\"#e6e8ec\">somdomato.com</text> <rect x=\"260\" y=\"18\" width=\"16\" height=\"16\" rx=\"4\" fill=\"none\" stroke=\"#c9cdd6\" stroke-width=\"2\"></rect> <g fill=\"#fff\"><circle cx=\"298\" cy=\"19\" r=\"2.2\"></circle><circle cx=\"298\" cy=\"26\" r=\"2.2\"></circle><circle cx=\"298\" cy=\"33\" r=\"2.2\"></circle></g> <circle class=\"art-hit\" cx=\"298\" cy=\"26\" r=\"17\"></circle>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -862,7 +880,7 @@ func artAndroidMenu() templ.Component {
 	})
 }
 
-func artAndroidConfirm() templ.Component {
+func artAndroidMenu() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -891,7 +909,11 @@ func artAndroidConfirm() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<rect x=\"30\" y=\"16\" width=\"260\" height=\"118\" rx=\"20\" fill=\"#343943\"></rect> <image href=\"/static/images/app/icon-192.png\" x=\"48\" y=\"32\" width=\"44\" height=\"44\"></image> <text x=\"106\" y=\"51\" font-size=\"14\" font-weight=\"700\" fill=\"#fff\">Rádio Som do Mato</text> <text x=\"106\" y=\"69\" font-size=\"11\" fill=\"#9aa0ad\">somdomato.com</text> <text x=\"160\" y=\"112\" font-size=\"13\" text-anchor=\"middle\" fill=\"#9aa0ad\">Cancelar</text> <rect x=\"200\" y=\"93\" width=\"76\" height=\"30\" rx=\"15\" fill=\"#2f7de0\"></rect> <text x=\"238\" y=\"112\" font-size=\"13\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#fff\">Instalar</text> <rect class=\"art-hit\" x=\"196\" y=\"89\" width=\"84\" height=\"38\" rx=\"19\"></rect>")
+			templ_7745c5c3_Err = artPage("10").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<rect x=\"96\" y=\"10\" width=\"212\" height=\"170\" rx=\"14\" fill=\"#343943\"></rect> <g fill=\"none\" stroke=\"#9aa0ad\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M120 26v12M114 32h12\"></path> <rect x=\"113\" y=\"66\" width=\"11\" height=\"17\" rx=\"2.5\" stroke=\"#fff\"></rect> <path d=\"M127 70v9M123 75l4 4 4-4\" stroke=\"#fff\"></path> <path d=\"M114 112h12M114 118h12M114 124h7\"></path></g> <text x=\"140\" y=\"37\" font-size=\"13\" fill=\"#9aa0ad\">Nova guia</text> <text x=\"140\" y=\"79\" font-size=\"13\" font-weight=\"700\" fill=\"#fff\">Adicionar à tela inicial</text> <text x=\"140\" y=\"123\" font-size=\"13\" fill=\"#9aa0ad\">Histórico</text> <rect class=\"art-hit\" x=\"102\" y=\"56\" width=\"200\" height=\"37\" rx=\"12\"></rect>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -905,9 +927,7 @@ func artAndroidConfirm() templ.Component {
 	})
 }
 
-// id: o guia tem duas cópias desta arte, e um gradiente dentro da que está
-// com display:none não pinta a outra se os ids forem iguais.
-func artHomeScreen(id string) templ.Component {
+func artAndroidConfirm() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -936,39 +956,84 @@ func artHomeScreen(id string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<defs><linearGradient id=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var39 string
-			templ_7745c5c3_Var39, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 269, Col: 26}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var39)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#1d3a4d\"></stop><stop offset=\"1\" stop-color=\"#3b2a4a\"></stop></linearGradient></defs> <rect width=\"320\" height=\"150\" fill=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var40 string
-			templ_7745c5c3_Var40, templ_7745c5c3_Err = templruntime.NewAttributeExpression("url(#" + id + ")").Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 271, Col: 58}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var40)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "\"></rect> <g fill=\"#fff\" opacity=\".16\"><rect x=\"28\" y=\"26\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"100\" y=\"26\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"244\" y=\"26\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"28\" y=\"104\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"100\" y=\"104\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"172\" y=\"104\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"244\" y=\"104\" width=\"48\" height=\"48\" rx=\"12\"></rect></g> <image href=\"/static/images/app/icon-192.png\" x=\"172\" y=\"26\" width=\"48\" height=\"48\"></image> <text x=\"196\" y=\"90\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#fff\">Som do Mato</text> <rect class=\"art-hit\" x=\"167\" y=\"21\" width=\"58\" height=\"58\" rx=\"16\"></rect>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<rect x=\"30\" y=\"16\" width=\"260\" height=\"118\" rx=\"20\" fill=\"#343943\"></rect> <image href=\"/static/images/app/icon-192.png\" x=\"48\" y=\"32\" width=\"44\" height=\"44\"></image> <text x=\"106\" y=\"51\" font-size=\"14\" font-weight=\"700\" fill=\"#fff\">Rádio Som do Mato</text> <text x=\"106\" y=\"69\" font-size=\"11\" fill=\"#9aa0ad\">somdomato.com</text> <text x=\"160\" y=\"112\" font-size=\"13\" text-anchor=\"middle\" fill=\"#9aa0ad\">Cancelar</text> <rect x=\"200\" y=\"93\" width=\"76\" height=\"30\" rx=\"15\" fill=\"#2f7de0\"></rect> <text x=\"238\" y=\"112\" font-size=\"13\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#fff\">Instalar</text> <rect class=\"art-hit\" x=\"196\" y=\"89\" width=\"84\" height=\"38\" rx=\"19\"></rect>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
 		templ_7745c5c3_Err = art().Render(templ.WithChildren(ctx, templ_7745c5c3_Var38), templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// id: o guia tem duas cópias desta arte, e um gradiente dentro da que está
+// com display:none não pinta a outra se os ids forem iguais.
+func artHomeScreen(id string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Var40 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<defs><linearGradient id=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var41 string
+			templ_7745c5c3_Var41, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 300, Col: 26}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var41)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#1d3a4d\"></stop><stop offset=\"1\" stop-color=\"#3b2a4a\"></stop></linearGradient></defs> <rect width=\"320\" height=\"150\" fill=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var42 string
+			templ_7745c5c3_Var42, templ_7745c5c3_Err = templruntime.NewAttributeExpression("url(#" + id + ")").Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/install.templ`, Line: 302, Col: 58}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var42)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "\"></rect> <g fill=\"#fff\" opacity=\".16\"><rect x=\"28\" y=\"26\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"100\" y=\"26\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"244\" y=\"26\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"28\" y=\"104\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"100\" y=\"104\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"172\" y=\"104\" width=\"48\" height=\"48\" rx=\"12\"></rect> <rect x=\"244\" y=\"104\" width=\"48\" height=\"48\" rx=\"12\"></rect></g> <image href=\"/static/images/app/icon-192.png\" x=\"172\" y=\"26\" width=\"48\" height=\"48\"></image> <text x=\"196\" y=\"90\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#fff\">Som do Mato</text> <rect class=\"art-hit\" x=\"167\" y=\"21\" width=\"58\" height=\"58\" rx=\"16\"></rect>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = art().Render(templ.WithChildren(ctx, templ_7745c5c3_Var40), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

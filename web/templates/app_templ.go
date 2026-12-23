@@ -683,19 +683,19 @@ func appListen(p components.PlayerData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</p></div><div class=\"app-controls\"><button type=\"button\" data-app-vote=\"-1\" aria-pressed=\"false\" aria-label=\"Não curti\" class=\"app-round app-vote\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = appIcon("dislike", "h-6 w-6").Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<span data-app-vote-count class=\"app-vote-count\"></span></button> <button type=\"button\" data-app-vote=\"1\" aria-pressed=\"false\" aria-label=\"Curtir\" class=\"app-round app-vote\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</p></div><div class=\"app-controls\"><button type=\"button\" data-app-vote=\"1\" aria-pressed=\"false\" aria-label=\"Curtir\" class=\"app-round app-vote\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = appIcon("like", "h-6 w-6").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<span data-app-vote-count class=\"app-vote-count\"></span></button> <button type=\"button\" data-app-vote=\"-1\" aria-pressed=\"false\" aria-label=\"Não curti\" class=\"app-round app-vote\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = appIcon("dislike", "h-6 w-6").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

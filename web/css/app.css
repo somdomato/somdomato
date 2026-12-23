@@ -33,6 +33,7 @@ html.is-standalone .app-install-item { display: none; }
 
 html[data-install-platform="ios"] [data-platform="android"],
 html[data-install-platform="android"] [data-platform="ios"],
+html[data-ios-browser="safari27"] [data-ios]:not([data-ios="safari27"]),
 html[data-ios-browser="safari26"] [data-ios]:not([data-ios="safari26"]),
 html[data-ios-browser="safari"] [data-ios]:not([data-ios="safari"]),
 html[data-ios-browser="outro"] [data-ios]:not([data-ios="outro"]) { display: none; }

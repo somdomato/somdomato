@@ -154,12 +154,12 @@ templ appListen(p components.PlayerData) {
 			<p data-app-artist class="mt-0.5 truncate text-base text-neutral-300">{ p.Now.Artist }</p>
 		</div>
 		<div class="app-controls">
-			<button type="button" data-app-vote="-1" aria-pressed="false" aria-label="Não curti" class="app-round app-vote">
-				@appIcon("dislike", "h-6 w-6")
-				<span data-app-vote-count class="app-vote-count"></span>
-			</button>
 			<button type="button" data-app-vote="1" aria-pressed="false" aria-label="Curtir" class="app-round app-vote">
 				@appIcon("like", "h-6 w-6")
+				<span data-app-vote-count class="app-vote-count"></span>
+			</button>
+			<button type="button" data-app-vote="-1" aria-pressed="false" aria-label="Não curti" class="app-round app-vote">
+				@appIcon("dislike", "h-6 w-6")
 				<span data-app-vote-count class="app-vote-count"></span>
 			</button>
 			<button type="button" data-player-toggle aria-label="Reproduzir" class="app-play">
