@@ -188,6 +188,10 @@ templ ArtistDetail(data ArtistDetailData) {
 								<svg viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.03-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"></path></svg>
 								Ouvir tudo
 							</button>
+							<div class="flex items-center gap-1">
+								@components.PreviewShuffleButton()
+								@components.PreviewRepeatButton("list")
+							</div>
 							<button
 								type="button"
 								data-pl-add-all

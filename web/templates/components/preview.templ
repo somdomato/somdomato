@@ -42,6 +42,21 @@ templ PreviewIcons(class string) {
 	</svg>
 }
 
+// PreviewShuffleButton liga o aleatório do "Ouvir tudo" (página do artista).
+templ PreviewShuffleButton() {
+	<button type="button" data-preview-shuffle aria-pressed="false" aria-label="Modo aleatório" title="Aleatório: desligado" class="pl-ctl pl-ctl-mode">
+		@playlistShuffleIcon("h-[18px] w-[18px]")
+	</button>
+}
+
+// PreviewRepeatButton controla a repetição da prévia. scope "list" alterna
+// desligado → todas → uma; "one" só repete (ou não) a faixa da página.
+templ PreviewRepeatButton(scope string) {
+	<button type="button" data-preview-repeat={ scope } data-repeat="off" aria-pressed="false" aria-label="Repetir: desligado" title="Repetir: desligado" class="pl-ctl pl-ctl-mode">
+		@playlistRepeatIcons("h-[18px] w-[18px]")
+	</button>
+}
+
 // previewEq são as barrinhas animadas mostradas enquanto a faixa toca.
 templ previewEq(class string) {
 	<span class={ "pv-eq", class } aria-hidden="true">

@@ -12,6 +12,9 @@
 //   [data-preview-volume]    <input type=range> de 0 a 1 (opcional, fora de
 //                            qualquer container): volume compartilhado com a
 //                            rádio, sincronizado nos dois sentidos
+//   [data-preview-shuffle]   liga/desliga o aleatório (página do artista)
+//   [data-preview-repeat]    repetição: "list" alterna desligado → lista → uma;
+//                            "one" (página da música) só liga/desliga a faixa
 //   O progresso vai em --pv-progress (0..1) no próprio container.
 //
 // Um único <audio> para o site todo: tocar outra faixa troca a fonte. Tocar a
@@ -41,6 +44,57 @@
 	let resumeRadio = false;
 	let listMode = false;
 	let savedMetadata = null;
+
+	// Aleatório e repetição, lembrados entre visitas. played guarda as faixas
+	// já ouvidas na rodada atual, para o aleatório não repetir nenhuma antes
+	// de passar por todas.
+	const modesKey = "sdm-preview-modes";
+	const modes = { shuffle: false, repeat: "off" }; // repeat: off | all | one
+	const played = new Set();
+	const loadModes = () => {
+		try {
+			const raw = JSON.parse(localStorage.getItem(modesKey) || "null");
+			modes.shuffle = raw?.shuffle === true;
+			modes.repeat = ["off", "all", "one"].includes(raw?.repeat) ? raw.repeat : "off";
+		} catch {}
+	};
+	const saveModes = () => {
+		try {
+			localStorage.setItem(modesKey, JSON.stringify(modes));
+		} catch {}
+	};
+	loadModes();
+
+	const paintModes = () => {
+		document.querySelectorAll("[data-preview-shuffle]").forEach((b) => {
+			b.setAttribute("aria-pressed", String(modes.shuffle));
+			b.title = modes.shuffle ? "Aleatório: ligado" : "Aleatório: desligado";
+		});
+		document.querySelectorAll("[data-preview-repeat]").forEach((b) => {
+			// Na página da música não há lista: "repetir tudo" conta como desligado.
+			const mode = b.dataset.previewRepeat === "one" && modes.repeat === "all" ? "off" : modes.repeat;
+			const text = { off: "Repetir: desligado", all: "Repetir: todas", one: "Repetir: esta música" }[mode];
+			b.dataset.repeat = mode;
+			b.setAttribute("aria-pressed", String(mode !== "off"));
+			b.setAttribute("aria-label", text);
+			b.title = text;
+		});
+	};
+
+	const pickRandom = (items) => items[Math.floor(Math.random() * items.length)];
+
+	// Próxima faixa da lista depois de id, ou null se a lista acabou.
+	const nextInList = (items, id) => {
+		const i = items.findIndex((el) => el.dataset.preview === id);
+		if (i < 0) return null;
+		if (!modes.shuffle) return items[i + 1] || (modes.repeat === "all" ? items[0] : null);
+		const left = items.filter((el) => !played.has(el.dataset.preview));
+		if (left.length) return pickRandom(left);
+		if (modes.repeat !== "all") return null;
+		// Nova rodada, sem emendar a mesma faixa duas vezes.
+		played.clear();
+		return pickRandom(items.length > 1 ? items.filter((el) => el.dataset.preview !== id) : items);
+	};
 
 	const storedVolume = () => {
 		const raw = localStorage.getItem(volumeStorageKey);
@@ -119,6 +173,7 @@
 			});
 		});
 		paintProgress();
+		paintModes();
 		applyVolume();
 	};
 
@@ -180,13 +235,16 @@
 		restoreMediaSession();
 	};
 
-	const play = (el, { list = false } = {}) => {
+	// auto: avanço automático da lista (mantém a rodada do aleatório).
+	const play = (el, { list = false, auto = false } = {}) => {
 		const id = el.dataset.preview;
 		// Retomar a mesma faixa mantém o modo; trocar de faixa adota o novo.
 		if (list || id !== String(currentId)) listMode = list;
 		if (id !== String(currentId)) {
 			stop();
 			currentId = id;
+			if (!auto) played.clear();
+			played.add(id);
 			audio.src = el.dataset.previewSrc;
 			setMediaSession(el);
 		}
@@ -221,18 +279,27 @@
 	audio.addEventListener("durationchange", paintProgress);
 	audio.addEventListener("loadedmetadata", paintProgress);
 	audio.addEventListener("ended", () => {
+		if (modes.repeat === "one" && currentId != null) {
+			const el = containers(currentId)[0];
+			if (el) {
+				audio.currentTime = 0;
+				play(el, { list: listMode });
+				return;
+			}
+		}
 		const prev = currentId;
 		const wasMain = !listMode && prev != null && document.querySelector(`[data-preview-main][data-preview="${CSS.escape(String(prev))}"]`);
 		stop();
 		// No "Ouvir tudo" da página do artista, segue para a próxima faixa
 		// da lista (como um álbum); no fim dela, ou ao terminar uma faixa
-		// tocada sozinha, volta para a rádio.
-		const list = listMode ? document.querySelector("[data-preview-autonext]") : null;
+		// tocada sozinha, volta para a rádio. Aleatório ou "repetir todas"
+		// ligados também seguem a lista, mesmo começando por uma faixa avulsa.
+		const list = listMode || modes.shuffle || modes.repeat === "all" ? document.querySelector("[data-preview-autonext]") : null;
 		if (list && prev != null) {
 			const items = [...list.querySelectorAll("[data-preview]")];
-			const i = items.findIndex((el) => el.dataset.preview === prev);
-			if (i >= 0 && items[i + 1]) {
-				play(items[i + 1], { list: true });
+			const following = nextInList(items, prev);
+			if (following) {
+				play(following, { list: true, auto: true });
 				return;
 			}
 		}
@@ -385,7 +452,24 @@
 			if (current) {
 				listMode = true;
 				toggle(current);
-			} else if (items[0]) play(items[0], { list: true });
+			} else if (items.length) play(modes.shuffle ? pickRandom(items) : items[0], { list: true });
+			return;
+		}
+		if (event.target.closest("[data-preview-shuffle]")) {
+			modes.shuffle = !modes.shuffle;
+			// Rodada nova a partir da faixa atual.
+			played.clear();
+			if (currentId != null) played.add(String(currentId));
+			saveModes();
+			paintModes();
+			return;
+		}
+		const repeat = event.target.closest("[data-preview-repeat]");
+		if (repeat) {
+			if (repeat.dataset.previewRepeat === "one") modes.repeat = modes.repeat === "one" ? "off" : "one";
+			else modes.repeat = { off: "all", all: "one", one: "off" }[modes.repeat];
+			saveModes();
+			paintModes();
 			return;
 		}
 		const btn = event.target.closest("[data-preview-toggle]");
@@ -412,6 +496,10 @@
 	});
 	window.addEventListener("storage", (event) => {
 		if (event.key === volumeStorageKey) applyVolume();
+		if (event.key === modesKey) {
+			loadModes();
+			paintModes();
+		}
 	});
 
 	document.addEventListener("input", (event) => {

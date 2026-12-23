@@ -144,6 +144,7 @@ templ SongDetail(data SongDetailData) {
 						>
 							@components.PreviewIcons("h-6 w-6")
 						</button>
+						@components.PreviewRepeatButton("one")
 						<!-- Grid: barra de progresso e volume dividem a 1ª linha (alinhados pelo
 						     centro); os tempos ficam na 2ª linha, só sob a barra. -->
 						<div class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4">
@@ -328,8 +329,9 @@ templ songMobileHero(data SongDetailData) {
 				aria-label="Posição da música"
 				class="pv-seek w-full"
 			/>
-			<div class="mt-0.5 flex justify-between text-[11px] font-semibold tabular-nums text-neutral-400">
+			<div class="mt-0.5 flex items-center justify-between text-[11px] font-semibold tabular-nums text-neutral-400">
 				<span data-preview-current>0:00</span>
+				@components.PreviewRepeatButton("one")
 				<span data-preview-duration>--:--</span>
 			</div>
 		</div>
