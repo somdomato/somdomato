@@ -40,6 +40,7 @@ const (
 	BanIP     BanKind = "ip"
 	BanRange  BanKind = "range"
 	BanRegion BanKind = "region"
+	BanAgent  BanKind = "agent" // trecho do User-Agent
 )
 
 type AccessBan struct {
@@ -53,3 +54,22 @@ type AccessBan struct {
 	CreatedBy string
 	CreatedAt time.Time
 }
+
+type LayerState string
+
+const (
+	LayerOff     LayerState = "off"
+	LayerPending LayerState = "pending"
+	LayerOK      LayerState = "ok"
+	LayerError   LayerState = "error"
+)
+
+// LayerStatus é a situação dos bans no Nginx ou na Cloudflare.
+type LayerStatus struct {
+	State  LayerState
+	Detail string
+	At     time.Time
+}
+
+// PushStatus reúne as camadas à frente da API.
+type PushStatus struct{ Nginx, Cloudflare LayerStatus }

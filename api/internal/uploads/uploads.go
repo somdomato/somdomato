@@ -27,12 +27,12 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
-const selectFields = `id, title, artist, deezer_id, thumbnail, filename, path, duration, status, ai_genre, ai_reason, attempts, song_id, requested_ip, auto, created_at`
+const selectFields = `id, title, artist, deezer_id, thumbnail, filename, path, duration, status, genre, genre_source, ai_reason, attempts, song_id, requested_ip, auto, created_at`
 
 func scanUpload(row pgx.Row) (models.Upload, error) {
 	var u models.Upload
 	err := row.Scan(&u.ID, &u.Title, &u.Artist, &u.DeezerID, &u.Thumbnail, &u.Filename, &u.Path,
-		&u.Duration, &u.Status, &u.AIGenre, &u.AIReason, &u.Attempts, &u.SongID, &u.RequestedIP, &u.Auto, &u.CreatedAt)
+		&u.Duration, &u.Status, &u.Genre, &u.GenreSource, &u.AIReason, &u.Attempts, &u.SongID, &u.RequestedIP, &u.Auto, &u.CreatedAt)
 	return u, err
 }
 
@@ -48,15 +48,19 @@ type CreateInput struct {
 	// Auto marca envios feitos pelo download automático (internal/autodownload),
 	// não por um usuário em /enviar.
 	Auto bool
+	// Genre é a categoria escolhida por quem enviou; vazia (ou inválida) =
+	// automática, ver resolveGenre.
+	Genre string
 }
 
 func (s *Store) Create(ctx context.Context, in CreateInput) (int64, error) {
+	genre, source := s.resolveGenre(ctx, in.Genre, in.Artist)
 	var id int64
 	err := s.pool.QueryRow(ctx, `
-		INSERT INTO uploads (title, artist, deezer_id, thumbnail, filename, path, duration, requested_ip, auto)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO uploads (title, artist, deezer_id, thumbnail, filename, path, duration, requested_ip, auto, genre, genre_source)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id`,
-		in.Title, in.Artist, in.DeezerID, in.Thumbnail, in.Filename, in.Path, in.Duration, in.RequestedIP, in.Auto,
+		in.Title, in.Artist, in.DeezerID, in.Thumbnail, in.Filename, in.Path, in.Duration, in.RequestedIP, in.Auto, genre, source,
 	).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("inserindo upload: %w", err)
@@ -64,11 +68,30 @@ func (s *Store) Create(ctx context.Context, in CreateInput) (int64, error) {
 	return id, nil
 }
 
+// HasPending diz se há envio esperando avaliação — evita gastar a cota da
+// Groq com a fila vazia.
+func (s *Store) HasPending(ctx context.Context) (bool, error) {
+	var ok bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM uploads WHERE status = 'pending')`).Scan(&ok); err != nil {
+		return false, fmt.Errorf("consultando fila de uploads: %w", err)
+	}
+	return ok, nil
+}
+
+// Release devolve o upload à fila sem contar tentativa: a falha foi da cota
+// da Groq, não da faixa.
+func (s *Store) Release(ctx context.Context, id int64) error {
+	if _, err := s.pool.Exec(ctx, `UPDATE uploads SET status = 'pending' WHERE id = $1 AND status = 'evaluating'`, id); err != nil {
+		return fmt.Errorf("devolvendo upload à fila: %w", err)
+	}
+	return nil
+}
+
 // ClaimNextPending reivindica atomicamente o upload pendente mais antigo,
 // movendo-o para status='evaluating'. SKIP LOCKED garante que, mesmo se
 // houvesse mais de uma instância da API rodando, nenhuma delas processaria
 // a mesma faixa duas vezes — mas o efeito prático mais importante é dar ao
-// worker de avaliação (ticker de 60s) uma forma segura de "pegar 1 e só 1"
+// worker de avaliação uma forma segura de "pegar 1 e só 1"
 // item por rodada.
 func (s *Store) ClaimNextPending(ctx context.Context) (*models.Upload, error) {
 	row := s.pool.QueryRow(ctx, `
@@ -90,10 +113,10 @@ func (s *Store) ClaimNextPending(ctx context.Context) (*models.Upload, error) {
 
 // MarkApproved grava o veredito da IA e vincula o upload à música recém
 // criada no catálogo.
-func (s *Store) MarkApproved(ctx context.Context, id, songID int64, genre, reason string) error {
+func (s *Store) MarkApproved(ctx context.Context, id, songID int64, genre, source, reason string) error {
 	_, err := s.pool.Exec(ctx, `
-		UPDATE uploads SET status = 'approved', ai_genre = $1, ai_reason = $2, song_id = $3, evaluated_at = now()
-		WHERE id = $4`, genre, reason, songID, id)
+		UPDATE uploads SET status = 'approved', genre = $1, genre_source = $2, ai_reason = $3, song_id = $4, evaluated_at = now()
+		WHERE id = $5`, genre, source, reason, songID, id)
 	if err != nil {
 		return fmt.Errorf("aprovando upload: %w", err)
 	}
@@ -200,10 +223,17 @@ func (s *Store) CountByStatus(ctx context.Context, status, query string) (int, e
 	return total, nil
 }
 
-// UpdateMeta permite ao admin corrigir título/artista de um upload ainda
-// não avaliado (ou já rejeitado) antes de aprová-lo manualmente.
-func (s *Store) UpdateMeta(ctx context.Context, id int64, title, artist string) error {
-	_, err := s.pool.Exec(ctx, `UPDATE uploads SET title = $1, artist = $2 WHERE id = $3`, title, artist, id)
+// UpdateMeta permite ao admin corrigir título/artista/categoria de um upload
+// ainda não avaliado (ou já rejeitado) antes de aprová-lo manualmente.
+// chosenGenre vazio = automática (deduzida de novo, pois o artista pode ter
+// mudado). A categoria de um envio já aprovado não muda: vale a da música.
+func (s *Store) UpdateMeta(ctx context.Context, id int64, title, artist, chosenGenre string) error {
+	genre, source := s.resolveGenre(ctx, chosenGenre, artist)
+	_, err := s.pool.Exec(ctx, `
+		UPDATE uploads SET title = $1, artist = $2,
+			genre = CASE WHEN status = 'approved' THEN genre ELSE $3 END,
+			genre_source = CASE WHEN status = 'approved' THEN genre_source ELSE $4 END
+		WHERE id = $5`, title, artist, genre, source, id)
 	if err != nil {
 		return fmt.Errorf("atualizando upload: %w", err)
 	}

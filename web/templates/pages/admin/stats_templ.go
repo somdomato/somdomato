@@ -306,7 +306,7 @@ func Stats(data StatsData, player *components.PlayerData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-wrap items-center justify-between gap-3\"><h1 class=\"text-xl font-bold\">Estatísticas</h1><a href=\"/admin/estatisticas?redefinir=1\" class=\"rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 transition hover:bg-white/5 hover:text-neutral-100\" title=\"Volta todos os filtros, a busca e a paginação ao padrão\">Redefinir filtros</a></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-wrap items-center justify-between gap-3\"><div class=\"flex items-center gap-3\"><h1 class=\"text-xl font-bold\">Estatísticas</h1><span id=\"stats-conn\" class=\"text-xs text-neutral-500\" role=\"status\">Conectando…</span></div><a href=\"/admin/estatisticas?redefinir=1\" class=\"rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 transition hover:bg-white/5 hover:text-neutral-100\" title=\"Volta todos os filtros, a busca e a paginação ao padrão\">Redefinir filtros</a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -318,7 +318,7 @@ func Stats(data StatsData, player *components.PlayerData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<section id=\"stats-live\" class=\"mt-4\" hx-get=\"/admin/estatisticas/ao-vivo\" hx-trigger=\"every 20s [!document.hidden]\" hx-target=\"this\" hx-swap=\"innerHTML show:none\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<section id=\"stats-live\" class=\"mt-4\" data-events=\"/admin/estatisticas/eventos\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1037,7 +1037,7 @@ func statsFilters(f StatsFilter) templ.Component {
 	})
 }
 
-// LiveStats é o painel "Ao vivo", recarregado sozinho a cada 20s (só ele —
+// LiveStats é o painel "Ao vivo", atualizado por SSE (só ele —
 // o resto da página não se mexe enquanto você lê). Altura fixa para não
 // empurrar o conteúdo abaixo.
 func LiveStats(live models.LiveStats) templ.Component {
@@ -1070,7 +1070,7 @@ func LiveStats(live models.LiveStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</p><p class=\"mt-1 text-xs text-neutral-500\">no site nos últimos 60s · atualiza a cada 20s</p></div><div class=\"rounded-xl bg-surface-raised p-4\"><p class=\"text-xs font-semibold uppercase text-brand-300\">Ouvindo agora</p><p class=\"mt-2 text-3xl font-bold tabular-nums\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</p><p class=\"mt-1 text-xs text-neutral-500\">no site nos últimos 60s</p></div><div class=\"rounded-xl bg-surface-raised p-4\"><p class=\"text-xs font-semibold uppercase text-brand-300\">Ouvindo agora</p><p class=\"mt-2 text-3xl font-bold tabular-nums\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

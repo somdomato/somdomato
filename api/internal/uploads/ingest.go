@@ -37,6 +37,7 @@ type FileInput struct {
 	Filename    string
 	Title       string
 	Artist      string
+	Genre       string // categoria escolhida; vazia = automática
 	RequestedIP string
 	Src         io.Reader
 }
@@ -131,7 +132,7 @@ func prepareFile(ctx context.Context, tr *audiofile.Transcoder, dir string, in F
 	}
 	return &CreateInput{
 		Title: title, Artist: artist, Filename: filepath.Base(path), Path: path,
-		Duration: int(math.Round(seconds)), RequestedIP: in.RequestedIP,
+		Duration: int(math.Round(seconds)), RequestedIP: in.RequestedIP, Genre: in.Genre,
 	}, nil
 }
 

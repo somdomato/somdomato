@@ -8,6 +8,7 @@
 	// basta registrar uma vez.
 	if (window.sdmStatsInit) {
 		syncCanonicalURL();
+		window.sdmStatsConnect();
 		return;
 	}
 	window.sdmStatsInit = true;
@@ -257,6 +258,100 @@
 		activeChart = null;
 	});
 
+	// --- Tempo real (SSE) ------------------------------------------------------
+
+	let source = null;
+	let retryTimer = 0;
+	let retryDelay = 2000;
+
+	const eventsURL = () => document.getElementById("stats-live")?.dataset.events;
+
+	function setConn(text, color) {
+		const node = document.getElementById("stats-conn");
+		if (!node) return;
+		node.textContent = text;
+		node.style.color = color;
+	}
+
+	function disconnect() {
+		clearTimeout(retryTimer);
+		if (source) source.close();
+		source = null;
+	}
+
+	// Recarrega um trecho na página e na busca em que ele está. Desiste se o
+	// usuário trocou de página/busca nesse meio-tempo ou está usando o teclado
+	// dentro dele.
+	const refreshing = new Set();
+	async function refresh(id) {
+		const node = document.getElementById(id);
+		const url = node && node.dataset.url;
+		if (!url || refreshing.has(id)) return;
+		refreshing.add(id);
+		try {
+			const res = await fetch(url, { headers: { "HX-Request": "true" }, cache: "no-store" });
+			if (!res.ok || res.redirected) return;
+			const html = await res.text();
+			const busy =
+				!node.isConnected || node.classList.contains("htmx-request") || node.querySelector(":focus-visible, .htmx-request");
+			if (busy || node._html === html) return;
+			const scroll = node.querySelector(".overflow-x-auto")?.scrollLeft || 0;
+			node.outerHTML = html;
+			const fresh = document.getElementById(id);
+			if (!fresh) return;
+			fresh._html = html;
+			htmx.process(fresh);
+			const box = fresh.querySelector(".overflow-x-auto");
+			if (box) box.scrollLeft = scroll;
+			if (tipOwner && !tipOwner.isConnected) {
+				tipOwner = null;
+				getFloatTip().style.display = "none";
+			}
+		} catch {
+			// Sem rede: o próximo evento tenta de novo.
+		} finally {
+			refreshing.delete(id);
+		}
+	}
+
+	const sections = { "acessos-site": "access-site", "acessos-stream": "access-stream", bans: "access-bans-list" };
+
+	function connect() {
+		disconnect();
+		const url = eventsURL();
+		// Aba oculta não consome a VPS; ao voltar, reconecta e atualiza tudo.
+		if (!url || document.hidden) return;
+		const es = new EventSource(url);
+		source = es;
+		es.onopen = () => {
+			retryDelay = 2000;
+			setConn("● Em tempo real", "#6ee7b7");
+			for (const id of Object.values(sections)) refresh(id);
+		};
+		es.addEventListener("ao-vivo", (e) => {
+			const live = document.getElementById("stats-live");
+			if (live) live.innerHTML = e.data;
+		});
+		for (const [name, id] of Object.entries(sections)) es.addEventListener(name, () => refresh(id));
+		es.onerror = () => {
+			if (source !== es) return;
+			setConn("Reconectando…", "#fcd34d");
+			// Resposta de erro (ex.: 502 no deploy) encerra o EventSource de vez.
+			if (es.readyState === EventSource.CLOSED) {
+				clearTimeout(retryTimer);
+				retryTimer = setTimeout(connect, retryDelay);
+				retryDelay = Math.min(retryDelay * 2, 60000);
+			}
+		};
+	}
+	window.sdmStatsConnect = connect;
+	connect();
+	document.addEventListener("visibilitychange", connect);
+	// Navegação via hx-boost para fora do painel.
+	document.addEventListener("htmx:afterSettle", () => {
+		if (source && !eventsURL()) disconnect();
+	});
+
 	// --- Banimento a partir de uma linha dos acessos ---------------------------
 
 	function openBanDialog(btn) {
@@ -265,6 +360,7 @@
 		const d = btn.dataset;
 		const options = [
 			["ip", d.banIp, `Só este IP: ${d.banIp}`],
+			["agent", d.banAgent, `Todos com este agente, em qualquer IP: ${d.banAgent}`],
 			["range", d.banRange, `A faixa ${d.banRange}`],
 			["region", d.banRegion, `Todo o estado: ${d.banRegionName} (${d.banRegion})`],
 			["region", d.banCountry, `Todo o país: ${d.banCountryName} (${d.banCountry})`],

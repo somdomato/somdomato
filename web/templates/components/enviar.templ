@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/somdomato/somdomato/api/config"
 )
 
 // EnviarSearchItem é um resultado de busca no Deezer, pronto para virar um
@@ -14,6 +16,8 @@ type EnviarSearchItem struct {
 	Artist    string
 	Thumbnail string
 	Duration  int // segundos
+	// SuggestedGenre é a categoria deduzida do acervo ("" = a IA decide).
+	SuggestedGenre string
 }
 
 func formatDuration(seconds int) string {
@@ -28,6 +32,22 @@ func enviarSongKey(item EnviarSearchItem) string {
 	return strings.ToLower(strings.Join(strings.Fields(item.Artist+" "+item.Title), " "))
 }
 
+// GenreOptions são as opções dos seletores de categoria de envio. A primeira,
+// de valor vazio, deixa a rádio decidir e mostra a sugestão do acervo, se
+// houver; selected é a escolha manual ("" = automática).
+templ GenreOptions(selected, suggested string) {
+	<option value="" selected?={ selected == "" }>
+		if suggested != "" {
+			Automática ({ config.Genre(suggested).Label() })
+		} else {
+			Automática
+		}
+	</option>
+	for _, g := range config.AllGenres {
+		<option value={ string(g) } selected?={ string(g) == selected }>{ g.Label() }</option>
+	}
+}
+
 templ EnviarResultRow(item EnviarSearchItem, csrfToken string) {
 	<li class="flex items-center gap-3 px-4 py-2" id={ "track-" + item.ID } data-song-key={ enviarSongKey(item) }>
 		<span class="cover h-10 w-10 shrink-0 rounded-md ring-1 ring-white/5"><img src={ item.Thumbnail } alt={ item.Title } loading="lazy" decoding="async"/></span>
@@ -35,12 +55,15 @@ templ EnviarResultRow(item EnviarSearchItem, csrfToken string) {
 			<p class="truncate text-sm font-medium">{ item.Title }</p>
 			<p class="truncate text-xs text-neutral-400">{ item.Artist } · { formatDuration(item.Duration) }</p>
 		</div>
-		<form hx-post="/enviar/baixar" hx-target="closest li" hx-swap="outerHTML">
+		<form hx-post="/enviar/baixar" hx-target="closest li" hx-swap="outerHTML" class="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
 			<input type="hidden" name="track_id" value={ item.ID }/>
 			<input type="hidden" name="title" value={ item.Title }/>
 			<input type="hidden" name="artist" value={ item.Artist }/>
 			<input type="hidden" name="thumbnail" value={ item.Thumbnail }/>
 			<input type="hidden" name="csrf_token" value={ csrfToken }/>
+			<select name="genre" aria-label={ "Categoria de " + item.Title } title="Categoria" class="rounded-lg bg-surface-raised px-2 py-1 text-xs text-neutral-300">
+				@GenreOptions("", item.SuggestedGenre)
+			</select>
 			<button type="submit" class="rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white hover:bg-brand-500">
 				Baixar
 			</button>

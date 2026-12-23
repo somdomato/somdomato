@@ -181,14 +181,20 @@ visitantes simultâneos gastando pouca RAM/CPU:
   `evaluating` → `approved`/`rejected`) até a avaliação.
 - **`api/internal/groqeval`** avalia cada upload via
   [Groq](https://console.groq.com) (API compatível com OpenAI,
-  `GROQ_API_KEY` + `GROQ_MODEL`). O worker roda num único goroutine,
-  pautado por um `time.Ticker` de 60s: **no máximo 1 chamada à Groq por
-  minuto, sempre**, não importa quantos uploads estejam na fila nem quantos
-  usuários peçam ao mesmo tempo — garantido pela estrutura do código (só
-  existe um caminho para chamar a Groq, o tick), não por um rate limiter
-  reativo. Aprovada, a faixa entra direto em `songs` (com capa extraída das
+  `GROQ_API_KEY` + `GROQ_MODEL`). Um único worker avalia uma faixa por vez.
+  Como a chave é dividida com outros sistemas, toda chamada passa pela cota
+  em `quota.go`, guardada no banco (reiniciar não zera): **no mínimo 5
+  minutos entre chamadas e no máximo 40 em 24h**. Além disso, um 429 ou
+  menos de 30% da cota diária da conta sobrando pausa as chamadas por pelo
+  menos 1 hora, sem reprovar a faixa. Aprovada, a faixa entra direto em `songs` (com capa extraída das
   tags do próprio arquivo — ID3 no MP3, Vorbis comments no OGG); rejeitada
   ou com falha repetida (`MaxAttempts`), fica marcada como `rejected`.
+- **Categoria.** Vale para envios pela busca, por arquivo e automáticos. No
+  seletor, "Automática" usa a categoria mais comum das músicas que o artista
+  já tem na rádio (consulta local, sem IA). Na avaliação, a mesma chamada à
+  Groq recebe essas contagens e define a categoria; se a resposta não trouxer
+  uma válida, fica a do acervo e, sem ela, "Geral". Uma categoria escolhida
+  manualmente nunca é alterada pela IA.
 - O Deezer sempre entrega MP3; com `AUDIO_FORMAT=ogg` (padrão) o arquivo é
   convertido para **Ogg Vorbis** antes de entrar na fila de avaliação. Ver
   a seção seguinte.
@@ -414,14 +420,43 @@ está ou esteve lá: IP, navegador, sistema, região e agente (User-Agent). Ver
   a base em `GEOIP_DB_PATH` e a atualiza sozinha. Sem ela, a região fica em
   branco e os bans por região não têm efeito.
 - **Banimentos** (permissão `bans:manage`: admin e super admin): por IP, faixa
-  (CIDR ou `início-fim`) ou região (`BR`, `BR-SP`), no site, na stream ou em
+  (CIDR ou `início-fim`), região (`BR`, `BR-SP`) ou agente (trecho do
+  User-Agent, ex.: `AhrefsBot`), no site, na stream ou em
   ambos. O site responde 403. Na stream, o Nginx consulta a API antes de
   conectar, e a API derruba quem já está ouvindo, inclusive pela porta 8000.
   Se a API estiver fora do ar, a stream fica liberada. Um administrador logado
   nunca é bloqueado no site.
+- **Tempo real:** a página recebe eventos SSE de `/admin/estatisticas/eventos`:
+  o painel "Ao vivo", os acessos, os ouvintes e os banimentos se atualizam
+  sozinhos. Os gráficos e totais do período não, porque cada recálculo pesa na
+  VPS. Sem ninguém com a página aberta, nada é consultado.
 - O histórico é apagado após 180 dias.
 
-Em produção, aplique com `make provision-tags TAGS=app,nginx`.
+**Camadas.** O ban vale na hora na API e é levado também às camadas da frente.
+A situação de cada uma aparece no quadro "Banimentos"; uma falha nelas não
+desfaz o ban.
+
+| Camada | IP, faixa e agente | País | Estado |
+| ------ | ------------------ | ---- | ------ |
+| API | sim | sim | sim |
+| Nginx | sim | não (sem base GeoIP) | não |
+| Cloudflare | sim | sim | não (exige plano Business) |
+
+- **Nginx:** a API grava só dados em `$APP_DIR/tmp/bans/bans.txt`. O serviço
+  root `somdomato-bans` (disparado por `somdomato-bans.path`) valida a lista,
+  gera `/etc/nginx/conf.d/somdomato-bans.conf`, testa com `nginx -t` e recarrega.
+  Se o Nginx recusar, a configuração anterior volta. Diagnóstico:
+  `journalctl -u somdomato-bans`. A porta 8000 não passa pelo Nginx: lá, quem
+  derruba os banidos é a API.
+- **Cloudflare (opcional):** preencha `CLOUDFLARE_WAF_TOKEN` (token com
+  `Zone:WAF:Edit`, só nesta zona) e `CLOUDFLARE_ZONE_ID`. A API mantém uma única
+  regra de WAF e não toca nas outras. Ela só tem efeito nos registros DNS com o
+  **proxy ligado**. O Nginx já lê o IP real nesse caso
+  (`/etc/nginx/snippets/somdomato-cloudflare.conf`).
+- Um visitante com cookie de sessão passa pelo Nginx (no site) e pela
+  Cloudflare, e a API valida o cookie: é o que mantém o acesso do administrador.
+
+Em produção, faça o deploy da API e aplique `make provision-tags TAGS=app,nginx`.
 
 ## Produção
 
@@ -465,6 +500,7 @@ edite o arquivo da VPS, pois o próximo provisionamento o sobrescreve.
 | `PROD_POSTGRES_PASSWORD` | Senha de `POSTGRES_USER` em produção |
 | `ICECAST_SOURCE_PASSWORD`, `ICECAST_RELAY_PASSWORD`, `ICECAST_ADMIN_PASSWORD`, `HARBOR_PASSWORD` | Senhas de streaming |
 | `CLOUDFLARE_API_TOKEN` | Emissão do certificado (ver abaixo) |
+| `CLOUDFLARE_WAF_TOKEN`, `CLOUDFLARE_ZONE_ID` | Opcionais: banimentos na Cloudflare |
 
 Gere uma senha diferente para cada chave com `openssl rand -hex 16`. O
 playbook recusa valores vazios ou iguais aos do `.env.example`. Trocar as

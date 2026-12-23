@@ -87,7 +87,7 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("POST /admin/perfil/senha", requireAuth(app, requireCSRF(handleAdminProfilePasswordUpdate(app))))
 
 	mux.HandleFunc("GET /admin/estatisticas", requirePermission(app, rbac.PermStatsView, handleAdminStats(app)))
-	mux.HandleFunc("GET /admin/estatisticas/ao-vivo", requirePermission(app, rbac.PermStatsView, handleAdminStatsLive(app)))
+	mux.HandleFunc("GET /admin/estatisticas/eventos", requirePermission(app, rbac.PermStatsView, handleAdminStatsEvents(app)))
 	mux.HandleFunc("GET /admin/estatisticas.csv", requirePermission(app, rbac.PermStatsView, handleAdminStatsCSV(app)))
 }
 
@@ -1081,7 +1081,7 @@ func handleAdminUploadUpdate(app *App) http.HandlerFunc {
 			http.Error(w, "título e artista são obrigatórios", http.StatusBadRequest)
 			return
 		}
-		if err := app.Uploads.UpdateMeta(r.Context(), id, title, artist); err != nil {
+		if err := app.Uploads.UpdateMeta(r.Context(), id, title, artist, r.FormValue("genre")); err != nil {
 			app.Log.Error("atualizando envio", "error", err)
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
@@ -1096,11 +1096,7 @@ func handleAdminUploadUpdate(app *App) http.HandlerFunc {
 func handleAdminUploadApprove(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := pathInt64(r, "id")
-		genre := r.FormValue("genre")
-		if genre == "" {
-			genre = string(config.DefaultGenre)
-		}
-		if err := app.GroqEval.ManualApprove(r.Context(), id, genre); err != nil {
+		if err := app.GroqEval.ManualApprove(r.Context(), id, r.FormValue("genre")); err != nil {
 			app.Log.Error("aprovando envio manualmente", "error", err)
 			http.Error(w, "erro ao aprovar: "+err.Error(), http.StatusBadRequest)
 			return

@@ -88,11 +88,15 @@ func main() {
 		log.Warn("envio de arquivos em /admin/envios desativado", "error", err)
 	}
 
-	groqEvaluator := groqeval.New(cfg, uploadsStore, songsStore, log)
+	groqEvaluator := groqeval.New(cfg, pool, uploadsStore, songsStore, log)
 
 	accessService := access.New(pool,
 		access.NewGeo(cfg.GeoIPDBPath, cfg.MaxMindAccountID, cfg.MaxMindLicenseKey, log),
 		cfg.IcecastBaseURL(), cfg.IcecastAdminPassword, log)
+	accessService.ConfigurePush(access.PushConfig{
+		BansFile: cfg.BansFile, StatusFile: cfg.BansStatusFile,
+		CFToken: cfg.CloudflareWAFToken, CFZoneID: cfg.CloudflareZoneID, RadioHost: cfg.StreamHost(),
+	})
 	// Antes de aceitar conexões, para nenhum banido passar na subida.
 	if err := accessService.ReloadBans(ctx); err != nil {
 		log.Error("carregando banimentos", "error", err)
@@ -110,6 +114,7 @@ func main() {
 		Requests:            requests.NewStore(pool, protectionsStore, queueStore),
 		Auth:                auth.NewStore(pool),
 		Hub:                 hub,
+		StatsHub:            sse.NewHub(),
 		Uploads:             uploadsStore,
 		GroqEval:            groqEvaluator,
 		Analytics:           analyticsStore,
@@ -138,7 +143,10 @@ func main() {
 		}
 	}()
 
-	// Avaliador Groq: no máximo 1 chamada/min, ver internal/groqeval. Sem
+	// Painel /admin/estatisticas em tempo real.
+	go app.RunStatsLive(ctx)
+
+	// Avaliador Groq: chamadas espaçadas e com teto diário, ver internal/groqeval. Sem
 	// GROQ_API_KEY o worker simplesmente não processa nada (uploads ficam
 	// pendentes) — não impede o boot.
 	go groqEvaluator.Run(ctx)

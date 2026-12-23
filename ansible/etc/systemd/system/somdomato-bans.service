@@ -1,0 +1,17 @@
+[Unit]
+Description=Som do Mato - aplica banimentos no Nginx
+After=nginx.service
+# Vários bans seguidos não podem esbarrar no limite de partidas.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/somdomato-bans {{ app_dir }}/tmp/bans/bans.txt /etc/nginx/conf.d/somdomato-bans.conf /run/somdomato-bans/status.json
+RuntimeDirectory=somdomato-bans
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

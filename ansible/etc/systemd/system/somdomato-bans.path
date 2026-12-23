@@ -1,0 +1,10 @@
+[Unit]
+Description=Som do Mato - observa a lista de banimentos
+
+[Path]
+# O diretório, não o arquivo: a API troca o arquivo com rename.
+PathChanged={{ app_dir }}/tmp/bans
+Unit=somdomato-bans.service
+
+[Install]
+WantedBy=multi-user.target

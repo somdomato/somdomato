@@ -29,5 +29,9 @@ export ICECAST_STATUS_URL="${ICECAST_STATUS_URL:-http://localhost:8000/status-js
 # Senha fixa do Icecast de dev (somdomato-podman.xml), não a do .env: aquela é
 # a de produção, usada só pelo Ansible.
 export ICECAST_ADMIN_PASSWORD="hackme-dev-only"
+# O .env é o mesmo da produção: sem isto, a API de dev trocaria os banimentos
+# reais da Cloudflare pelos do banco local.
+export CLOUDFLARE_WAF_TOKEN=""
+export BANS_FILE=""
 export GEOIP_DB_PATH="${GEOIP_DB_PATH:-tmp/GeoLite2-City.mmdb}"
 export STREAM_BASE_URL="${STREAM_BASE_URL:-http://localhost:8000}"

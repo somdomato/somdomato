@@ -91,7 +91,7 @@ func TestBanned(t *testing.T) {
 		{models.AccessStream, "89.160.20.112", true}, // Suécia
 		{models.AccessSite, "127.0.0.1", false},
 	} {
-		if got := s.Banned(c.kind, ip(c.ip)); got != c.want {
+		if got := s.Banned(c.kind, ip(c.ip), ""); got != c.want {
 			t.Errorf("Banned(%s, %s) = %v", c.kind, c.ip, got)
 		}
 	}
@@ -273,13 +273,13 @@ func TestStreamSessionsAndBans(t *testing.T) {
 	if err != nil || len(bans) != 1 || !bans[0].Site || !bans[0].Stream || bans[0].Label != "Inglaterra, Reino Unido" {
 		t.Fatalf("bans=%+v err=%v", bans, err)
 	}
-	if !s.Banned(models.AccessStream, ip("81.2.69.160")) {
+	if !s.Banned(models.AccessStream, ip("81.2.69.160"), "") {
 		t.Fatal("ban não entrou em vigor")
 	}
 	if err := s.RemoveBan(ctx, bans[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	if s.Banned(models.AccessStream, ip("81.2.69.160")) {
+	if s.Banned(models.AccessStream, ip("81.2.69.160"), "") {
 		t.Fatal("ban não foi removido")
 	}
 }

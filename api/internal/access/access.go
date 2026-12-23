@@ -1,6 +1,6 @@
 // Package access registra quem visita o site e quem ouve a stream (IP,
-// agente, navegador, sistema e região) e aplica os banimentos por IP, faixa
-// ou região. Alimenta a seção "Acessos" de /admin/estatisticas.
+// agente, navegador, sistema e região) e aplica os banimentos por IP, faixa,
+// região ou agente. Alimenta a seção "Acessos" de /admin/estatisticas.
 package access
 
 import (
@@ -38,6 +38,27 @@ type Service struct {
 
 	icecastURL, icecastPassword string
 	poll                        chan struct{}
+
+	push pusher
+
+	// Contadores de mudança, lidos pelo painel em tempo real.
+	siteChanges, streamChanges atomic.Uint64
+}
+
+func (s *Service) changed(kind models.AccessKind) {
+	if kind == models.AccessStream {
+		s.streamChanges.Add(1)
+	} else {
+		s.siteChanges.Add(1)
+	}
+}
+
+// Changes cresce a cada acesso registrado do tipo: valor igual, nada novo.
+func (s *Service) Changes(kind models.AccessKind) uint64 {
+	if kind == models.AccessStream {
+		return s.streamChanges.Load()
+	}
+	return s.siteChanges.Load()
 }
 
 // New monta o serviço. icecastURL é a raiz do Icecast (sem caminho); sem
@@ -47,6 +68,7 @@ func New(pool *pgxpool.Pool, geo *Geo, icecastURL, icecastPassword string, log *
 		Geo: geo, pool: pool, log: log,
 		icecastURL: strings.TrimRight(icecastURL, "/"), icecastPassword: icecastPassword,
 		poll: make(chan struct{}, 1),
+		push: pusher{wake: make(chan struct{}, 1)},
 	}
 }
 
@@ -54,6 +76,7 @@ func New(pool *pgxpool.Pool, geo *Geo, icecastURL, icecastPassword string, log *
 func (s *Service) Run(ctx context.Context) {
 	go s.Geo.Run(ctx)
 	go s.runStream(ctx)
+	go s.runPush(ctx)
 	t := time.NewTicker(24 * time.Hour)
 	defer t.Stop()
 	for {
@@ -104,7 +127,7 @@ func (s *Service) RecordSite(ctx context.Context, h SiteHit) error {
 	if h.Click {
 		hits = 1
 	}
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// O pageview e o primeiro heartbeat chegam quase juntos: sem a trava,
 		// cada um abriria uma sessão.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "access:"+ip.String()+ua); err != nil {
@@ -135,6 +158,10 @@ func (s *Service) RecordSite(ctx context.Context, h SiteHit) error {
 			l.CountryCode, l.Country, l.RegionCode, l.Region, l.City, path, hits)
 		return err
 	})
+	if err == nil {
+		s.changed(models.AccessSite)
+	}
+	return err
 }
 
 // Sessions devolve uma página do relatório, do acesso mais recente ao mais
@@ -170,7 +197,7 @@ func (s *Service) Sessions(ctx context.Context, kind models.AccessKind, onlineOn
 			return nil, 0, page, err
 		}
 		a.Online = now.Sub(a.LastSeenAt) < onlineWindow
-		a.Banned = s.Banned(kind, a.IP)
+		a.Banned = s.Banned(kind, a.IP, a.UserAgent)
 		list = append(list, a)
 	}
 	return list, total, page, rows.Err()

@@ -14,11 +14,18 @@ server {
     ssl_certificate     /etc/letsencrypt/live/{{ domain }}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/{{ domain }}/privkey.pem;
 
+    include /etc/nginx/snippets/somdomato-cloudflare.conf;
+
     # Icecast mantém a resposta aberta indefinidamente. Os defaults do proxy
     # são voltados a páginas HTTP comuns e podem encerrar/bufferizar a stream
     # antes que o elemento <audio> do navegador comece a decodificá-la.
     location / {
         # Banidos (/admin/estatisticas) recebem 403 antes de chegar ao Icecast.
+        # IP, faixa e agente param aqui, mesmo com a API fora do ar (ver
+        # somdomato-bans); região depende da consulta à API logo abaixo.
+        if ($sdm_ban_stream) {
+            return 403;
+        }
         auth_request /_sdm_acesso;
 
         # A URL pública termina em .mp3 para que o WebKit no iOS reconheça a

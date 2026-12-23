@@ -120,17 +120,28 @@ const (
 	UploadRejected   UploadStatus = "rejected"
 )
 
+// Origem da categoria de um envio (uploads.genre_source).
+const (
+	GenreManual  = "manual"  // escolhida por uma pessoa; a IA não altera
+	GenreCatalog = "catalog" // deduzida das músicas do artista na rádio
+	GenreAI      = "ai"
+	GenreDefault = "default"
+)
+
 type Upload struct {
-	ID          int64
-	Title       string
-	Artist      string
-	DeezerID    string
-	Thumbnail   *string
-	Filename    string
-	Path        string
-	Duration    *int
-	Status      UploadStatus
-	AIGenre     *string
+	ID        int64
+	Title     string
+	Artist    string
+	DeezerID  string
+	Thumbnail *string
+	Filename  string
+	Path      string
+	Duration  *int
+	Status    UploadStatus
+	// Genre é nil enquanto a categoria não foi decidida; GenreSource é uma
+	// das constantes Genre* acima (nil em envios antigos).
+	Genre       *string
+	GenreSource *string
 	AIReason    *string
 	Attempts    int
 	SongID      *int64
@@ -138,6 +149,15 @@ type Upload struct {
 	// Auto: baixado pelo download automático, não por um usuário.
 	Auto      bool
 	CreatedAt time.Time
+}
+
+// ManualGenre devolve a categoria escolhida por uma pessoa, ou "" se ela
+// ficou no automático.
+func (u Upload) ManualGenre() string {
+	if u.Genre != nil && u.GenreSource != nil && *u.GenreSource == GenreManual {
+		return *u.Genre
+	}
+	return ""
 }
 
 type User struct {

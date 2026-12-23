@@ -418,8 +418,8 @@ func (s *Store) CountMonths(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// Live devolve quem está online agora (total e por página) e a última
-// amostra de ouvintes de cada rádio.
+// Live devolve quem está online agora (total e por página). Os
+// ouvintes de cada rádio vêm de listeners.Tracker.
 func (s *Store) Live(ctx context.Context, maxPages int) (models.LiveStats, error) {
 	live := models.LiveStats{Listeners: map[string]int64{}}
 	since := time.Now().Add(-OnlineWindow)
@@ -443,25 +443,5 @@ func (s *Store) Live(ctx context.Context, maxPages int) (models.LiveStats, error
 		live.Pages = append(live.Pages, p)
 	}
 	rows.Close()
-	if err := rows.Err(); err != nil {
-		return live, err
-	}
-
-	rows, err = s.pool.Query(ctx, `
-		SELECT DISTINCT ON (genre) genre, listeners FROM stream_listener_samples
-		WHERE sampled_at >= now() - interval '3 minutes'
-		ORDER BY genre, sampled_at DESC`)
-	if err != nil {
-		return live, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var g string
-		var n int64
-		if err := rows.Scan(&g, &n); err != nil {
-			return live, err
-		}
-		live.Listeners[g] = n
-	}
 	return live, rows.Err()
 }

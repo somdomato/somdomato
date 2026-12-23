@@ -157,9 +157,20 @@ func handleEnviarBuscar(app *App) http.HandlerFunc {
 			return
 		}
 
+		// Só leitura do acervo: sugerir a categoria nunca chama a IA.
+		artists := make([]string, len(results))
+		for i, res := range results {
+			artists[i] = res.Artist
+		}
+		genres, err := app.Uploads.GenresByArtist(r.Context(), artists...)
+		if err != nil {
+			app.Log.Warn("sugerindo categorias na busca", "error", err)
+		}
+
 		for _, res := range results {
 			item := components.EnviarSearchItem{
 				ID: res.ID, Title: res.Title, Artist: res.Artist, Thumbnail: res.Thumbnail, Duration: res.Duration,
+				SuggestedGenre: genres[res.Artist].Top(),
 			}
 			_ = components.EnviarResultRow(item, token).Render(r.Context(), w)
 		}
@@ -352,6 +363,7 @@ func handleEnviarBaixar(app *App) http.HandlerFunc {
 		title := r.FormValue("title")
 		artist := r.FormValue("artist")
 		thumbnail := r.FormValue("thumbnail")
+		genre := r.FormValue("genre") // vazio = automática
 
 		if trackID == "" || title == "" || artist == "" {
 			http.Error(w, "dados inválidos", http.StatusBadRequest)
@@ -392,7 +404,7 @@ func handleEnviarBaixar(app *App) http.HandlerFunc {
 		activeJobs.Add(1)
 
 		clientIP := clientIP(r)
-		go runDownloadJob(app, job, jobID, trackID, title, artist, thumbnail, clientIP, isAdmin)
+		go runDownloadJob(app, job, jobID, trackID, title, artist, thumbnail, genre, clientIP, isAdmin)
 
 		started := toastPayload{
 			Kind: "info", Event: toastEventSend, Title: "Baixando sua música…",
@@ -412,7 +424,7 @@ func handleEnviarBaixar(app *App) http.HandlerFunc {
 // disparou já respondeu antes dela terminar, então usa um contexto próprio
 // (não o da requisição, que seria cancelado no fim do handler) com um
 // timeout generoso.
-func runDownloadJob(app *App, job *downloadJob, jobID, trackID, title, artist, thumbnail, clientIP string, isAdmin bool) {
+func runDownloadJob(app *App, job *downloadJob, jobID, trackID, title, artist, thumbnail, genre, clientIP string, isAdmin bool) {
 	defer func() {
 		activeJobs.Add(-1)
 		job.finish()
@@ -446,6 +458,7 @@ func runDownloadJob(app *App, job *downloadJob, jobID, trackID, title, artist, t
 	if _, err := app.Uploads.Create(ctx, uploads.CreateInput{
 		Title: result.Title, Artist: result.Artist, DeezerID: trackID, Thumbnail: thumbnail,
 		Filename: result.Filename, Path: result.Path, Duration: result.Duration, RequestedIP: clientIP,
+		Genre: genre,
 	}); err != nil {
 		app.Log.Error("salvando upload", "error", err)
 		job.publish(renderFragment(ctx, components.EnviarError(title, artist, "erro ao salvar — tente novamente", toastAttr(toastPayload{

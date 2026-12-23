@@ -22,6 +22,7 @@ const accessPerPage = 20
 func registerAccessRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("GET /internal/stream/acesso", handleStreamAccess(app))
 	mux.HandleFunc("GET /admin/estatisticas/acessos", requirePermission(app, rbac.PermStatsView, handleAdminAccess(app)))
+	mux.HandleFunc("GET /admin/estatisticas/bans", requirePermission(app, rbac.PermStatsView, handleAdminBans(app)))
 	mux.HandleFunc("POST /admin/estatisticas/bans", requirePermission(app, rbac.PermBansManage, requireCSRF(handleAdminBanAdd(app))))
 	mux.HandleFunc("POST /admin/estatisticas/bans/{id}/remover", requirePermission(app, rbac.PermBansManage, requireCSRF(handleAdminBanRemove(app))))
 }
@@ -53,7 +54,7 @@ func withSiteBans(app *App, next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/internal/") &&
-			app.Access.Banned(models.AccessSite, realIP(r)) && !isAdminRequest(app, r) {
+			app.Access.Banned(models.AccessSite, realIP(r), r.UserAgent()) && !isAdminRequest(app, r) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(http.StatusForbidden)
@@ -68,7 +69,7 @@ func withSiteBans(app *App, next http.Handler) http.Handler {
 // quem pergunta se o próprio IP está banido.
 func handleStreamAccess(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if app.Access != nil && app.Access.Banned(models.AccessStream, realIP(r)) {
+		if app.Access != nil && app.Access.Banned(models.AccessStream, realIP(r), r.UserAgent()) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -110,7 +111,8 @@ func handleAdminAccess(app *App) http.HandlerFunc {
 }
 
 func loadBansView(app *App, w http.ResponseWriter, r *http.Request) admintpl.BansView {
-	v := admintpl.BansView{CanBan: canManageBans(app, r), CSRFToken: ensureCSRFCookie(w, r), GeoReady: app.Access.Geo.Ready()}
+	v := admintpl.BansView{CanBan: canManageBans(app, r), CSRFToken: ensureCSRFCookie(w, r), GeoReady: app.Access.Geo.Ready(),
+		Push: app.Access.PushStatus(), ViaCloudflare: r.Header.Get("Cf-Ray") != ""}
 	bans, err := app.Access.Bans(r.Context())
 	if err != nil {
 		app.logStatsErr("carregando banimentos", err)
@@ -135,7 +137,7 @@ func handleAdminBanAdd(app *App) http.HandlerFunc {
 		claims := r.Context().Value(claimsCtxKey).(*auth.Claims)
 		_ = app.Pool.QueryRow(r.Context(), `SELECT name FROM users WHERE id = $1`, claims.UserID).Scan(&ban.CreatedBy)
 
-		covers, err := app.Access.Covers(ban, realIP(r))
+		covers, err := app.Access.Covers(ban, realIP(r), r.UserAgent())
 		if err == nil && covers {
 			err = errSelfBan
 		}
@@ -146,13 +148,14 @@ func handleAdminBanAdd(app *App) http.HandlerFunc {
 			app.Log.Error("gravando banimento", "error", err)
 			msg = "não foi possível gravar o banimento"
 		} else {
+			app.notifyBans()
 			app.Log.Info("banimento criado", "kind", ban.Kind, "value", ban.Value, "user", claims.UserID)
 		}
 		renderBans(app, w, r, msg)
 	}
 }
 
-var errSelfBan = errors.New("esse banimento atingiria o seu próprio IP")
+var errSelfBan = errors.New("esse banimento atingiria você mesmo (seu IP, região ou navegador)")
 
 func handleAdminBanRemove(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -161,6 +164,8 @@ func handleAdminBanRemove(app *App) http.HandlerFunc {
 		if err := app.Access.RemoveBan(r.Context(), id); err != nil {
 			app.Log.Error("removendo banimento", "error", err)
 			msg = "não foi possível remover o banimento"
+		} else {
+			app.notifyBans()
 		}
 		renderBans(app, w, r, msg)
 	}

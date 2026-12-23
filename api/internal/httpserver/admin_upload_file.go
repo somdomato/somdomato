@@ -84,6 +84,7 @@ func saveUploadedFile(app *App, r *http.Request) string {
 	defer cancel()
 	err = app.Uploads.CreateFromFile(ctx, app.Transcoder, app.Cfg.UploadsDir, uploads.FileInput{
 		Filename: header.Filename, Title: r.FormValue("title"), Artist: r.FormValue("artist"),
+		Genre:       r.FormValue("genre"),
 		RequestedIP: clientIP(r), Src: file,
 	})
 	switch {

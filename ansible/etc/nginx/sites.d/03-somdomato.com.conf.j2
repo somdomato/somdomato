@@ -24,6 +24,14 @@ server {
     ssl_certificate     /etc/letsencrypt/live/{{ domain }}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/{{ domain }}/privkey.pem;
 
+    include /etc/nginx/snippets/somdomato-cloudflare.conf;
+
+    # Banidos em /admin/estatisticas: $sdm_ban_site vem de
+    # /etc/nginx/conf.d/somdomato-bans.conf, gerado por somdomato-bans.
+    if ($sdm_ban_site) {
+        return 403;
+    }
+
     # Página exibida quando a API está fora do ar (ex.: reinício no deploy).
     # Só cobre erros do próprio Nginx: as respostas de erro do Go passam
     # intactas, pois proxy_intercept_errors fica desligado.

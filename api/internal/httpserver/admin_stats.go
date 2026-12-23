@@ -228,7 +228,7 @@ func loadFullStats(ctx context.Context, app *App, d *admintpl.StatsData) {
 			}
 		},
 		func() { d.TopDays, err10 = a.TopDays(ctx, rg.From, rg.To, statsTopDays) },
-		func() { d.Live, err11 = a.Live(ctx, statsLivePages) },
+		func() { d.Live, err11 = app.liveStats(ctx) },
 		func() { loadStatsPages(ctx, app, d) },
 		func() { loadStatsMonths(ctx, app, d) },
 	)
@@ -244,15 +244,6 @@ func loadFullStats(ctx context.Context, app *App, d *admintpl.StatsData) {
 		{"dias mais movimentados", err10}, {"ao vivo", err11},
 	} {
 		app.logStatsErr(e.what, e.err)
-	}
-}
-
-// handleAdminStatsLive devolve só o painel "Ao vivo" (polling de 20s).
-func handleAdminStatsLive(app *App) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		live, err := app.Analytics.Live(r.Context(), statsLivePages)
-		app.logStatsErr("ao vivo", err)
-		render(w, admintpl.LiveStats(live))
 	}
 }
 

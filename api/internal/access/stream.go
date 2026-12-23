@@ -134,7 +134,7 @@ func (s *Service) pollStream(ctx context.Context) error {
 		for _, l := range list {
 			// Também grava quem está sendo derrubado: a tentativa interessa.
 			seen = append(seen, l)
-			if s.Banned(models.AccessStream, l.IP) {
+			if s.Banned(models.AccessStream, l.IP, l.UserAgent) {
 				if err := s.kick(ctx, l); err != nil && firstErr == nil {
 					firstErr = err
 				}
@@ -204,5 +204,9 @@ func (s *Service) recordStream(ctx context.Context, list []listener) error {
 			l.Genre+"#"+l.ID, now, now.Add(-l.Connected), l.IP, l.UserAgent, browser, os,
 			loc.CountryCode, loc.Country, loc.RegionCode, loc.Region, loc.City, l.Genre)
 	}
-	return s.pool.SendBatch(ctx, batch).Close()
+	if err := s.pool.SendBatch(ctx, batch).Close(); err != nil {
+		return err
+	}
+	s.changed(models.AccessStream)
+	return nil
 }

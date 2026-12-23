@@ -70,6 +70,9 @@
         # Opcionais — região dos acessos em /admin/estatisticas (GeoLite2).
         maxmind_account_id: "{{ app_env.MAXMIND_ACCOUNT_ID | default('') }}"
         maxmind_license_key: "{{ app_env.MAXMIND_LICENSE_KEY | default('') }}"
+        # Opcionais — bans de /admin/estatisticas no WAF da Cloudflare.
+        cloudflare_waf_token: "{{ app_env.CLOUDFLARE_WAF_TOKEN | default('') }}"
+        cloudflare_zone_id: "{{ app_env.CLOUDFLARE_ZONE_ID | default('') }}"
         # Formato dos arquivos de áudio novos (downloads de /enviar): ogg | mp3.
         audio_format: "{{ app_env.AUDIO_FORMAT | default('ogg') }}"
         # Opcionais — retransmissão para TikTok LIVE. Sem TIKTOK_STREAM_KEY a
@@ -384,6 +387,10 @@
           MAXMIND_ACCOUNT_ID={{ maxmind_account_id }}
           MAXMIND_LICENSE_KEY={{ maxmind_license_key }}
           GEOIP_DB_PATH={{ app_dir }}/tmp/GeoLite2-City.mmdb
+          BANS_FILE={{ app_dir }}/tmp/bans/bans.txt
+          BANS_STATUS_FILE=/run/somdomato-bans/status.json
+          CLOUDFLARE_WAF_TOKEN={{ cloudflare_waf_token }}
+          CLOUDFLARE_ZONE_ID={{ cloudflare_zone_id }}
           STREAM_BASE_URL=https://radio.{{ domain }}
           DEEZER_ARL={{ deezer_arl }}
           GROQ_API_KEY={{ groq_api_key }}
@@ -418,6 +425,63 @@
         owner: root
         group: root
         mode: "0644"
+      tags: [nginx]
+
+    # Banimentos do painel no Nginx. Antes dos sites, que usam as variáveis
+    # $sdm_ban_* geradas pelo serviço, e com a tag app porque a API espera a
+    # resposta dele (BANS_STATUS_FILE).
+    - name: Criar diretório da lista de banimentos
+      ansible.builtin.file:
+        path: "{{ app_dir }}/tmp/bans"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0750"
+      tags: [nginx, app, bans]
+
+    - name: Copiar somdomato-bans
+      ansible.builtin.copy:
+        src: usr/local/sbin/somdomato-bans
+        dest: /usr/local/sbin/somdomato-bans
+        owner: root
+        group: root
+        mode: "0755"
+      tags: [nginx, app, bans]
+
+    - name: Gerar units do somdomato-bans
+      ansible.builtin.template:
+        src: "etc/systemd/system/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop: [somdomato-bans.service, somdomato-bans.path]
+      tags: [nginx, app, bans]
+
+    - name: Observar a lista de banimentos
+      ansible.builtin.systemd:
+        name: somdomato-bans.path
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: not ansible_check_mode
+      tags: [nginx, app, bans]
+
+    - name: Gerar os banimentos atuais no Nginx
+      ansible.builtin.systemd:
+        name: somdomato-bans.service
+        enabled: true
+        state: restarted
+      when: not ansible_check_mode
+      changed_when: false
+      tags: [nginx, app, bans]
+
+    - name: Copiar faixas de IP da Cloudflare
+      ansible.builtin.copy:
+        src: etc/nginx/snippets/somdomato-cloudflare.conf
+        dest: /etc/nginx/snippets/somdomato-cloudflare.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload Nginx
       tags: [nginx]
 
     - name: Copiar configuração Nginx - somdomato.com

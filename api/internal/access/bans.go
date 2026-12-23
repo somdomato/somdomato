@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/somdomato/somdomato/api/models"
 )
@@ -16,14 +18,54 @@ var (
 	ErrBanTooWide = errors.New("faixa ampla demais: o máximo é /8 em IPv4 e /16 em IPv6")
 	ErrBanRegion  = errors.New("região inválida: use o país (BR) ou país-estado (BR-SP)")
 	ErrBanScope   = errors.New("escolha site, stream ou ambos")
+	ErrBanAgent   = errors.New("agente inválido: informe de 3 a 512 caracteres do User-Agent")
+	ErrBanCommon  = errors.New("agente genérico demais: esse trecho aparece em vários navegadores comuns")
 	ErrBanLocal   = errors.New("esse endereço é do próprio servidor")
 )
 
 var regionRe = regexp.MustCompile(`^[A-Z]{2}(-[A-Z0-9]{1,3})?$`)
 
+// commonAgents são navegadores de públicos diferentes. Um trecho presente em
+// mais de um deles bloquearia boa parte dos ouvintes.
+var commonAgents = []string{
+	"mozilla/5.0 (windows nt 10.0; win64; x64) applewebkit/537.36 (khtml, like gecko) chrome/143.0.0.0 safari/537.36",
+	"mozilla/5.0 (linux; android 10; k) applewebkit/537.36 (khtml, like gecko) chrome/143.0.0.0 mobile safari/537.36",
+	"mozilla/5.0 (iphone; cpu iphone os 18_5 like mac os x) applewebkit/605.1.15 (khtml, like gecko) version/18.5 mobile/15e148 safari/604.1",
+	"mozilla/5.0 (macintosh; intel mac os x 10_15_7) applewebkit/605.1.15 (khtml, like gecko) version/18.5 safari/605.1.15",
+	"mozilla/5.0 (windows nt 10.0; win64; x64; rv:145.0) gecko/20100101 firefox/145.0",
+}
+
+// lowerASCII baixa só A–Z, como o lower() da Cloudflare: todas as camadas
+// comparam agentes do mesmo jeito.
+func lowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, s)
+}
+
+func validAgent(v string) error {
+	if len(v) < 3 || len(v) > maxUserAgent || !utf8.ValidString(v) || strings.ContainsFunc(v, unicode.IsControl) {
+		return ErrBanAgent
+	}
+	hits := 0
+	for _, ua := range commonAgents {
+		if strings.Contains(ua, lowerASCII(v)) {
+			hits++
+		}
+	}
+	if hits > 1 {
+		return ErrBanCommon
+	}
+	return nil
+}
+
 type rule struct {
 	ban      models.AccessBan
 	from, to netip.Addr // ip e range
+	agent    string     // agent, em minúsculas
 }
 
 func parseRange(s string) (from, to netip.Addr, err error) {
@@ -102,10 +144,15 @@ func compile(b models.AccessBan) (rule, error) {
 		if !regionRe.MatchString(v) {
 			return r, ErrBanRegion
 		}
+	case models.BanAgent:
+		if err := validAgent(v); err != nil {
+			return r, err
+		}
+		r.agent = lowerASCII(v)
 	default:
 		return r, errors.New("tipo de banimento inválido")
 	}
-	if b.Kind != models.BanRegion && (r.from.IsLoopback() || r.to.IsLoopback()) {
+	if r.from.IsValid() && (r.from.IsLoopback() || r.to.IsLoopback()) {
 		return r, ErrBanLocal
 	}
 	b.Value = v
@@ -113,22 +160,26 @@ func compile(b models.AccessBan) (rule, error) {
 	return r, nil
 }
 
-func (r rule) matches(ip netip.Addr, loc func() Location) bool {
-	if r.ban.Kind == models.BanRegion {
+func (r rule) matches(ip netip.Addr, agent string, loc func() Location) bool {
+	switch r.ban.Kind {
+	case models.BanAgent:
+		return strings.Contains(agent, r.agent)
+	case models.BanRegion:
 		l := loc()
 		return r.ban.Value == l.CountryCode || r.ban.Value == l.RegionCode
 	}
 	return ip.Is4() == r.from.Is4() && !ip.Less(r.from) && !r.to.Less(ip)
 }
 
-// Banned diz se o IP está banido do site ou da stream. Loopback nunca é
+// Banned diz se o IP ou o agente está banido do site ou da stream. Loopback nunca é
 // banido: é o próprio servidor (Liquidsoap, retransmissão do TikTok).
-func (s *Service) Banned(kind models.AccessKind, ip netip.Addr) bool {
+func (s *Service) Banned(kind models.AccessKind, ip netip.Addr, userAgent string) bool {
 	rules := s.rules.Load()
 	if rules == nil || !ip.IsValid() || ip.IsLoopback() {
 		return false
 	}
 	ip = ip.Unmap()
+	agent := lowerASCII(userAgent)
 	var cached *Location
 	loc := func() Location { // só consulta a base se houver ban de região
 		if cached == nil {
@@ -139,7 +190,7 @@ func (s *Service) Banned(kind models.AccessKind, ip netip.Addr) bool {
 	}
 	for _, r := range *rules {
 		if (kind == models.AccessSite && r.ban.Site) || (kind == models.AccessStream && r.ban.Stream) {
-			if r.matches(ip, loc) {
+			if r.matches(ip, agent, loc) {
 				return true
 			}
 		}
@@ -147,14 +198,14 @@ func (s *Service) Banned(kind models.AccessKind, ip netip.Addr) bool {
 	return false
 }
 
-// Covers valida o ban e diz se ele atingiria o IP (evita que o admin bana a
+// Covers valida o ban e diz se ele atingiria este cliente (evita que o admin bana a
 // si mesmo).
-func (s *Service) Covers(b models.AccessBan, ip netip.Addr) (bool, error) {
+func (s *Service) Covers(b models.AccessBan, ip netip.Addr, userAgent string) (bool, error) {
 	r, err := compile(b)
 	if err != nil {
 		return false, err
 	}
-	return r.matches(ip, func() Location { return s.Geo.Lookup(ip) }), nil
+	return r.matches(ip, lowerASCII(userAgent), func() Location { return s.Geo.Lookup(ip) }), nil
 }
 
 // ReloadBans recarrega as regras em memória; as checagens não vão ao banco.
@@ -173,6 +224,7 @@ func (s *Service) ReloadBans(ctx context.Context) error {
 		rules = append(rules, r)
 	}
 	s.rules.Store(&rules)
+	s.push.request()
 	return nil
 }
 
@@ -203,6 +255,10 @@ func (s *Service) AddBan(ctx context.Context, b models.AccessBan) error {
 		return err
 	}
 	b = r.ban
+	if b.Kind == models.BanAgent {
+		browser, os := ParseUserAgent(b.Value)
+		b.Label = strings.Trim(browser+" · "+os, " ·")
+	}
 	if b.Kind == models.BanRegion {
 		// Nome legível a partir de um acesso já visto dessa região.
 		if err := s.pool.QueryRow(ctx, `

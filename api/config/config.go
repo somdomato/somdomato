@@ -165,6 +165,13 @@ type Config struct {
 	MaxMindAccountID  string
 	MaxMindLicenseKey string
 
+	// Banimentos nas camadas da frente (ver internal/access/push.go).
+	// Vazios = os bans valem só na API.
+	BansFile           string // lista lida pelo serviço somdomato-bans
+	BansStatusFile     string // resposta dele
+	CloudflareWAFToken string
+	CloudflareZoneID   string
+
 	// LiquidsoapSkipURL é o endpoint HTTP do Liquidsoap (harbor) que pula a
 	// faixa atual do AutoDJ de uma stream: POST <url>?genre=X.
 	LiquidsoapSkipURL string
@@ -210,6 +217,10 @@ func Load() (*Config, error) {
 		GeoIPDBPath:          getEnv("GEOIP_DB_PATH", "tmp/GeoLite2-City.mmdb"),
 		MaxMindAccountID:     os.Getenv("MAXMIND_ACCOUNT_ID"),
 		MaxMindLicenseKey:    os.Getenv("MAXMIND_LICENSE_KEY"),
+		BansFile:             os.Getenv("BANS_FILE"),
+		BansStatusFile:       os.Getenv("BANS_STATUS_FILE"),
+		CloudflareWAFToken:   os.Getenv("CLOUDFLARE_WAF_TOKEN"),
+		CloudflareZoneID:     os.Getenv("CLOUDFLARE_ZONE_ID"),
 		LiquidsoapSkipURL:    getEnv("LIQUIDSOAP_SKIP_URL", "http://127.0.0.1:8081/skip"),
 		StreamBaseURL:        getEnv("STREAM_BASE_URL", "https://radio.somdomato.com"),
 		DeezerARL:            os.Getenv("DEEZER_ARL"),
@@ -251,6 +262,15 @@ func (c *Config) IcecastBaseURL() string {
 		return ""
 	}
 	return u.Scheme + "://" + u.Host
+}
+
+// StreamHost é o host público da stream, sem porta.
+func (c *Config) StreamHost() string {
+	u, err := url.Parse(c.StreamBaseURL)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }
 
 // StreamURL monta a URL pública do mountpoint Icecast para o gênero. A

@@ -7,9 +7,11 @@ package sse
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 )
 
 type Event struct {
@@ -55,8 +57,23 @@ func (h *Hub) Broadcast(evt Event) {
 	}
 }
 
+// Len é o número de clientes conectados.
+func (h *Hub) Len() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.clients)
+}
+
 // ServeHTTP mantém a conexão SSE aberta e repassa eventos do hub.
-func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.Serve(w, r, nil) }
+
+// keepAlive: um comentário periódico impede que proxies (Nginx, Cloudflare)
+// fechem uma conexão sem eventos.
+const keepAlive = 25 * time.Second
+
+// Serve é o ServeHTTP com um estado inicial opcional, montado depois que o
+// cliente já está inscrito — nada que mude nesse meio-tempo se perde.
+func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, initial func() []Event) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming não suportado", http.StatusInternalServerError)
@@ -79,6 +96,15 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		close(c.ch)
 	}()
 
+	if initial != nil {
+		for _, evt := range initial() {
+			writeEvent(w, evt)
+		}
+	}
+	flusher.Flush() // abre a conexão no navegador mesmo sem eventos
+
+	ping := time.NewTicker(keepAlive)
+	defer ping.Stop()
 	ctx := r.Context()
 	for {
 		select {
@@ -87,22 +113,27 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case <-c.dropped:
 			return
 		case evt := <-c.ch:
-			var payload string
-			if s, ok := evt.Data.(string); ok {
-				payload = s
-			} else {
-				b, err := json.Marshal(evt.Data)
-				if err != nil {
-					continue
-				}
-				payload = string(b)
-			}
-			fmt.Fprintf(w, "event: %s\n", evt.Name)
-			for line := range strings.SplitSeq(payload, "\n") {
-				fmt.Fprintf(w, "data: %s\n", line)
-			}
-			fmt.Fprint(w, "\n")
+			writeEvent(w, evt)
+			flusher.Flush()
+		case <-ping.C:
+			fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		}
 	}
+}
+
+func writeEvent(w io.Writer, evt Event) {
+	payload, ok := evt.Data.(string)
+	if !ok {
+		b, err := json.Marshal(evt.Data)
+		if err != nil {
+			return
+		}
+		payload = string(b)
+	}
+	fmt.Fprintf(w, "event: %s\n", evt.Name)
+	for line := range strings.SplitSeq(payload, "\n") {
+		fmt.Fprintf(w, "data: %s\n", line)
+	}
+	fmt.Fprint(w, "\n")
 }

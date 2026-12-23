@@ -1,0 +1,146 @@
+#!/usr/bin/python3 -I
+"""Aplica no Nginx os banimentos gravados pela API.
+
+Roda como root, disparado por somdomato-bans.path. A lista vem de um processo
+sem privilégios, então é tratada como dado não confiável: cada linha é validada
+e a configuração é montada aqui, nunca copiada. Se o Nginx recusar o resultado,
+a configuração anterior volta. Ver api/internal/access/push.go.
+
+Uso: somdomato-bans LISTA CONFIG STATUS
+"""
+
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import subprocess
+import sys
+
+MAX_BYTES = 4 << 20
+SCOPES = {"site": ("site",), "stream": ("stream",), "site,stream": ("site", "stream")}
+
+
+def read_list(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return b""
+    with os.fdopen(fd, "rb") as f:
+        data = f.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ValueError("lista de banimentos grande demais")
+    return data
+
+
+def parse(data):
+    ips = {"site": set(), "stream": set()}
+    agents = {"site": set(), "stream": set()}
+    for n, line in enumerate(data.decode("ascii", "replace").splitlines(), 1):
+        # A mensagem cita só o número da linha, nunca o conteúdo.
+        try:
+            kind, scope, value = line.split(" ")
+            if kind == "ip":
+                item, dest = ipaddress.ip_network(value), ips
+            elif kind == "agent" and re.fullmatch(r"(?:[0-9a-f]{2}){3,512}", value):
+                item, dest = bytes.fromhex(value), agents
+            else:
+                raise ValueError
+            for s in SCOPES[scope]:
+                dest[s].add(item)
+        except (ValueError, KeyError):
+            raise ValueError(f"linha {n} inválida na lista de banimentos") from None
+    return ips, agents
+
+
+def pattern(agent):
+    """Regex literal: tudo que não é letra ou número vira \\xHH, então nada do
+    agente é interpretado pelo Nginx nem pelo PCRE."""
+    return "".join(chr(b) if chr(b).isascii() and chr(b).isalnum() else f"\\x{b:02x}" for b in agent)
+
+
+def render(ips, agents):
+    out = ["# Gerado por somdomato-bans. Não edite: use /admin/estatisticas."]
+    for s in ("site", "stream"):
+        out.append(f"geo $sdm_ban_ip_{s} {{\n    default 0;")
+        out += [f"    {n} 1;" for n in sorted(ips[s], key=lambda n: (n.version, n))]
+        out.append(f"}}\nmap $http_user_agent $sdm_ban_ua_{s} {{\n    default 0;")
+        out += [f'    "~*{pattern(a)}" 1;' for a in sorted(agents[s])]
+        out.append("}")
+    # Quem traz cookie de sessão segue até a API, que o valida: um administrador
+    # nunca perde o painel, e um cookie falso recebe 403 dela.
+    out.append(
+        'map "$sdm_ban_ip_site$sdm_ban_ua_site:$cookie_sdm_session" $sdm_ban_site {\n'
+        '    default 1;\n    "~^00:" 0;\n    "~:." 0;\n}\n'
+        'map "$sdm_ban_ip_stream$sdm_ban_ua_stream" $sdm_ban_stream {\n'
+        "    default 1;\n    00 0;\n}\n"
+    )
+    return "\n".join(out)
+
+
+def write(path, text):
+    # Sem a extensão .conf, para o Nginx não incluir o temporário.
+    tmp = path + ".novo"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def run(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        print(r.stderr, file=sys.stderr)
+    return r.returncode == 0
+
+
+def apply(data, config):
+    text = render(*parse(data))
+    try:
+        with open(config, encoding="utf-8") as f:
+            old = f.read()
+    except FileNotFoundError:
+        old = None
+    if text == old:
+        return
+    write(config, text)
+    if not run("nginx", "-t"):
+        if old is None:
+            os.unlink(config)
+        else:
+            write(config, old)
+        raise ValueError("o Nginx recusou a configuração (veja journalctl -u somdomato-bans)")
+    # Recarga: as conexões abertas (ouvintes) não caem.
+    if run("systemctl", "is-active", "--quiet", "nginx") and not run("systemctl", "reload", "nginx"):
+        if old is not None:
+            write(config, old)
+        raise ValueError("falha ao recarregar o Nginx")
+
+
+def main(source, config, status):
+    done = None
+    while True:
+        try:
+            data = read_list(source)
+        except (OSError, ValueError) as e:
+            data, error = b"", str(e)
+        else:
+            # A lista pode mudar durante a recarga: repete até estabilizar.
+            if data == done:
+                return 0
+            try:
+                apply(data, config)
+                error = ""
+            except (OSError, ValueError) as e:
+                error = str(e)
+        write(status, json.dumps({"sha256": hashlib.sha256(data).hexdigest(), "ok": not error, "error": error}))
+        if error:
+            print(error, file=sys.stderr)
+            return 1
+        done = data
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    sys.exit(main(*sys.argv[1:]))

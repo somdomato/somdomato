@@ -365,5 +365,5 @@ type PageOnline struct {
 type LiveStats struct {
 	Online    int64
 	Pages     []PageOnline
-	Listeners map[string]int64 // última amostra por rádio
+	Listeners map[string]int64 // agora, por rádio
 }
