@@ -185,16 +185,11 @@
 	// ── Rádios ──────────────────────────────────────────────────────────
 	// Mudar o <select> e disparar "change" aciona player.js (troca o áudio),
 	// listeners.js e o hx-get que recarrega as listas da Programação.
-	const syncStation = ({ smooth = false } = {}) => {
+	const syncStation = () => {
 		const label = select.selectedOptions[0].textContent.trim();
 		$$("[data-app-station]").forEach((el) => (el.textContent = label));
 		$$("[data-station]").forEach((el) => {
-			const on = el.dataset.station === genre();
-			el.setAttribute("aria-pressed", String(on));
-			if (!on) return;
-			// scrollIntoView rolaria a página junto; aqui só o carrossel anda.
-			const rail = el.parentElement;
-			rail.scrollTo({ left: el.offsetLeft - (rail.clientWidth - el.offsetWidth) / 2, behavior: smooth && !reducedMotion.matches ? "smooth" : "auto" });
+			el.setAttribute("aria-pressed", String(el.dataset.station === genre()));
 		});
 	};
 
@@ -209,7 +204,7 @@
 			// biome-ignore lint/suspicious/noDocumentCookie: cookieStore não existe no Safari antigo
 			document.cookie = `sdm_app_genre=${genre()}; path=/app; max-age=31536000; samesite=lax`;
 			select.dispatchEvent(new Event("change", { bubbles: true }));
-			syncStation({ smooth: true });
+			syncStation();
 		}),
 	);
 

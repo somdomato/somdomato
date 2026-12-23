@@ -94,28 +94,30 @@ html[data-install-platform="android"] [data-install-tab="android"] {
 }
 
 /* ── Estrutura do app ──────────────────────────────────────────────── */
-html.is-app { background: var(--color-surface); -webkit-tap-highlight-color: transparent; }
+/* O mesmo hexadecimal de web.ThemeColor, que pinta a barra de status e a borda
+   da janela: topo e rodapé do app terminam nesta cor, sem emenda. */
+html.is-app { --color-surface: #0b0d12; background: var(--color-surface); -webkit-tap-highlight-color: transparent; }
 .app {
-  --app-dock: calc(4rem + env(safe-area-inset-bottom));
+  --app-dock: calc(3.5rem + env(safe-area-inset-bottom));
   min-height: 100dvh;
   overscroll-behavior-y: none;
 }
-.app:not([data-current-view="ouvir"]) { --app-dock: calc(8.25rem + env(safe-area-inset-bottom)); }
+.app:not([data-current-view="ouvir"]) { --app-dock: calc(7.75rem + env(safe-area-inset-bottom)); }
 .app-shell {
   position: relative;
   max-width: 30rem;
   margin: 0 auto;
-  padding-bottom: calc(var(--app-dock) + 1.5rem);
+  padding-bottom: calc(var(--app-dock) + 1rem);
 }
 .app-shell main { padding: 0 1.25rem; }
 .app-top {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: calc(0.75rem + env(safe-area-inset-top)) 1.25rem 0.75rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 1.25rem 0.5rem;
 }
 html.show-install .app { --app-now-rest: 28.75rem; }
-html.show-install .app-top { padding-top: 0.75rem; }
+html.show-install .app-top { padding-top: 0.5rem; }
 html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-top)); }
 .app-listeners {
   display: flex;
@@ -144,19 +146,28 @@ html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-t
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgb(11 13 18 / 0.35), var(--color-surface) 72%);
+  background: linear-gradient(var(--color-surface) env(safe-area-inset-top), rgb(11 13 18 / 0.4) 30%, var(--color-surface) 72%);
 }
 .app:not([data-current-view="ouvir"]) .app-ambient { opacity: 0.45; }
 .app-ambient img:not([src]), .app-mini img:not([src]) { visibility: hidden; }
 
 /* ── Ouvir ─────────────────────────────────────────────────────────── */
+/* Centraliza o player entre o topo (3.25rem) e as abas, sem criar rolagem. */
+.app-now {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100dvh - 4.25rem - env(safe-area-inset-top) - var(--app-dock));
+}
+html.show-install .app-now { min-height: 0; }
 .app-art {
   position: relative;
   /* O que sobra da altura depois dos textos, dos botões e das abas: o play
      nunca fica escondido atrás da barra de baixo. */
-  width: min(74vw, 20rem, max(8rem, 100dvh - var(--app-now-rest, 24.5rem) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  width: min(70vw, 19rem, max(8rem, 100dvh - var(--app-now-rest, 24.5rem) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
   aspect-ratio: 1;
-  margin: 0.75rem auto 0;
+  flex-shrink: 0;
+  margin: 0.5rem auto 0;
   overflow: hidden;
   border-radius: 1.75rem;
   background: var(--color-surface-raised);
@@ -170,6 +181,8 @@ html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-t
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--color-brand-300);
@@ -184,8 +197,9 @@ html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-t
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   max-width: 21rem;
-  margin: 1.5rem auto 0;
+  margin: 1rem auto 0;
 }
 .app-round {
   position: relative;
@@ -217,27 +231,15 @@ html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-t
 .app-play:active { transform: scale(0.92); }
 .app :is(a, button):focus-visible { outline: 2px solid var(--color-brand-300); outline-offset: 2px; }
 
-.app-stations {
-  position: relative; /* offsetParent dos cartões, ver syncStation em app.js */
-  display: flex;
-  gap: 0.75rem;
-  margin: 0 -1.25rem;
-  padding: 0.25rem 1.25rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  scroll-snap-type: x proximity;
-  scroll-padding: 0 1.25rem;
-}
-.app-stations::-webkit-scrollbar { display: none; }
+/* ── Rádios ────────────────────────────────────────────────────────── */
+.app-stations { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.app-station:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .app-station {
   position: relative;
-  width: 11.5rem;
   height: 7.5rem;
-  flex-shrink: 0;
   overflow: hidden;
   border-radius: 1.25rem;
   text-align: left;
-  scroll-snap-align: center;
   transition: transform 120ms ease;
 }
 .app-station:active { transform: scale(0.97); }
@@ -303,9 +305,7 @@ html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-t
   z-index: 30;
   max-width: 30rem;
   margin: 0 auto;
-  background: rgb(16 18 24 / 0.95);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  backdrop-filter: blur(20px) saturate(1.5);
+  background: var(--color-surface);
 }
 .app-mini {
   display: flex;
@@ -330,15 +330,16 @@ html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-t
   align-items: center;
   justify-content: center;
   gap: 0.125rem;
-  height: 4rem;
-  font-size: 0.75rem;
+  min-width: 0;
+  height: 3.5rem;
+  font-size: clamp(0.625rem, 3vw, 0.75rem);
   color: var(--color-neutral-400);
 }
 .app-tabs a[aria-current] { font-weight: 700; color: var(--color-brand-300); }
 
 /* Avisos acima do mini player; o botão "Abrir em página" do modal de envio
    sairia do app e cortaria o áudio. */
-html.is-app .sdm-toasts { --sdm-toast-bottom: calc(8.75rem + env(safe-area-inset-bottom)) !important; }
+html.is-app .sdm-toasts { --sdm-toast-bottom: calc(8.25rem + env(safe-area-inset-bottom)) !important; }
 html.is-app #enviar-modal a[href="/enviar"] { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
