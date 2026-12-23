@@ -5,7 +5,9 @@
 (function () {
 	const MAX_TIMEOUT = 2 ** 31 - 1; // acima disso o setTimeout dispara na hora
 	const RETRY_MS = 60 * 1000;
+	const STALE_MS = 10 * 60 * 1000;
 	let timer = 0;
+	let lastCheck = Date.now(); // a página acabou de vir do servidor
 	let notBefore = 0;
 
 	const logos = () => document.querySelectorAll("[data-logo]");
@@ -21,7 +23,8 @@
 	}
 
 	async function refresh() {
-		notBefore = Date.now() + RETRY_MS;
+		lastCheck = Date.now();
+		notBefore = lastCheck + RETRY_MS;
 		try {
 			const res = await fetch("/adereco", { cache: "no-store" });
 			if (res.ok) apply(await res.json());
@@ -51,11 +54,18 @@
 	}
 
 	document.addEventListener("DOMContentLoaded", schedule);
-	// O hx-boost troca o <body>, e o "voltar" restaura uma cópia antiga dele.
-	document.addEventListener("htmx:afterSettle", schedule);
-	document.addEventListener("htmx:historyRestore", schedule);
-	// Timers atrasam com o aparelho suspenso: confere ao voltar para a aba.
+	document.addEventListener("htmx:afterSettle", schedule); // hx-boost troca o <body>
+	// "Voltar" restaura uma cópia guardada da página (pelo htmx ou pelo próprio
+	// navegador), que pode ser de antes de o adereço mudar: sempre confere.
+	document.addEventListener("htmx:historyRestore", refresh);
+	window.addEventListener("pageshow", (event) => {
+		if (event.persisted) refresh();
+	});
+	// Timers atrasam com o aparelho suspenso, e o admin pode ter ligado ou
+	// desligado algo enquanto a aba estava escondida.
 	document.addEventListener("visibilitychange", () => {
-		if (!document.hidden) schedule();
+		if (document.hidden) return;
+		if (Date.now() - lastCheck > STALE_MS) refresh();
+		else schedule();
 	});
 })();

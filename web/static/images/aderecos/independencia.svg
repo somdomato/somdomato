@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 88 88">
+<style>
+[class]{transform-box:fill-box;transform-origin:center}
+.w{transform-origin:0 50%;animation:w 3.2s ease-in-out infinite}
+.o{animation:o 3.2s ease-in-out infinite}.o1{animation-delay:-1.6s}
+.t{animation:t 2.4s ease-in-out infinite}.t1{animation-delay:-.8s}.t2{animation-delay:-1.6s}
+@keyframes w{0%,100%{transform:skewY(-5deg) scaleX(1)}50%{transform:skewY(5deg) scaleX(.95)}}
+@keyframes o{0%,100%{opacity:.05}50%{opacity:.28}}
+@keyframes t{50%{transform:scale(.4);opacity:.4}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<path d="M16 34V-6" stroke="#5c3310" stroke-width="3" stroke-linecap="round"/><path d="M15.600 33V-5" stroke="#c98a4b" stroke-width="1.200" stroke-linecap="round"/><circle cx="16" cy="-7" r="2.600" fill="#ffd23f" stroke="#e08c00" stroke-width=".6"/><g class="w"><path d="M17.500-4C25-8 32 0 40-3C48-6 54-3 60-5V23C54 25 48 22 40 25C32 28 25 20 17.500 24Z" fill="#009b3a" stroke="#eafff0" stroke-width="1.100" stroke-linejoin="round"/><path d="M39-.500L56.500 10L39 22.500L21 10.500Z" fill="#fedf00"/><circle cx="39" cy="11" r="7.200" fill="#1a3a8f"/><path d="M32.200 9.200Q40 7.600 45.800 13.300" fill="none" stroke="#fff" stroke-width="1.700"/><g fill="#fff"><circle cx="36" cy="13.500" r=".7"/><circle cx="39.500" cy="15.300" r=".7"/><circle cx="40.500" cy="12.600" r=".6"/><circle cx="41" cy="7" r=".6"/></g><path class="o" d="M27-4.500C29-4 31-3 34-2.500V26C31 25 29 23.500 27 23Z" fill="#fff"/><path class="o o1" d="M46-4.700C49-4.700 51-4.300 54-4.200V24C51 23.700 49 23.300 46 23.600Z" fill="#00250f"/></g><circle cx="10.5" cy="34.4" r="3.2" fill="#3a7d24"/><circle cx="16" cy="34.4" r="3.2" fill="#3a7d24"/><circle cx="21.5" cy="34.4" r="3.2" fill="#3a7d24"/><circle cx="13.2" cy="35" r="2.7" fill="#4f9a34"/><circle cx="18.8" cy="35.6" r="2.7" fill="#4f9a34"/><path class="t " d="M6 4.6L6.7 7.3L9.4 8L6.7 8.7L6 11.4L5.3 8.7L2.6 8L5.3 7.3Z" fill="#ffe98a"/><path class="t t1" d="M54 32.6L54.7 35.3L57.4 36L54.7 36.7L54 39.4L53.3 36.7L50.6 36L53.3 35.3Z" fill="#ffe98a"/><path class="t t2" d="M20 42.6L20.7 45.3L23.4 46L20.7 46.7L20 49.4L19.3 46.7L16.6 46L19.3 45.3Z" fill="#fff"/>
+</svg>

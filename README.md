@@ -145,7 +145,11 @@ Quando dois períodos se cruzam (Natal e Ano-novo), vale a data mais próxima.
   sobram 12 de margem. As animações ficam no próprio arquivo e devem respeitar
   `prefers-reduced-motion`.
 - `static/js/adereco.js` troca o enfeite na hora certa em páginas que ficaram
-  abertas, consultando `GET /adereco`.
+  abertas, consultando `GET /adereco` (`no-store`). Também confere ao usar
+  "voltar" e ao retomar uma aba após mais de 10 minutos sem consulta.
+- Cache: o SVG leva `?v=AssetVersion` (muda com qualquer alteração em
+  `web/static`) e o HTML sai com `no-store` por padrão (`render`, em
+  `helpers.go`).
 
 ### Envio de músicas via Deezer (`/enviar`)
 
@@ -312,14 +316,12 @@ isso agora, instale só o pacote (`apt install ffmpeg`) e rode
 `make provision-tags TAGS=app`.
 
 > ⚠️ **A tag `app` regrava o `.env` inteiro da API** a partir do `.env`
-> local — incluindo `DATABASE_URL`, montado com `POSTGRES_USER`,
-> `POSTGRES_PASSWORD` e `POSTGRES_DB`. Antes de rodar, confirme que esses
-> três têm os valores de **produção** (banco `somdomato`), e não os de dev
-> (`sdm_dev_only` / `sdm`). Em 2026-11-03 um provisionamento com os valores
-> de dev deixou a API em crash-loop (502): `password authentication failed`
-> e, corrigida a senha, `database "sdm" does not exist`. Se só precisa do
+> local; ajustes feitos à mão na VPS se perdem (fica uma cópia ao lado do
+> arquivo). Ver "Configuração de produção no `.env`". Se só precisa do
 > ffmpeg, `apt install ffmpeg` no servidor basta: sem `AUDIO_FORMAT` no
-> `.env` da API, o padrão já é `ogg`. Depois do deploy, o log de boot da API não
+> `.env` da API, o padrão já é `ogg`.
+
+Depois do deploy, o log de boot da API não
 deve mostrar o aviso `ffmpeg não foi encontrado`, e os arquivos de novos
 envios em `$MUSIC_DIR/uploads/` passam a terminar em `.ogg`. Para voltar ao comportamento
 antigo basta `AUDIO_FORMAT=mp3` no `.env` + `make provision-tags TAGS=app`.
@@ -446,6 +448,53 @@ ansible-galaxy install -r requirements.yml
 ansible-playbook -i inventory.ini playbook.yml
 ```
 
+O mesmo pode ser feito com `make provision` (tudo), `make provision-check`
+(teste a seco) ou `make provision-tags TAGS=app,nginx` (só algumas partes).
+
+#### Configuração de produção no `.env`
+
+Edite somente o `.env` da raiz do projeto. Ele não é copiado para a VPS: o
+Ansible lê os valores e gera `$APP_DIR/.env` só com o que a API usa. Não
+edite o arquivo da VPS, pois o próximo provisionamento o sobrescreve.
+
+| Chaves | Uso |
+| ------ | --- |
+| `POSTGRES_DB`, `POSTGRES_PASSWORD` | Só o Postgres local (Podman) |
+| `POSTGRES_USER` | Usuário do banco nos dois ambientes |
+| `PROD_POSTGRES_DB` | Banco de produção (padrão `somdomato`) |
+| `PROD_POSTGRES_PASSWORD` | Senha de `POSTGRES_USER` em produção |
+| `ICECAST_SOURCE_PASSWORD`, `ICECAST_RELAY_PASSWORD`, `ICECAST_ADMIN_PASSWORD`, `HARBOR_PASSWORD` | Senhas de streaming |
+| `CLOUDFLARE_API_TOKEN` | Emissão do certificado (ver abaixo) |
+
+Gere uma senha diferente para cada chave com `openssl rand -hex 16`. O
+playbook recusa valores vazios ou iguais aos do `.env.example`. Trocar as
+senhas de streaming reinicia o Icecast e o Liquidsoap (a rádio cai por
+instantes), e quem transmite ao vivo precisa da nova `HARBOR_PASSWORD`.
+
+**O provisionamento não apaga o banco.** `PROD_POSTGRES_PASSWORD` altera só a
+senha do usuário; tabelas e dados não mudam. A mesma senha vai para o `.env`
+da API, depois de um teste de login. Se o nome do banco for diferente do que
+a API já usa, o playbook para antes de alterar qualquer coisa; uma troca
+intencional exige `-e permitir_troca_de_banco=true`.
+
+Mesmo assim, faça um backup antes de provisionar e confira se ele é legível:
+
+```bash
+(umask 077; f=~/somdomato-$(date +%F-%H%M).sql.gz
+ssh -p 2200 root@tyche 'cd / && runuser -u postgres -- pg_dump somdomato | gzip' > "$f"
+gzip -t "$f" && zcat "$f" | tail -n 5 | grep -q 'dump complete' \
+  && echo "backup ok: $f" || echo "BACKUP INCOMPLETO")
+```
+
+#### Certificados e Cloudflare
+
+- `CLOUDFLARE_API_TOKEN` é um **API token** com `Zone:DNS:Edit`, não a API key
+  global. O Ansible o grava em `/etc/letsencrypt/cloudflare.ini`, usado apenas
+  para emitir o certificado de `DOMAIN` quando ele ainda não existe.
+- Na VPS atual, a renovação usa outro arquivo, `/etc/cloudflare.ini`, com a API
+  key. Não o apague: outros certificados do servidor também dependem dele. O
+  arquivo usado por cada certificado está em `/etc/letsencrypt/renewal/*.conf`.
+
 Isso provisiona o host (Postgres, Nginx, Icecast2, Liquidsoap, firewall,
 TLS via Certbot) e cria o serviço systemd `somdomato-api`. É sempre um
 passo manual e separado — `scripts/deploy.sh` e o workflow de deploy
@@ -462,6 +511,12 @@ esse arquivo: depois de alterá-lo, rode `make provision-tags TAGS=nginx`.
 
 Só a porta 80/443 (Nginx) e 8000 (Icecast) ficam expostas publicamente — a
 API Go e o Postgres escutam somente em `127.0.0.1`.
+
+**Incidente 2026-12-23 (502 após `make provision`):** o playbook usava
+`POSTGRES_DB` e `POSTGRES_PASSWORD`, que são de dev, e apontou a API para um
+banco vazio. Produção agora usa `PROD_POSTGRES_DB` (padrão `somdomato`) e
+`PROD_POSTGRES_PASSWORD`. O playbook para antes de alterar a VPS se o banco
+mudar ou se houver segredos iguais aos do `.env.example`.
 
 **Incidente 2026-08-23 (502 em produção):** a role `POSTGRES_USER` (`sdm`)
 ficou sem nenhum `GRANT` nas tabelas do schema `public` — todas pertenciam à

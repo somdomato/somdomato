@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/somdomato/somdomato/api/internal/ornaments"
 	"github.com/somdomato/somdomato/api/internal/settings"
 )
@@ -44,5 +45,18 @@ func TestParseOrnamentsForm(t *testing.T) {
 	}
 	if len(cfg.Disabled) != len(ornaments.All)-2 {
 		t.Errorf("desligados: %v", cfg.Disabled)
+	}
+}
+
+func TestRenderDisallowsStaleHTML(t *testing.T) {
+	for preset, want := range map[string]string{"": "no-store", "private, max-age=300": "private, max-age=300"} {
+		rec := httptest.NewRecorder()
+		if preset != "" {
+			rec.Header().Set("Cache-Control", preset)
+		}
+		render(rec, templ.NopComponent)
+		if got := rec.Header().Get("Cache-Control"); got != want {
+			t.Errorf("handler definiu %q: saiu %q, quero %q", preset, got, want)
+		}
 	}
 }

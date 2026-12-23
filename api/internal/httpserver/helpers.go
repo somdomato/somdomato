@@ -15,8 +15,19 @@ import (
 
 // render escreve um componente templ direto na resposta.
 func render(w http.ResponseWriter, component templ.Component) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	setHTMLHeaders(w)
 	_ = component.Render(context.Background(), w)
+}
+
+// setHTMLHeaders: sem no-store o navegador (ou um CDN) pode reaproveitar uma
+// página antiga ao voltar ou restaurar a aba, com o adereço do logo e os
+// avisos de ontem. Handlers que querem outra política a definem antes.
+func setHTMLHeaders(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	if h.Get("Cache-Control") == "" {
+		h.Set("Cache-Control", "no-store")
+	}
 }
 
 func parseFormInt64(r *http.Request, field string) int64 {

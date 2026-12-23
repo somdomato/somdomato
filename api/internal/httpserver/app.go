@@ -140,7 +140,7 @@ func NewRouter(app *App) http.Handler {
 func withNotFoundPage(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, pattern := mux.Handler(r); pattern == "" {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			setHTMLHeaders(w)
 			w.WriteHeader(http.StatusNotFound)
 			_ = pages.NotFound().Render(r.Context(), w)
 			return

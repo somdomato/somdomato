@@ -114,7 +114,7 @@ func handleSongDetail(app *App) http.HandlerFunc {
 					return
 				}
 			}
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			setHTMLHeaders(w)
 			w.WriteHeader(http.StatusNotFound)
 			_ = pages.NotFound().Render(r.Context(), w)
 			return

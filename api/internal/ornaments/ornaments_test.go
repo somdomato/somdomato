@@ -54,6 +54,10 @@ func TestCurrentWindow(t *testing.T) {
 		{"2027-06-04 23:59:59", ""},
 		{"2027-06-05 00:00:00", "dia-dos-namorados"},
 		{"2027-06-13 00:00:00", ""},
+		{"2027-08-30 23:59:59", ""},
+		{"2027-08-31 00:00:00", "independencia"},
+		{"2027-09-07 23:59:59", "independencia"},
+		{"2027-09-08 00:00:00", ""},
 	}
 	for _, c := range cases {
 		// O fuso de quem pergunta não pode influenciar.

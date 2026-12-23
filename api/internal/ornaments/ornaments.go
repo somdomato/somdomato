@@ -33,6 +33,7 @@ var All = []Ornament{
 	{"dia-dos-namorados", "Dia dos Namorados", "Corações pendurados nos galhos.", fixed(time.June, 12)},
 	{"sao-joao", "São João", "Bandeirinhas e fogueira.", fixed(time.June, 24)},
 	{"dia-dos-pais", "Dia dos Pais", "Óculos, bigode e gravata.", nthSunday(time.August, 2)},
+	{"independencia", "Dia da Independência", "Bandeira do Brasil tremulando na copa.", fixed(time.September, 7)},
 	{"dia-das-criancas", "Dia das Crianças", "Cata-vento e balões.", fixed(time.October, 12)},
 	{"halloween", "Halloween", "Abóbora acesa e morcegos.", fixed(time.October, 31)},
 	{"natal", "Natal", "Estrela, pisca-pisca e neve.", fixed(time.December, 25)},

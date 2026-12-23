@@ -555,7 +555,7 @@ func resolveArtistSlugFor(app *App, w http.ResponseWriter, r *http.Request, path
 		return bySlug, true
 	}
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	setHTMLHeaders(w)
 	w.WriteHeader(http.StatusNotFound)
 	_ = pages.NotFound().Render(r.Context(), w)
 	return "", false

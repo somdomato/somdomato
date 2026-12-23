@@ -44,9 +44,12 @@
         deploy_user: "{{ app_env.DEPLOY_USER }}"
         ssh_port: "{{ app_env.SSH_PORT }}"
         api_http_port: "{{ app_env.API_HTTP_PORT }}"
-        postgres_db: "{{ app_env.POSTGRES_DB }}"
+        # POSTGRES_DB/POSTGRES_PASSWORD são do banco de dev (Podman). Em
+        # produção o banco se chama "somdomato": usar o nome de dev criaria um
+        # banco vazio e apontaria a API para ele (incidente 2026-12-23).
+        postgres_db: "{{ app_env.PROD_POSTGRES_DB | default('somdomato', true) }}"
         postgres_user: "{{ app_env.POSTGRES_USER }}"
-        postgres_password: "{{ app_env.POSTGRES_PASSWORD }}"
+        postgres_password: "{{ app_env.PROD_POSTGRES_PASSWORD | default(app_env.POSTGRES_PASSWORD, true) }}"
         jwt_secret: "{{ app_env.JWT_SECRET }}"
         radio_internal_token: "{{ app_env.RADIO_INTERNAL_TOKEN }}"
         super_admin_name: "{{ app_env.SUPER_ADMIN_NAME | default('Super Admin', true) }}"
@@ -80,6 +83,71 @@
     # =========================================================================
     # SISTEMA BASE
     # =========================================================================
+    # =========================================================================
+    # TRAVAS — param tudo antes de alterar a VPS
+    # =========================================================================
+    - name: Carregar valores públicos de ../.env.example
+      ansible.builtin.set_fact:
+        example_env: "{{ example_env | default({}) | combine({ item.split('=', 1)[0]: item.split('=', 1)[1] }) }}"
+      loop: "{{ lookup('ansible.builtin.file', playbook_dir + '/../.env.example').splitlines() | select('match', '^[A-Za-z_][A-Za-z0-9_]*=') | list }}"
+      loop_control:
+        label: "{{ item.split('=')[0] }}"
+      no_log: true
+      tags: [app, postgres, icecast, liquidsoap, streaming, stream-env]
+
+    # Só nomes de chaves, nunca valores: os que estão vazios ou iguais ao exemplo.
+    - name: Listar chaves sem valor próprio
+      ansible.builtin.set_fact:
+        segredos_de_exemplo: "{{ segredos_de_exemplo | default([]) + ([item] if app_env[item] | default('') in ['', example_env[item]] else []) }}"
+      loop: [JWT_SECRET, RADIO_INTERNAL_TOKEN, ICECAST_SOURCE_PASSWORD, ICECAST_RELAY_PASSWORD, ICECAST_ADMIN_PASSWORD, HARBOR_PASSWORD]
+      no_log: true
+      tags: [app, postgres, icecast, liquidsoap, streaming, stream-env]
+
+    - name: Recusar segredos da aplicação iguais aos do .env.example
+      ansible.builtin.assert:
+        that: inseguros | length == 0
+        fail_msg: "Defina valores próprios no .env para: {{ inseguros | join(', ') }}"
+        quiet: true
+      vars:
+        inseguros: >-
+          {{ (['JWT_SECRET', 'RADIO_INTERNAL_TOKEN', 'ICECAST_ADMIN_PASSWORD'] | intersect(segredos_de_exemplo))
+             + (['PROD_POSTGRES_PASSWORD'] if postgres_password in ['', example_env.POSTGRES_PASSWORD] else []) }}
+      tags: [app, postgres]
+
+    - name: Recusar senhas de streaming iguais às do .env.example
+      ansible.builtin.assert:
+        that: inseguros | length == 0
+        fail_msg: "Defina valores próprios no .env para: {{ inseguros | join(', ') }}"
+        quiet: true
+      vars:
+        inseguros: >-
+          {{ ['RADIO_INTERNAL_TOKEN', 'ICECAST_SOURCE_PASSWORD', 'ICECAST_RELAY_PASSWORD',
+              'ICECAST_ADMIN_PASSWORD', 'HARBOR_PASSWORD'] | intersect(segredos_de_exemplo) }}
+      tags: [icecast, liquidsoap, streaming, stream-env]
+
+    - name: Ler o .env atual da VPS
+      ansible.builtin.slurp:
+        src: "{{ app_dir }}/.env"
+      register: env_atual
+      failed_when: false
+      no_log: true
+      tags: [app, postgres]
+
+    - name: Impedir troca acidental do banco de produção
+      ansible.builtin.assert:
+        that: banco_atual in ['', postgres_db]
+        fail_msg: >-
+          A API usa o banco "{{ banco_atual }}", mas o provisionamento usaria
+          "{{ postgres_db }}". Corrija PROD_POSTGRES_DB no .env ou, se a troca for
+          intencional, rode com -e permitir_troca_de_banco=true.
+        quiet: true
+      vars:
+        banco_atual: >-
+          {{ (env_atual.content | default('') | b64decode
+              | regex_search('(?m)^DATABASE_URL=.*/([^/?\s]+)(?:\?.*)?$', '\1') or ['']) | first }}
+      when: not (permitir_troca_de_banco | default(false) | bool)
+      tags: [app, postgres]
+
     - name: Atualizar pacotes do sistema
       ansible.builtin.apt:
         update_cache: true
@@ -153,40 +221,6 @@
         - "{{ music_dir }}/covers"
       tags: [app]
 
-    - name: Gerar .env da aplicação a partir de ../.env
-      ansible.builtin.copy:
-        dest: "{{ app_dir }}/.env"
-        owner: "{{ app_user }}"
-        group: "{{ app_group }}"
-        mode: "0600"
-        # Só os campos abaixo são derivados (URL/porta montadas a partir do
-        # resto) — tudo mais é passthrough direto de ../.env.
-        content: |
-          APP_ENV=production
-          HTTP_ADDR=127.0.0.1:{{ api_http_port }}
-          DATABASE_URL=postgres://{{ postgres_user }}:{{ postgres_password }}@127.0.0.1:5432/{{ postgres_db }}?sslmode=disable
-          MUSIC_PATH={{ music_dir }}
-          COVERS_DIR={{ music_dir }}/covers
-          JINGLES_DIR={{ music_dir }}/vinhetas
-          JWT_SECRET={{ jwt_secret }}
-          RADIO_INTERNAL_TOKEN={{ radio_internal_token }}
-          SUPER_ADMIN_NAME={{ super_admin_name }}
-          SUPER_ADMIN_EMAIL={{ super_admin_email }}
-          SUPER_ADMIN_PASSWORD={{ super_admin_password }}
-          ICECAST_STATUS_URL=http://127.0.0.1:8000/status-json.xsl
-          ICECAST_ADMIN_PASSWORD={{ icecast_admin_password }}
-          MAXMIND_ACCOUNT_ID={{ maxmind_account_id }}
-          MAXMIND_LICENSE_KEY={{ maxmind_license_key }}
-          GEOIP_DB_PATH={{ app_dir }}/tmp/GeoLite2-City.mmdb
-          STREAM_BASE_URL=https://radio.{{ domain }}
-          DEEZER_ARL={{ deezer_arl }}
-          GROQ_API_KEY={{ groq_api_key }}
-          GROQ_MODEL={{ groq_model }}
-          AUDIO_FORMAT={{ audio_format }}
-      no_log: true
-      notify: Restart API Go
-      tags: [app]
-
     # =========================================================================
     # POSTGRESQL (nativo — sem container)
     # =========================================================================
@@ -209,7 +243,7 @@
         name: "{{ postgres_user }}"
         password: "{{ postgres_password }}"
         state: present
-      tags: [postgres]
+      tags: [postgres, app]
 
     - name: Criar banco da aplicação
       become_user: postgres
@@ -217,7 +251,7 @@
         name: "{{ postgres_db }}"
         owner: "{{ postgres_user }}"
         state: present
-      tags: [postgres]
+      tags: [postgres, app]
 
     # Self-heal contra drift de ownership: se algum objeto acabar sendo
     # criado por outra role (migração/psql manual, restore de dump etc.),
@@ -239,7 +273,7 @@
     - name: Transferir para a role da aplicação a posse dos objetos do schema public
       become_user: postgres
       community.postgresql.postgresql_query:
-        db: "{{ postgres_db }}"
+        login_db: "{{ postgres_db }}"
         query: |
           DO $$
           DECLARE
@@ -284,21 +318,21 @@
     - name: Garantir privilégios da role da aplicação em tabelas existentes
       become_user: postgres
       community.postgresql.postgresql_query:
-        db: "{{ postgres_db }}"
+        login_db: "{{ postgres_db }}"
         query: "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO {{ postgres_user }}"
       tags: [postgres]
 
     - name: Garantir privilégios da role da aplicação em sequences existentes
       become_user: postgres
       community.postgresql.postgresql_query:
-        db: "{{ postgres_db }}"
+        login_db: "{{ postgres_db }}"
         query: "GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO {{ postgres_user }}"
       tags: [postgres]
 
     - name: Garantir privilégios padrão em tabelas futuras criadas pela role legada "somdomato"
       become_user: postgres
       community.postgresql.postgresql_query:
-        db: "{{ postgres_db }}"
+        login_db: "{{ postgres_db }}"
         query: "ALTER DEFAULT PRIVILEGES FOR ROLE somdomato IN SCHEMA public GRANT ALL PRIVILEGES ON TABLES TO {{ postgres_user }}"
       failed_when: false
       tags: [postgres]
@@ -306,10 +340,58 @@
     - name: Garantir privilégios padrão em sequences futuras criadas pela role legada "somdomato"
       become_user: postgres
       community.postgresql.postgresql_query:
-        db: "{{ postgres_db }}"
+        login_db: "{{ postgres_db }}"
         query: "ALTER DEFAULT PRIVILEGES FOR ROLE somdomato IN SCHEMA public GRANT ALL PRIVILEGES ON SEQUENCES TO {{ postgres_user }}"
       failed_when: false
       tags: [postgres]
+
+    - name: Testar login da aplicação no banco antes de trocar o .env
+      community.postgresql.postgresql_query:
+        login_host: 127.0.0.1
+        login_user: "{{ postgres_user }}"
+        login_password: "{{ postgres_password }}"
+        login_db: "{{ postgres_db }}"
+        query: SELECT 1
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [app, postgres]
+
+    # Depois do Postgres e com as mesmas tags da role: a senha no .env e a do
+    # banco mudam sempre juntas. Só uma delas = API fora do ar (502).
+    - name: Gerar .env da aplicação a partir de ../.env
+      ansible.builtin.copy:
+        dest: "{{ app_dir }}/.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0600"
+        backup: true
+        # Só os campos abaixo são derivados (URL/porta montadas a partir do
+        # resto) — tudo mais é passthrough direto de ../.env.
+        content: |
+          APP_ENV=production
+          HTTP_ADDR=127.0.0.1:{{ api_http_port }}
+          DATABASE_URL=postgres://{{ postgres_user }}:{{ postgres_password | urlencode | replace("/", "%2F") }}@127.0.0.1:5432/{{ postgres_db }}?sslmode=disable
+          MUSIC_PATH={{ music_dir }}
+          COVERS_DIR={{ music_dir }}/covers
+          JINGLES_DIR={{ music_dir }}/vinhetas
+          JWT_SECRET={{ jwt_secret }}
+          RADIO_INTERNAL_TOKEN={{ radio_internal_token }}
+          SUPER_ADMIN_NAME={{ super_admin_name }}
+          SUPER_ADMIN_EMAIL={{ super_admin_email }}
+          SUPER_ADMIN_PASSWORD={{ super_admin_password }}
+          ICECAST_STATUS_URL=http://127.0.0.1:8000/status-json.xsl
+          ICECAST_ADMIN_PASSWORD={{ icecast_admin_password }}
+          MAXMIND_ACCOUNT_ID={{ maxmind_account_id }}
+          MAXMIND_LICENSE_KEY={{ maxmind_license_key }}
+          GEOIP_DB_PATH={{ app_dir }}/tmp/GeoLite2-City.mmdb
+          STREAM_BASE_URL=https://radio.{{ domain }}
+          DEEZER_ARL={{ deezer_arl }}
+          GROQ_API_KEY={{ groq_api_key }}
+          GROQ_MODEL={{ groq_model }}
+          AUDIO_FORMAT={{ audio_format }}
+      no_log: true
+      notify: Restart API Go
+      tags: [app, postgres]
 
     # =========================================================================
     # NGINX
@@ -646,6 +728,17 @@
 
     - name: Restart API Go
       ansible.builtin.systemd: { name: somdomato-api, state: restarted }
+
+    # Faz o provisionamento falhar às claras se a API não voltar.
+    - name: Conferir se a API Go voltou
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ api_http_port }}/"
+      register: api_no_ar
+      until: api_no_ar.status | default(0) == 200
+      when: not ansible_check_mode
+      retries: 15
+      delay: 2
+      listen: Restart API Go
 
     - name: Reload systemd
       ansible.builtin.systemd: { daemon_reload: true }
