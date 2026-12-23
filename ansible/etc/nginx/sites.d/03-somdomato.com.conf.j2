@@ -19,6 +19,7 @@ server {
     location /static/ {
         proxy_pass http://127.0.0.1:{{ api_http_port }};
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
@@ -68,6 +69,7 @@ server {
     location /events {
         proxy_pass http://127.0.0.1:{{ api_http_port }};
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_http_version 1.1;
         proxy_buffering off;
         proxy_cache off;
@@ -79,6 +81,7 @@ server {
     location /enviar/progresso/ {
         proxy_pass http://127.0.0.1:{{ api_http_port }};
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_http_version 1.1;
         proxy_buffering off;
         proxy_cache off;

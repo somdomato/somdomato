@@ -26,4 +26,8 @@ export SUPER_ADMIN_NAME="${SUPER_ADMIN_NAME:-somdomato}"
 export SUPER_ADMIN_EMAIL="${SUPER_ADMIN_EMAIL:-somdomato@somdomato.com}"
 export SUPER_ADMIN_PASSWORD="${SUPER_ADMIN_PASSWORD:-somdomato}"
 export ICECAST_STATUS_URL="${ICECAST_STATUS_URL:-http://localhost:8000/status-json.xsl}"
+# Senha fixa do Icecast de dev (somdomato-podman.xml), não a do .env: aquela é
+# a de produção, usada só pelo Ansible.
+export ICECAST_ADMIN_PASSWORD="hackme-dev-only"
+export GEOIP_DB_PATH="${GEOIP_DB_PATH:-tmp/GeoLite2-City.mmdb}"
 export STREAM_BASE_URL="${STREAM_BASE_URL:-http://localhost:8000}"

@@ -4,6 +4,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -153,6 +154,17 @@ type Config struct {
 	// Icecast (para poll de ouvintes)
 	IcecastStatusURL string
 
+	// IcecastAdminPassword libera a lista de ouvintes (IP e agente) e a
+	// derrubada de banidos (ver internal/access). Vazia = recurso desligado.
+	IcecastAdminPassword string
+
+	// GeoLite2-City: caminho da base e credenciais gratuitas da MaxMind para
+	// baixá-la e mantê-la atualizada. Opcionais: sem a base, a região dos
+	// acessos fica em branco.
+	GeoIPDBPath       string
+	MaxMindAccountID  string
+	MaxMindLicenseKey string
+
 	// LiquidsoapSkipURL é o endpoint HTTP do Liquidsoap (harbor) que pula a
 	// faixa atual do AutoDJ de uma stream: POST <url>?genre=X.
 	LiquidsoapSkipURL string
@@ -182,25 +194,29 @@ type Config struct {
 
 func Load() (*Config, error) {
 	cfg := &Config{
-		Env:                getEnv("APP_ENV", "development"),
-		HTTPAddr:           getEnv("HTTP_ADDR", "127.0.0.1:3000"),
-		DatabaseURL:        os.Getenv("DATABASE_URL"),
-		MusicPath:          getEnv("MUSIC_PATH", "/var/music/sdm"),
-		CoversDir:          getEnv("COVERS_DIR", "/var/music/sdm/covers"),
-		JinglesDir:         getEnv("JINGLES_DIR", "/var/music/sdm/vinhetas"),
-		JWTSecret:          os.Getenv("JWT_SECRET"),
-		InternalRadioToken: os.Getenv("RADIO_INTERNAL_TOKEN"),
-		SuperAdminName:     getEnv("SUPER_ADMIN_NAME", "Super Admin"),
-		SuperAdminEmail:    os.Getenv("SUPER_ADMIN_EMAIL"),
-		SuperAdminPassword: os.Getenv("SUPER_ADMIN_PASSWORD"),
-		IcecastStatusURL:   getEnv("ICECAST_STATUS_URL", "http://localhost:8000/status-json.xsl"),
-		LiquidsoapSkipURL:  getEnv("LIQUIDSOAP_SKIP_URL", "http://127.0.0.1:8081/skip"),
-		StreamBaseURL:      getEnv("STREAM_BASE_URL", "https://radio.somdomato.com"),
-		DeezerARL:          os.Getenv("DEEZER_ARL"),
-		UploadsDir:         getEnv("UPLOADS_DIR", getEnv("MUSIC_PATH", "/var/music/sdm")+"/uploads"),
-		GroqAPIKey:         os.Getenv("GROQ_API_KEY"),
-		GroqModel:          getEnv("GROQ_MODEL", "openai/gpt-oss-20b"),
-		NowPlayingDelay:    time.Duration(getEnvInt("RADIO_NOWPLAYING_DELAY_SECONDS", 8)) * time.Second,
+		Env:                  getEnv("APP_ENV", "development"),
+		HTTPAddr:             getEnv("HTTP_ADDR", "127.0.0.1:3000"),
+		DatabaseURL:          os.Getenv("DATABASE_URL"),
+		MusicPath:            getEnv("MUSIC_PATH", "/var/music/sdm"),
+		CoversDir:            getEnv("COVERS_DIR", "/var/music/sdm/covers"),
+		JinglesDir:           getEnv("JINGLES_DIR", "/var/music/sdm/vinhetas"),
+		JWTSecret:            os.Getenv("JWT_SECRET"),
+		InternalRadioToken:   os.Getenv("RADIO_INTERNAL_TOKEN"),
+		SuperAdminName:       getEnv("SUPER_ADMIN_NAME", "Super Admin"),
+		SuperAdminEmail:      os.Getenv("SUPER_ADMIN_EMAIL"),
+		SuperAdminPassword:   os.Getenv("SUPER_ADMIN_PASSWORD"),
+		IcecastStatusURL:     getEnv("ICECAST_STATUS_URL", "http://localhost:8000/status-json.xsl"),
+		IcecastAdminPassword: os.Getenv("ICECAST_ADMIN_PASSWORD"),
+		GeoIPDBPath:          getEnv("GEOIP_DB_PATH", "tmp/GeoLite2-City.mmdb"),
+		MaxMindAccountID:     os.Getenv("MAXMIND_ACCOUNT_ID"),
+		MaxMindLicenseKey:    os.Getenv("MAXMIND_LICENSE_KEY"),
+		LiquidsoapSkipURL:    getEnv("LIQUIDSOAP_SKIP_URL", "http://127.0.0.1:8081/skip"),
+		StreamBaseURL:        getEnv("STREAM_BASE_URL", "https://radio.somdomato.com"),
+		DeezerARL:            os.Getenv("DEEZER_ARL"),
+		UploadsDir:           getEnv("UPLOADS_DIR", getEnv("MUSIC_PATH", "/var/music/sdm")+"/uploads"),
+		GroqAPIKey:           os.Getenv("GROQ_API_KEY"),
+		GroqModel:            getEnv("GROQ_MODEL", "openai/gpt-oss-20b"),
+		NowPlayingDelay:      time.Duration(getEnvInt("RADIO_NOWPLAYING_DELAY_SECONDS", 8)) * time.Second,
 	}
 
 	audioFormat, err := audiofile.ParseFormat(getEnv("AUDIO_FORMAT", string(audiofile.DefaultFormat)))
@@ -227,6 +243,15 @@ func Load() (*Config, error) {
 }
 
 func (c *Config) IsProduction() bool { return c.Env == "production" }
+
+// IcecastBaseURL é a raiz do Icecast, derivada de IcecastStatusURL.
+func (c *Config) IcecastBaseURL() string {
+	u, err := url.Parse(c.IcecastStatusURL)
+	if err != nil {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
 
 // StreamURL monta a URL pública do mountpoint Icecast para o gênero. A
 // extensão .mp3 é intencional: versões do WebKit no iOS não reconhecem de

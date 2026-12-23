@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/somdomato/somdomato/api/config"
+	"github.com/somdomato/somdomato/api/internal/access"
 	"github.com/somdomato/somdomato/api/internal/analytics"
 	"github.com/somdomato/somdomato/api/internal/artistcover"
 	"github.com/somdomato/somdomato/api/internal/audiofile"
@@ -89,6 +90,15 @@ func main() {
 
 	groqEvaluator := groqeval.New(cfg, uploadsStore, songsStore, log)
 
+	accessService := access.New(pool,
+		access.NewGeo(cfg.GeoIPDBPath, cfg.MaxMindAccountID, cfg.MaxMindLicenseKey, log),
+		cfg.IcecastBaseURL(), cfg.IcecastAdminPassword, log)
+	// Antes de aceitar conexões, para nenhum banido passar na subida.
+	if err := accessService.ReloadBans(ctx); err != nil {
+		log.Error("carregando banimentos", "error", err)
+	}
+	go accessService.Run(ctx)
+
 	app := &httpserver.App{
 		Cfg:                 cfg,
 		Log:                 log,
@@ -103,6 +113,7 @@ func main() {
 		Uploads:             uploadsStore,
 		GroqEval:            groqEvaluator,
 		Analytics:           analyticsStore,
+		Access:              accessService,
 		ArtistCovers:        artistCoverStore,
 		ArtistCoverResolver: artistCoverResolver,
 		Deezer:              deezerClient,

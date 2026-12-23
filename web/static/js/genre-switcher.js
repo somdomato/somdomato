@@ -77,14 +77,14 @@ if (!window.sdmGenreSwitcherListeners) {
 	};
 
 	document.addEventListener("click", (event) => {
-		const trigger = event.target.closest("[data-genre-trigger]");
+		const trigger = event.target.closest?.("[data-genre-trigger]");
 		if (trigger) {
 			const root = trigger.closest("[data-genre-switcher]");
 			isOpen(root) ? close(root) : open(root);
 			return;
 		}
 
-		const option = event.target.closest("[data-genre-option]");
+		const option = event.target.closest?.("[data-genre-option]");
 		if (option) {
 			choose(option.closest("[data-genre-switcher]"), option);
 			return;
@@ -97,7 +97,7 @@ if (!window.sdmGenreSwitcherListeners) {
 	});
 
 	document.addEventListener("mousemove", (event) => {
-		const option = event.target.closest("[data-genre-option]");
+		const option = event.target.closest?.("[data-genre-option]");
 		if (!option || option.classList.contains("is-active")) return;
 		const root = option.closest("[data-genre-switcher]");
 		const { options } = parts(root);

@@ -218,14 +218,14 @@
 	// só as transições que realmente entram/saem do bloco capa+painel.
 	document.addEventListener("mouseover", (event) => {
 		if (!canHover()) return;
-		const cover = event.target.closest("[data-song-cover]");
+		const cover = event.target.closest?.("[data-song-cover]");
 		if (!cover || cover.contains(event.relatedTarget)) return;
 		openPanel(cover);
 	});
 
 	document.addEventListener("mouseout", (event) => {
 		if (!canHover()) return;
-		const cover = event.target.closest("[data-song-cover]");
+		const cover = event.target.closest?.("[data-song-cover]");
 		if (!cover || cover.contains(event.relatedTarget)) return;
 		scheduleClose(cover);
 	});

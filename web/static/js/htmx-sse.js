@@ -197,8 +197,11 @@ This extension adds support for Server Sent Events to htmx.  See /www/extensions
     var source = htmx.createEventSource(url)
 
     source.onerror = function(err) {
-      // Log an error event
-      api.triggerErrorEvent(elt, 'htmx:sseError', { error: err, source })
+      // Modificação local (reaplicar ao atualizar a extensão): queda de conexão
+      // é esperada (deploy, rede, aba suspensa) e a reconexão é automática.
+      // triggerErrorEvent, ou um detail com a chave `error`, faria o htmx
+      // chamar console.error; por isso triggerEvent com `event`.
+      api.triggerEvent(elt, 'htmx:sseError', { event: err, source })
 
       // If parent no longer exists in the document, then clean up this EventSource
       if (maybeCloseSSESource(elt)) {

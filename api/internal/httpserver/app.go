@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/somdomato/somdomato/api/config"
+	"github.com/somdomato/somdomato/api/internal/access"
 	"github.com/somdomato/somdomato/api/internal/analytics"
 	"github.com/somdomato/somdomato/api/internal/artistcover"
 	"github.com/somdomato/somdomato/api/internal/audiofile"
@@ -50,6 +51,9 @@ type App struct {
 	Uploads     *uploads.Store
 	GroqEval    *groqeval.Evaluator
 	Analytics   *analytics.Store
+
+	// Access registra os acessos (IP, agente, região) e aplica os bans.
+	Access *access.Service
 
 	// ArtistCovers guarda o estado (leitura direta pelos handlers);
 	// ArtistCoverResolver é quem sabe buscar/converter/persistir uma capa
@@ -111,11 +115,13 @@ func NewRouter(app *App) http.Handler {
 	registerEnviarRoutes(mux, app)
 	registerAdminRoutes(mux, app)
 	registerAnalyticsRoutes(mux, app)
+	registerAccessRoutes(mux, app)
 
 	fileServer := http.FileServer(http.FS(web.StaticFS()))
 	mux.Handle("GET /static/", http.StripPrefix("/static/", fileServer))
 
 	var handler http.Handler = withNotFoundPage(mux)
+	handler = withSiteBans(app, handler)
 	handler = withLogging(app.Log, handler)
 	handler = withRecover(app.Log, handler)
 	return handler

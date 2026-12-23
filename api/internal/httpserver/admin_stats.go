@@ -189,6 +189,8 @@ func handleAdminStats(app *App) http.HandlerFunc {
 			return
 		}
 		player := buildPlayerData(ctx, app, config.DefaultGenre)
+		d.Bans = loadBansView(app, w, r)
+		d.StreamReady = app.Cfg.IcecastAdminPassword != ""
 		render(w, admintpl.Stats(d, &player))
 	}
 }

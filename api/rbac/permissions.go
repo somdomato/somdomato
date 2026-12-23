@@ -16,12 +16,13 @@ const (
 	PermStatsView      Permission = "stats:view"
 	PermUploadsManage  Permission = "uploads:manage"
 	PermSiteManage     Permission = "site:manage"
+	PermBansManage     Permission = "bans:manage"
 )
 
 var AllPermissions = []Permission{
 	PermSongsEditTags, PermSongsEditFile, PermSongsDelete, PermRequestsManage,
 	PermJinglesManage, PermLogsView, PermUsersManage, PermStatsView, PermUploadsManage,
-	PermSiteManage,
+	PermSiteManage, PermBansManage,
 }
 
 var PermissionLabels = map[Permission]string{
@@ -35,6 +36,7 @@ var PermissionLabels = map[Permission]string{
 	PermStatsView:      "Ver Estatísticas",
 	PermUploadsManage:  "Gerenciar Envios",
 	PermSiteManage:     "Gerenciar Página Inicial",
+	PermBansManage:     "Banir Acessos",
 }
 
 type Role string

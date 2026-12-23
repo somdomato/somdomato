@@ -7,6 +7,8 @@ package httpserver
 import (
 	"net/http"
 	"time"
+
+	"github.com/somdomato/somdomato/api/internal/access"
 )
 
 const visitorCookieName = "sdm_vid"
@@ -40,7 +42,17 @@ func ensureVisitorID(w http.ResponseWriter, r *http.Request) string {
 // derrubar a resposta da página caso o banco esteja lento.
 func trackPageView(app *App, w http.ResponseWriter, r *http.Request, path string) {
 	visitorID := ensureVisitorID(w, r)
+	_, cookieErr := r.Cookie(visitorCookieName)
+	hit := access.SiteHit{
+		VisitorID: visitorID, Returned: cookieErr == nil, IP: realIP(r),
+		UserAgent: r.UserAgent(), Path: path, Click: true,
+	}
 	go func() {
+		if app.Access != nil {
+			if err := app.Access.RecordSite(app.backgroundContext(), hit); err != nil {
+				app.Log.Error("registrando acesso", "error", err)
+			}
+		}
 		if err := app.Analytics.Track(app.backgroundContext(), visitorID, path); err != nil {
 			app.Log.Error("registrando pageview", "error", err, "path", path)
 		}
@@ -60,6 +72,13 @@ func handleTrackPing(app *App) http.HandlerFunc {
 		}
 		if err := app.Analytics.Ping(r.Context(), cookie.Value, path); err != nil {
 			app.Log.Error("registrando heartbeat de visitante", "error", err)
+		}
+		if app.Access != nil {
+			if err := app.Access.RecordSite(r.Context(), access.SiteHit{
+				VisitorID: cookie.Value, Returned: true, IP: realIP(r), UserAgent: r.UserAgent(), Path: path,
+			}); err != nil {
+				app.Log.Error("registrando acesso", "error", err)
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}

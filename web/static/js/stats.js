@@ -257,4 +257,50 @@
 		activeChart = null;
 	});
 
+	// --- Banimento a partir de uma linha dos acessos ---------------------------
+
+	function openBanDialog(btn) {
+		const dialog = document.getElementById("ban-dialog");
+		if (!dialog) return;
+		const d = btn.dataset;
+		const options = [
+			["ip", d.banIp, `Só este IP: ${d.banIp}`],
+			["range", d.banRange, `A faixa ${d.banRange}`],
+			["region", d.banRegion, `Todo o estado: ${d.banRegionName} (${d.banRegion})`],
+			["region", d.banCountry, `Todo o país: ${d.banCountryName} (${d.banCountry})`],
+		].filter(([, value]) => value);
+
+		const form = dialog.querySelector("form");
+		form.reset();
+		dialog.querySelector("[data-ban-options]").replaceChildren(
+			...options.map(([kind, value, text], i) => {
+				const label = el("label", "display:flex;align-items:center;gap:8px;cursor:pointer");
+				const input = document.createElement("input");
+				input.type = "radio";
+				input.name = "alvo";
+				input.value = `${kind}|${value}`;
+				input.defaultChecked = i === 0;
+				label.append(input, el("span", "overflow-wrap:anywhere", text));
+				return label;
+			}),
+		);
+		form.elements.site.checked = d.banKind === "site";
+		form.elements.stream.checked = d.banKind === "stream";
+		dialog.showModal();
+	}
+
+	document.addEventListener("click", (e) => {
+		const btn = e.target.closest && e.target.closest("[data-ban-open]");
+		if (btn) openBanDialog(btn);
+		else if (e.target.id === "ban-dialog" || (e.target.closest && e.target.closest("[data-ban-close]"))) {
+			document.getElementById("ban-dialog")?.close();
+		}
+	});
+	document.addEventListener("htmx:afterRequest", (e) => {
+		const dialog = document.getElementById("ban-dialog");
+		if (!dialog || !dialog.contains(e.target)) return;
+		dialog.close();
+		// O resultado (inclusive erro) aparece no quadro de banimentos.
+		document.getElementById("access-bans")?.scrollIntoView({ block: "center" });
+	});
 })();

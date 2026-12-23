@@ -64,6 +64,9 @@
         deezer_arl: "{{ app_env.DEEZER_ARL | default('') }}"
         groq_api_key: "{{ app_env.GROQ_API_KEY | default('') }}"
         groq_model: "{{ app_env.GROQ_MODEL | default('openai/gpt-oss-20b') }}"
+        # Opcionais — região dos acessos em /admin/estatisticas (GeoLite2).
+        maxmind_account_id: "{{ app_env.MAXMIND_ACCOUNT_ID | default('') }}"
+        maxmind_license_key: "{{ app_env.MAXMIND_LICENSE_KEY | default('') }}"
         # Formato dos arquivos de áudio novos (downloads de /enviar): ogg | mp3.
         audio_format: "{{ app_env.AUDIO_FORMAT | default('ogg') }}"
         # Opcionais — retransmissão para TikTok LIVE. Sem TIKTOK_STREAM_KEY a
@@ -171,6 +174,10 @@
           SUPER_ADMIN_EMAIL={{ super_admin_email }}
           SUPER_ADMIN_PASSWORD={{ super_admin_password }}
           ICECAST_STATUS_URL=http://127.0.0.1:8000/status-json.xsl
+          ICECAST_ADMIN_PASSWORD={{ icecast_admin_password }}
+          MAXMIND_ACCOUNT_ID={{ maxmind_account_id }}
+          MAXMIND_LICENSE_KEY={{ maxmind_license_key }}
+          GEOIP_DB_PATH={{ app_dir }}/tmp/GeoLite2-City.mmdb
           STREAM_BASE_URL=https://radio.{{ domain }}
           DEEZER_ARL={{ deezer_arl }}
           GROQ_API_KEY={{ groq_api_key }}

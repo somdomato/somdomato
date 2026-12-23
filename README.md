@@ -381,6 +381,32 @@ daí `Resolve` nunca mais sobrescreve esse artista automaticamente. Um botão
 zera a flag e o cooldown, devolvendo o artista à busca automática na
 próxima vez que uma música dele tocar.
 
+### Acessos e banimentos (`/admin/estatisticas`)
+
+Duas tabelas paginadas, uma para o site e outra para a stream, mostram quem
+está ou esteve lá: IP, navegador, sistema, região e agente (User-Agent). Ver
+`api/internal/access`.
+
+- **Site:** cada pageview e heartbeat estende uma sessão em `access_sessions`.
+- **Stream:** a API lê `/admin/listclients` do Icecast a cada 15s (exige
+  `ICECAST_ADMIN_PASSWORD`). Conexões mais curtas que isso podem não aparecer.
+  Como o Icecast 2.4 só enxerga o IP do Nginx, o Nginx acrescenta
+  `sdm-ip=<IP>` ao User-Agent que repassa, e a API o lê de volta.
+- **Região:** base MaxMind GeoLite2-City. Crie uma conta gratuita em
+  <https://www.maxmind.com/en/geolite2/signup>, gere uma license key e
+  preencha `MAXMIND_ACCOUNT_ID` e `MAXMIND_LICENSE_KEY` no `.env`. A API baixa
+  a base em `GEOIP_DB_PATH` e a atualiza sozinha. Sem ela, a região fica em
+  branco e os bans por região não têm efeito.
+- **Banimentos** (permissão `bans:manage`: admin e super admin): por IP, faixa
+  (CIDR ou `início-fim`) ou região (`BR`, `BR-SP`), no site, na stream ou em
+  ambos. O site responde 403. Na stream, o Nginx consulta a API antes de
+  conectar, e a API derruba quem já está ouvindo, inclusive pela porta 8000.
+  Se a API estiver fora do ar, a stream fica liberada. Um administrador logado
+  nunca é bloqueado no site.
+- O histórico é apagado após 180 dias.
+
+Em produção, aplique com `make provision-tags TAGS=app,nginx`.
+
 ## Produção
 
 O `.env` na raiz é a única fonte de verdade para o provisionamento: contém

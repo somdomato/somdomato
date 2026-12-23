@@ -30,6 +30,8 @@ type StatsData struct {
 	TopDays          []models.DayStat
 	Months           []models.MonthStat
 	MonthsInfo       StatsPageInfo
+	Bans             BansView
+	StreamReady      bool // há credencial para listar ouvintes
 }
 
 // ShowCompare: comparação ligada e o período tem um anterior ("tudo" não tem).
@@ -289,6 +291,7 @@ templ Stats(data StatsData, player *components.PlayerData) {
 			@LiveStats(data.Live)
 		</section>
 		@StatsContent(data)
+		@accessSection(data)
 		<script src={ "/static/js/stats.js?v=" + web.AssetVersion() }></script>
 	}
 }
