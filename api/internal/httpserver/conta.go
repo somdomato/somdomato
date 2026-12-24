@@ -20,6 +20,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/ergo"
 	"github.com/somdomato/somdomato/api/internal/members"
 	"github.com/somdomato/somdomato/api/internal/settings"
+	"github.com/somdomato/somdomato/api/internal/sse"
 	"github.com/somdomato/somdomato/web/templates/components"
 	"github.com/somdomato/somdomato/web/templates/pages"
 )
@@ -50,6 +51,7 @@ var (
 
 func registerContaRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("GET /avatar/{nick}", handleAvatar(app))
+	mux.HandleFunc("GET /avatar-eventos", handleAvatarEvents(app))
 	if app.Ergo == nil {
 		// O cabeçalho pede o botão em toda página: vazio = sem botão.
 		mux.HandleFunc("GET /conta/botao", func(w http.ResponseWriter, _ *http.Request) { setHTMLHeaders(w) })
@@ -336,7 +338,26 @@ func replaceAvatar(app *App, r *http.Request, account, file string) error {
 		return err
 	}
 	members.RemoveAvatar(app.Cfg.CoversDir, old)
+	app.notifyAvatar(account)
 	return nil
+}
+
+// notifyAvatar avisa os webchats abertos que o avatar da conta mudou; "" = o
+// padrão, que vale para todos que não têm um.
+func (app *App) notifyAvatar(account string) {
+	app.AvatarHub.Broadcast(sse.Event{Name: "avatar", Data: map[string]string{"nick": members.Key(account)}})
+}
+
+// handleAvatarEvents é o stream que o webchat (outro subdomínio) escuta para
+// buscar de novo um avatar trocado, sem recarregar a página.
+func handleAvatarEvents(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Vary", "Origin")
+		if origin := r.Header.Get("Origin"); chatOriginAllowed(origin, app.Cfg.IsProduction()) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+		}
+		app.AvatarHub.ServeHTTP(w, r)
+	}
 }
 
 // serveAvatarFile serve um arquivo de avatar; false se ele não existir. O ETag
@@ -363,7 +384,9 @@ func handleAvatar(app *App) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Cache-Control", "public, max-age=60")
+		// O navegador guarda a imagem, mas confere o ETag a cada uso: com um
+		// prazo, o chat aberto logo após a troca ainda mostraria a antiga.
+		w.Header().Set("Cache-Control", "no-cache")
 		file, err := app.Members.Avatar(r.Context(), nick)
 		if err != nil {
 			app.Log.Error("buscando avatar", "error", err)

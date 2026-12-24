@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/auth"
 	"github.com/somdomato/somdomato/api/internal/ergo"
+	"github.com/somdomato/somdomato/api/internal/sse"
 )
 
 // fakeErgo imita a API do Ergo com uma conta "Zeca"; active=false a suspende.
@@ -154,5 +156,36 @@ func TestContaRequiresCSRF(t *testing.T) {
 		if w.Code != http.StatusForbidden {
 			t.Errorf("%s sem CSRF = %d", path, w.Code)
 		}
+	}
+}
+
+func TestAvatarEvents(t *testing.T) {
+	app := &App{Cfg: &config.Config{Env: "production"}, AvatarHub: sse.NewHub()}
+	srv := httptest.NewServer(handleAvatarEvents(app))
+	t.Cleanup(srv.Close) // depois do fim de t.Context(), que encerra os streams
+
+	open := func(origin string) *http.Response {
+		req, _ := http.NewRequestWithContext(t.Context(), "GET", srv.URL, nil)
+		req.Header.Set("Origin", origin)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { resp.Body.Close() })
+		return resp
+	}
+	if got := open("https://exemplo.com").Header.Get("Access-Control-Allow-Origin"); got != "" {
+		t.Errorf("origem de fora liberada: %q", got)
+	}
+	chat := open("https://chat.somdomato.com")
+	if got := chat.Header.Get("Access-Control-Allow-Origin"); got != "https://chat.somdomato.com" {
+		t.Errorf("Access-Control-Allow-Origin = %q", got)
+	}
+
+	app.notifyAvatar("Zeca")
+	want := "event: avatar\ndata: {\"nick\":\"zeca\"}\n\n"
+	got := make([]byte, len(want))
+	if _, err := io.ReadFull(chat.Body, got); err != nil || string(got) != want {
+		t.Errorf("evento = %q (%v), esperado %q", got, err, want)
 	}
 }

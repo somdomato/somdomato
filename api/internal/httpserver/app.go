@@ -102,6 +102,9 @@ type App struct {
 	Ergo    *ergo.Client
 	Members *members.Store
 
+	// AvatarHub avisa os webchats das trocas de avatar (ver conta.go).
+	AvatarHub *sse.Hub
+
 	// toastCfg é o cache da configuração dos avisos (ver toast.go).
 	toastCfg atomic.Pointer[settings.Toast]
 

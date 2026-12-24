@@ -452,7 +452,8 @@ mesma senha.
   não tem uma, o avatar padrão definido em `/admin/avatares` (sem ele, um SVG com
   a inicial). Aceita JPEG, PNG, WebP, GIF e SVG; tudo
   vira JPEG, inclusive o SVG, que exige o `rsvg-convert` (`librsvg2-bin` no
-  Debian/Ubuntu, `librsvg` no Arch).
+  Debian/Ubuntu, `librsvg` no Arch). As trocas saem em `GET /avatar-eventos`
+  (SSE), que o KiwiIRC escuta para atualizar a imagem na hora.
 - **Moderação:** `/admin/avatares` (permissão `users:manage`) lista, troca e
   remove avatares, inclusive de quem só usa o chat por um cliente IRC.
 - **Papéis no painel:** `/admin/usuarios` junta quem entra com e-mail e as

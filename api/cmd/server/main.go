@@ -117,6 +117,7 @@ func main() {
 		Auth:                auth.NewStore(pool),
 		Hub:                 hub,
 		StatsHub:            sse.NewHub(),
+		AvatarHub:           sse.NewHub(),
 		Uploads:             uploadsStore,
 		GroqEval:            groqEvaluator,
 		Analytics:           analyticsStore,

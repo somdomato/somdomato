@@ -26,9 +26,9 @@ var avatarMessages = map[string]struct {
 	text  string
 	isErr bool
 }{
-	"salvo":           {"Avatar salvo. No chat, ele aparece em até um minuto.", false},
-	"removido":        {"Avatar removido. No chat, ele some em até um minuto.", false},
-	"padrao":          {"Avatar padrão salvo. No chat, ele aparece em até um minuto.", false},
+	"salvo":           {"Avatar salvo. No chat, ele aparece em instantes.", false},
+	"removido":        {"Avatar removido. No chat, ele some em instantes.", false},
+	"padrao":          {"Avatar padrão salvo. No chat, ele aparece em instantes.", false},
 	"padrao-removido": {"Avatar padrão removido. Quem não tem avatar volta a aparecer com a inicial do apelido.", false},
 	"imagem":          {"Escolha uma imagem JPEG, PNG, WebP, GIF ou SVG de até 10 MB.", true},
 	"conta":           {"Esse apelido não está registrado no chat (ou está suspenso).", true},
@@ -191,6 +191,7 @@ func replaceDefaultAvatar(app *App, r *http.Request, file string) error {
 		return err
 	}
 	members.RemoveAvatar(app.Cfg.CoversDir, old)
+	app.notifyAvatar("")
 	return nil
 }
 

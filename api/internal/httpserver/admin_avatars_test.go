@@ -20,6 +20,7 @@ import (
 	"github.com/somdomato/somdomato/api/internal/db"
 	"github.com/somdomato/somdomato/api/internal/members"
 	"github.com/somdomato/somdomato/api/internal/settings"
+	"github.com/somdomato/somdomato/api/internal/sse"
 	"github.com/somdomato/somdomato/api/models"
 )
 
@@ -50,6 +51,7 @@ func TestAdminAvatars(t *testing.T) {
 	app := &App{
 		Cfg: &config.Config{JWTSecret: "s", CoversDir: t.TempDir()}, Pool: pool, Log: slog.Default(),
 		Auth: auth.NewStore(pool), Members: store, Settings: settings.NewStore(pool), Ergo: fakeErgo(t, &active),
+		AvatarHub: sse.NewHub(),
 	}
 	mux := http.NewServeMux()
 	registerAdminAvatarsRoutes(mux, app)
