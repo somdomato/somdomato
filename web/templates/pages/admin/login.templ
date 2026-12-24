@@ -12,9 +12,12 @@ templ Login(csrfToken string, errorMsg string) {
 			<form method="POST" action="/admin/login" class="mt-4 space-y-3">
 				<input type="hidden" name="csrf_token" value={ csrfToken }/>
 				<input
-					type="email"
+					type="text"
 					name="email"
-					placeholder="E-mail"
+					placeholder="E-mail ou apelido do chat"
+					aria-label="E-mail ou apelido do chat"
+					autocapitalize="none"
+					spellcheck="false"
 					autocomplete="username"
 					required
 					class="w-full rounded-lg bg-surface-raised px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"

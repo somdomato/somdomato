@@ -29,7 +29,7 @@ func (s *Store) RecordLogin(ctx context.Context, l models.AdminLogin) error {
 		INSERT INTO admin_logs (user_id, action, ip, details)
 		SELECT u.id, $1, $2, jsonb_build_object('name', coalesce(u.name, ''), 'email', $3::text,
 			'user_agent', $4::text, 'browser', $5::text, 'os', $6::text, 'place', $7::text)
-		FROM (SELECT 1) one LEFT JOIN users u ON u.email = $3::text`,
+		FROM (SELECT 1) one LEFT JOIN users u ON u.email = $3::text OR u.account = lower($3::text)`,
 		string(l.Result), l.IP, loginText(l.Email, 254), loginText(l.UserAgent, 512), l.Browser, l.OS, l.Place)
 	if err != nil {
 		return fmt.Errorf("registrando login: %w", err)

@@ -2,8 +2,10 @@ package members
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"image"
@@ -11,9 +13,13 @@ import (
 	_ "image/gif" // registra o decoder
 	"image/jpeg"
 	_ "image/png" // idem
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"sync"
+	"time"
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // idem
@@ -28,6 +34,10 @@ const (
 	// ocupariam centenas de MB ao decodificar.
 	maxAvatarPixels = 25_000_000
 	avatarSize      = 256
+	// svgSize é o lado maior do SVG desenhado; a folga é para os que não são
+	// quadrados, dos quais só o centro é usado.
+	svgSize    = 1024
+	svgTimeout = 10 * time.Second
 )
 
 // ErrBadImage: o arquivo não é uma imagem aceita.
@@ -73,12 +83,18 @@ func encodeAvatar(data []byte) ([]byte, error) {
 	if len(data) > MaxAvatarBytes {
 		return nil, ErrBadImage
 	}
+	decodeMu.Lock()
+	defer decodeMu.Unlock()
+	if isSVG(data) {
+		var err error
+		if data, err = renderSVG(data); err != nil {
+			return nil, err
+		}
+	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxAvatarPixels/cfg.Height {
 		return nil, ErrBadImage
 	}
-	decodeMu.Lock()
-	defer decodeMu.Unlock()
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, ErrBadImage
@@ -100,6 +116,41 @@ func encodeAvatar(data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("codificando avatar: %w", err)
 	}
 	return out.Bytes(), nil
+}
+
+// isSVG diz se o primeiro elemento do arquivo é <svg>.
+func isSVG(data []byte) bool {
+	d := xml.NewDecoder(bytes.NewReader(data))
+	d.Strict = false
+	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	for {
+		tok, err := d.RawToken()
+		if err != nil {
+			return false
+		}
+		if el, ok := tok.(xml.StartElement); ok {
+			return el.Name.Local == "svg"
+		}
+	}
+}
+
+// renderSVG desenha o SVG em PNG com o rsvg-convert (pacote librsvg2-bin). O
+// SVG nunca é servido: ele pode ter scripts, que rodariam no domínio do site.
+// Lido da entrada padrão, também não consegue abrir arquivos do servidor.
+func renderSVG(data []byte) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), svgTimeout)
+	defer cancel()
+	size := strconv.Itoa(svgSize)
+	cmd := exec.CommandContext(ctx, "rsvg-convert", "--format", "png", "--width", size, "--height", size, "--keep-aspect-ratio")
+	cmd.Stdin = bytes.NewReader(data)
+	out, err := cmd.Output()
+	if errors.Is(err, exec.ErrNotFound) {
+		return nil, fmt.Errorf("convertendo SVG: %w", err)
+	}
+	if err != nil {
+		return nil, ErrBadImage // SVG inválido ou pesado demais
+	}
+	return out, nil
 }
 
 // orient aplica a tag Orientation do EXIF (fotos de celular vêm deitadas) a

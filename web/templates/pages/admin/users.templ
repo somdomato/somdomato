@@ -1,80 +1,116 @@
 package admin
 
 import (
-	"github.com/somdomato/somdomato/api/models"
 	"github.com/somdomato/somdomato/api/rbac"
 	"github.com/somdomato/somdomato/web/templates/components"
+	"net/url"
+	"strconv"
 )
 
-templ UsersList(list []models.User, csrfToken string, player *components.PlayerData) {
+// UsersPage alimenta /admin/usuarios: quem entra com e-mail e as contas do chat.
+type UsersPage struct {
+	CSRFToken string
+	Search    string
+	Nick      string // apelido já preenchido em "Adicionar do chat"
+	Items     []UserItem
+	Info      StatsPageInfo
+	Message   string
+	IsError   bool
+}
+
+// UserItem tem Account (conta do chat, com foto em Src) ou ID e Email.
+type UserItem struct {
+	ID                              int64
+	Name, Email, Account, Src, Role string
+}
+
+func (u UserItem) roleAction() string {
+	if u.Account != "" {
+		return "/admin/usuarios/chat/papel"
+	}
+	return "/admin/usuarios/" + itoa64(u.ID) + "/papel"
+}
+
+func (p UsersPage) pageURL(page int) templ.SafeURL {
+	return templ.URL("/admin/usuarios?" + url.Values{"q": {p.Search}, "page": {strconv.Itoa(page)}}.Encode())
+}
+
+templ UsersList(p UsersPage, player *components.PlayerData) {
 	@Shell("Usuários", "users", player) {
 		<h1 class="text-xl font-bold">Usuários</h1>
+		<p class="mt-1 text-sm text-neutral-400">Quem entra no painel com e-mail e as contas do chat. Com um papel acima de Ouvinte, a pessoa do chat entra no painel com o mesmo apelido e senha.</p>
+		if p.Message != "" {
+			if p.IsError {
+				<p role="alert" class="mt-3 text-sm text-red-400">{ p.Message }</p>
+			} else {
+				<p role="status" class="mt-3 text-sm text-emerald-300">{ p.Message }</p>
+			}
+		}
+		<form method="GET" action="/admin/usuarios" role="search" class="mt-4 flex gap-2 text-sm">
+			<input type="search" name="q" value={ p.Search } placeholder="Buscar nome, apelido ou e-mail" aria-label="Buscar nome, apelido ou e-mail" class="min-w-0 flex-1 rounded-lg bg-surface-raised px-3 py-2 text-base text-neutral-100 outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-500 sm:text-sm"/>
+			<button type="submit" class="rounded-lg px-4 py-2 text-neutral-200 ring-1 ring-white/10 hover:bg-white/5">Buscar</button>
+		</form>
 		<div class={ tblWrap }>
 			<table class={ tbl }>
 				<thead class={ tblHead }>
 					<tr>
 						<th class={ tblTh }>Nome</th>
-						<th class={ tblTh, "hidden md:table-cell" }>E-mail</th>
+						<th class={ tblTh, "hidden md:table-cell" }>Entra com</th>
 						<th class={ tblTh }>Papel</th>
 						<th class={ tblTh, "w-px text-right" }><span class="sr-only">Ações</span></th>
 					</tr>
 				</thead>
 				<tbody class={ tblBody }>
-					if len(list) == 0 {
+					if len(p.Items) == 0 {
 						<tr>
-							<td colspan="4" class={ tblEmpty }>Nenhum admin cadastrado.</td>
+							<td colspan="4" class={ tblEmpty }>Nenhum usuário encontrado.</td>
 						</tr>
 					}
-					for _, u := range list {
-						<tr id={ "user-row-" + itoa64(u.ID) } class={ tblRow }>
-							<td class={ tblMainTd }>
-								<p class={ tblTitle } title={ u.Name }>{ u.Name }</p>
-								<p class={ tblSub, "md:hidden" }><span class="truncate">{ u.Email }</span></p>
-							</td>
-							<td class={ tblTd, "hidden text-neutral-300 md:table-cell" } title={ u.Email }><div class="max-w-[16rem] truncate">{ u.Email }</div></td>
-							<td class={ tblTd }>
-								<form hx-post={ "/admin/usuarios/" + itoa64(u.ID) + "/papel" } hx-swap="none" class="flex items-center gap-0.5">
-									<input type="hidden" name="csrf_token" value={ csrfToken }/>
-									<span class="relative inline-block">
-										<select name="role" aria-label={ "Papel de " + u.Name } class="appearance-none rounded-md bg-white/5 py-1 pl-2 pr-8 text-xs text-neutral-200 ring-1 ring-inset ring-white/10">
-											for _, r := range rbac.AllRoles {
-												if string(r) == u.Role {
-													<option value={ string(r) } selected>{ rbac.RoleLabels[r] }</option>
-												} else {
-													<option value={ string(r) }>{ rbac.RoleLabels[r] }</option>
-												}
-											}
-										</select>
-										@components.SelectArrow()
-									</span>
-									<button type="submit" title="Salvar papel" aria-label={ "Salvar papel de " + u.Name } class={ actionBtn, "text-brand-300 hover:bg-brand-500/15 hover:text-brand-200" }>
-										@checkIcon()
-									</button>
-								</form>
-							</td>
-							<td class={ tblTd }>
-								<div class="flex items-center justify-end">
-									<form
-										hx-post={ "/admin/usuarios/" + itoa64(u.ID) + "/remover" }
-										hx-target={ "#user-row-" + itoa64(u.ID) }
-										hx-swap="outerHTML"
-										hx-confirm={ "Remover o admin \"" + u.Name + "\" (" + u.Email + ")?" }
-									>
-										<input type="hidden" name="csrf_token" value={ csrfToken }/>
-										<button type="submit" title="Excluir" aria-label={ "Excluir " + u.Name } class={ actionBtn, "text-red-400/80 hover:bg-red-500/15 hover:text-red-300" }>
-											@trashIcon()
-										</button>
-									</form>
-								</div>
-							</td>
-						</tr>
+					for _, u := range p.Items {
+						@userRow(u, p.CSRFToken)
 					}
 				</tbody>
 			</table>
 		</div>
-		<h2 class="mt-8 text-lg font-bold">Adicionar admin</h2>
+		if p.Info.TotalPages() > 1 {
+			<nav class={ pagerWrap } aria-label="Paginação">
+				if p.Info.Page > 1 {
+					<a href={ p.pageURL(p.Info.Page - 1) } class={ pagerBtn }>Anterior</a>
+				} else {
+					<span class={ pagerOff }>Anterior</span>
+				}
+				<span class={ pagerInfo }>Página { strconv.Itoa(p.Info.Page) } de { strconv.Itoa(p.Info.TotalPages()) }</span>
+				if p.Info.Page < p.Info.TotalPages() {
+					<a href={ p.pageURL(p.Info.Page + 1) } class={ pagerBtn }>Próxima</a>
+				} else {
+					<span class={ pagerOff }>Próxima</span>
+				}
+			</nav>
+		}
+		<h2 class="mt-8 text-lg font-bold">Adicionar do chat</h2>
+		<p class="mt-1 max-w-md text-sm text-neutral-400">Quem já entrou no site aparece na lista sozinho. Use aqui para quem só usa o chat por um programa de IRC.</p>
+		<form method="POST" action="/admin/usuarios/chat" class="mt-3 max-w-md space-y-3">
+			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
+			<label class="block text-sm">
+				Apelido no chat
+				<input type="text" name="nick" value={ p.Nick } required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
+			</label>
+			<label class="block text-sm">
+				Papel
+				<span class="relative mt-1 block">
+					<select name="role" class="w-full appearance-none rounded-lg bg-surface-raised px-3 py-2">
+						for _, r := range rbac.AllRoles {
+							<option value={ string(r) }>{ rbac.RoleLabels[r] }</option>
+						}
+					</select>
+					@components.SelectArrow()
+				</span>
+			</label>
+			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Adicionar</button>
+		</form>
+		<h2 class="mt-8 text-lg font-bold">Adicionar admin com e-mail</h2>
 		<form method="POST" action="/admin/usuarios" hx-boost="true" class="mt-3 max-w-md space-y-3">
-			<input type="hidden" name="csrf_token" value={ csrfToken }/>
+			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
 			<label class="block text-sm">
 				Nome
 				<input type="text" name="name" required class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
@@ -102,5 +138,73 @@ templ UsersList(list []models.User, csrfToken string, player *components.PlayerD
 			</label>
 			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Criar admin</button>
 		</form>
+	}
+}
+
+templ userRow(u UserItem, csrfToken string) {
+	<tr id={ "user-row-" + itoa64(u.ID) + u.Account } class={ tblRow }>
+		<td class={ tblMainTd }>
+			<div class="flex items-center gap-3">
+				if u.Account != "" {
+					<a href={ templ.URL("/admin/avatares?" + url.Values{"apelido": {u.Name}}.Encode()) } title="Trocar avatar" aria-label={ "Trocar avatar de " + u.Name } class="shrink-0">
+						<img src={ u.Src } alt="" width="32" height="32" loading="lazy" class="h-8 w-8 rounded-full object-cover ring-1 ring-white/10"/>
+					</a>
+				} else {
+					<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/5 text-xs text-neutral-400 ring-1 ring-white/10" aria-hidden="true">{ "@" }</span>
+				}
+				<div class="min-w-0">
+					<p class={ tblTitle } title={ u.Name }>{ u.Name }</p>
+					<p class={ tblSub, "md:hidden" }><span class="truncate">@userLogin(u)</span></p>
+				</div>
+			</div>
+		</td>
+		<td class={ tblTd, "hidden text-neutral-300 md:table-cell" } title={ u.Email }><div class="max-w-[16rem] truncate">@userLogin(u)</div></td>
+		<td class={ tblTd }>
+			<form hx-post={ u.roleAction() } hx-swap="none" data-role-form class="flex items-center gap-0.5">
+				<input type="hidden" name="csrf_token" value={ csrfToken }/>
+				if u.Account != "" {
+					<input type="hidden" name="nick" value={ u.Name }/>
+				}
+				<span class="relative inline-block">
+					<select name="role" aria-label={ "Papel de " + u.Name } class="appearance-none rounded-md bg-white/5 py-1 pl-2 pr-8 text-xs text-neutral-200 ring-1 ring-inset ring-white/10">
+						for _, r := range rbac.AllRoles {
+							<option value={ string(r) } selected?={ string(r) == u.Role }>{ rbac.RoleLabels[r] }</option>
+						}
+					</select>
+					@components.SelectArrow()
+				</span>
+				<button type="submit" title="Salvar papel" aria-label={ "Salvar papel de " + u.Name } class={ actionBtn, "text-brand-300 hover:bg-brand-500/15 hover:text-brand-200" }>
+					@checkIcon()
+				</button>
+			</form>
+		</td>
+		<td class={ tblTd }>
+			<div class="flex items-center justify-end">
+				// Conta do chat não se exclui por aqui: basta voltar para Ouvinte.
+				if u.Account == "" {
+					<form
+						hx-post={ "/admin/usuarios/" + itoa64(u.ID) + "/remover" }
+						hx-target={ "#user-row-" + itoa64(u.ID) }
+						hx-swap="outerHTML"
+						hx-confirm={ "Remover o admin \"" + u.Name + "\" (" + u.Email + ")?" }
+					>
+						<input type="hidden" name="csrf_token" value={ csrfToken }/>
+						<button type="submit" title="Excluir" aria-label={ "Excluir " + u.Name } class={ actionBtn, "text-red-400/80 hover:bg-red-500/15 hover:text-red-300" }>
+							@trashIcon()
+						</button>
+					</form>
+				} else {
+					<span class={ actionSlot }></span>
+				}
+			</div>
+		</td>
+	</tr>
+}
+
+templ userLogin(u UserItem) {
+	if u.Account != "" {
+		Conta do chat
+	} else {
+		{ u.Email }
 	}
 }

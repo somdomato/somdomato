@@ -166,9 +166,11 @@
       ansible.builtin.apt:
         # webp: fornece o binário cwebp, usado por api/internal/artistcover
         # pra converter capas de artista pra webp antes de salvar em disco.
+        # librsvg2-bin: fornece o rsvg-convert, usado por api/internal/members
+        # pra converter avatares SVG em imagem comum.
         # ffmpeg: usado por api/internal/audiofile pra converter os downloads
         # de /enviar (MP3 do Deezer) para Ogg Vorbis (AUDIO_FORMAT=ogg).
-        name: [curl, ca-certificates, gnupg, git, rsync, jq, openssl, acl, ufw, webp, ffmpeg]
+        name: [curl, ca-certificates, gnupg, git, rsync, jq, openssl, acl, ufw, webp, ffmpeg, librsvg2-bin]
         state: present
       tags: [base]
 

@@ -28,7 +28,7 @@ var avatarMessages = map[string]struct {
 }{
 	"salvo":    {"Avatar salvo. No chat, ele aparece em até um minuto.", false},
 	"removido": {"Avatar removido. No chat, ele some em até um minuto.", false},
-	"imagem":   {"Escolha uma imagem JPEG, PNG, WebP ou GIF de até 10 MB.", true},
+	"imagem":   {"Escolha uma imagem JPEG, PNG, WebP, GIF ou SVG de até 10 MB.", true},
 	"conta":    {"Esse apelido não está registrado no chat (ou está suspenso).", true},
 	"chat":     {"O chat não respondeu, então não deu para conferir o apelido. Tente de novo em instantes.", true},
 	"erro":     {"Não foi possível salvar. Tente de novo.", true},
@@ -47,7 +47,7 @@ func handleAdminAvatars(app *App) http.HandlerFunc {
 		d := admintpl.AvatarsPage{
 			CSRFToken: ensureCSRFCookie(w, r),
 			Nick:      q.Get("apelido"),
-			Search:    strings.ToValidUTF8(strings.ReplaceAll(strings.TrimSpace(q.Get("q")), "\x00", ""), ""),
+			Search:    cleanSearch(q.Get("q")),
 		}
 		if m, ok := avatarMessages[q.Get("msg")]; ok {
 			d.Message, d.IsError = m.text, m.isErr
@@ -72,10 +72,19 @@ func handleAdminAvatars(app *App) http.HandlerFunc {
 // formNick lê o apelido do formulário; "" se não puder ser um nome de conta.
 func formNick(r *http.Request) string {
 	nick := strings.TrimSpace(r.PostFormValue("nick"))
-	if len(nick) > 64 || !utf8.ValidString(nick) || strings.ContainsRune(nick, 0) {
+	if !validAccountName(nick) {
 		return ""
 	}
 	return nick
+}
+
+func validAccountName(name string) bool {
+	return name != "" && len(name) <= 64 && utf8.ValidString(name) && !strings.ContainsRune(name, 0)
+}
+
+// cleanSearch tira de uma busca o que o Postgres recusa.
+func cleanSearch(q string) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(strings.TrimSpace(q), "\x00", ""), "")
 }
 
 func handleAdminAvatarSave(app *App) http.HandlerFunc {
@@ -103,18 +112,9 @@ func handleAdminAvatarSave(app *App) http.HandlerFunc {
 			done("imagem")
 			return
 		}
-		if app.Ergo == nil {
-			done("chat")
-			return
-		}
-		account, err := app.Ergo.Lookup(r.Context(), nick)
-		if err != nil {
-			app.Log.Error("conferindo apelido do avatar", "error", err)
-			done("chat")
-			return
-		}
-		if account == "" {
-			done("conta")
+		account, code := lookupAccount(r.Context(), app, nick)
+		if code != "" {
+			done(code)
 			return
 		}
 		file, err := members.SaveAvatar(app.Cfg.CoversDir, data)

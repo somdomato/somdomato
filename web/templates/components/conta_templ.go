@@ -461,7 +461,7 @@ func contaProfile(d ContaPanelData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\"> <label class=\"block text-sm text-neutral-300\">Trocar avatar (até 10 MB) <input type=\"file\" name=\"avatar\" accept=\"image/jpeg,image/png,image/webp,image/gif\" required class=\"mt-2 block w-full text-sm text-neutral-400 file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-white/10 file:px-4 file:py-2 file:text-sm file:font-medium file:text-neutral-100 hover:file:bg-white/15\"></label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\"> <label class=\"block text-sm text-neutral-300\">Trocar avatar (até 10 MB) <input type=\"file\" name=\"avatar\" accept=\"image/jpeg,image/png,image/webp,image/gif,image/svg+xml\" required class=\"mt-2 block w-full text-sm text-neutral-400 file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-white/10 file:px-4 file:py-2 file:text-sm file:font-medium file:text-neutral-100 hover:file:bg-white/15\"></label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

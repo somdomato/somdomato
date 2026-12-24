@@ -79,6 +79,8 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 
 	mux.HandleFunc("GET /admin/usuarios", requirePermission(app, rbac.PermUsersManage, handleAdminUsersList(app)))
 	mux.HandleFunc("POST /admin/usuarios", requirePermission(app, rbac.PermUsersManage, requireCSRF(handleAdminUserCreate(app))))
+	mux.HandleFunc("POST /admin/usuarios/chat", requirePermission(app, rbac.PermUsersManage, requireCSRF(handleAdminChatUserAdd(app))))
+	mux.HandleFunc("POST /admin/usuarios/chat/papel", requirePermission(app, rbac.PermUsersManage, requireCSRF(handleAdminChatUserRole(app))))
 	mux.HandleFunc("POST /admin/usuarios/{id}/papel", requirePermission(app, rbac.PermUsersManage, requireCSRF(handleAdminUserRoleUpdate(app))))
 	mux.HandleFunc("POST /admin/usuarios/{id}/remover", requirePermission(app, rbac.PermUsersManage, requireCSRF(handleAdminUserDelete(app))))
 
@@ -108,7 +110,8 @@ func handleAdminLoginForm(app *App) http.HandlerFunc {
 
 func handleAdminLoginSubmit(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		email := r.FormValue("email")
+		// E-mail ou apelido do chat (ver authenticateAdmin).
+		email := strings.TrimSpace(r.FormValue("email"))
 		password := r.FormValue("password")
 
 		// realIP, e não clientIP: o X-Forwarded-For pode ser forjado.
@@ -119,16 +122,18 @@ func handleAdminLoginSubmit(app *App) http.HandlerFunc {
 			return
 		}
 
-		user, err := app.Auth.Authenticate(r.Context(), email, password)
+		user, err := authenticateAdmin(app, r, email, password)
 		if err != nil {
+			status, msg := http.StatusUnauthorized, "Usuário ou senha inválidos."
 			if errors.Is(err, auth.ErrInvalidCredentials) {
 				recordLogin(app, r, email, models.LoginFailed)
 			} else {
 				app.Log.Error("autenticando", "error", err)
+				status, msg = http.StatusBadGateway, "Não foi possível conferir a senha agora. Tente de novo em instantes."
 			}
 			token := ensureCSRFCookie(w, r)
-			w.WriteHeader(http.StatusUnauthorized)
-			render(w, admintpl.Login(token, "E-mail ou senha inválidos."))
+			w.WriteHeader(status)
+			render(w, admintpl.Login(token, msg))
 			return
 		}
 		if !rbac.IsAdminRole(user.Role) {
@@ -1155,26 +1160,6 @@ func respondUploadAction(app *App, w http.ResponseWriter, r *http.Request, id in
 }
 
 // --- Usuários ------------------------------------------------------------
-
-func handleAdminUsersList(app *App) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx := r.Context()
-		rows, err := app.Pool.Query(ctx, `SELECT id, name, email, password_hash, role, created_at FROM users ORDER BY name`)
-		var list []models.User
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var u models.User
-				if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.CreatedAt); err == nil {
-					list = append(list, u)
-				}
-			}
-		}
-		token := ensureCSRFCookie(w, r)
-		player := buildPlayerData(ctx, app, config.DefaultGenre)
-		render(w, admintpl.UsersList(list, token, &player))
-	}
-}
 
 func handleAdminUserRoleUpdate(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

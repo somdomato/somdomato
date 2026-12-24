@@ -1,0 +1,4 @@
+DELETE FROM users WHERE account IS NOT NULL;
+ALTER TABLE users DROP CONSTRAINT users_login_check;
+ALTER TABLE users DROP COLUMN account;
+ALTER TABLE users ALTER COLUMN email SET NOT NULL;

@@ -283,6 +283,19 @@
 		}
 	});
 
+	// Papel em /admin/usuarios: a resposta não troca nada na página.
+	document.body.addEventListener("htmx:afterRequest", (evt) => {
+		if (!evt.detail.elt?.matches?.("[data-role-form]")) {
+			return;
+		}
+		if (evt.detail.successful) {
+			toast("Papel atualizado.", "info");
+			return;
+		}
+		const text = (evt.detail.xhr?.responseText || "").trim();
+		toast(text && text.length <= 160 && !text.startsWith("<") ? text : "Não foi possível salvar o papel.");
+	});
+
 	// Formulários de arquivo (envios, vinhetas, banners): numa resposta de erro
 	// o htmx não troca nada na página, e a falha passaria em silêncio. O 413
 	// costuma vir do Nginx (client_max_body_size), antes de chegar à API.

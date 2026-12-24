@@ -73,12 +73,15 @@ func setMemberCookie(w http.ResponseWriter, app *App, value string, maxAge int) 
 	})
 }
 
-func startMemberSession(w http.ResponseWriter, app *App, account string) error {
+func startMemberSession(w http.ResponseWriter, r *http.Request, app *App, account string) error {
 	token, err := auth.IssueMemberToken(app.Cfg.JWTSecret, account)
 	if err != nil {
 		return err
 	}
 	setMemberCookie(w, app, token, int(auth.MemberTTL.Seconds()))
+	if err := app.Members.Touch(r.Context(), account); err != nil {
+		app.Log.Error("registrando conta", "error", err)
+	}
 	return nil
 }
 
@@ -150,7 +153,7 @@ func handleContaButton(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		account, renew := memberFromRequest(app, r)
 		if renew {
-			if err := startMemberSession(w, app, account); err != nil {
+			if err := startMemberSession(w, r, app, account); err != nil {
 				app.Log.Error("renovando sessão da conta", "error", err)
 			}
 		}
@@ -244,7 +247,7 @@ func validateRegistration(nick, password, confirm string) string {
 }
 
 func finishLogin(w http.ResponseWriter, r *http.Request, app *App, account string, created bool) {
-	if err := startMemberSession(w, app, account); err != nil {
+	if err := startMemberSession(w, r, app, account); err != nil {
 		app.Log.Error("iniciando sessão da conta", "error", err)
 		http.Error(w, "erro interno", http.StatusInternalServerError)
 		return
@@ -294,7 +297,7 @@ func handleContaAvatar(app *App) http.HandlerFunc {
 		}
 		file, err := members.SaveAvatar(app.Cfg.CoversDir, data)
 		if errors.Is(err, members.ErrBadImage) {
-			fail("Use uma imagem JPEG, PNG, WebP ou GIF de até 10 MB.")
+			fail("Use uma imagem JPEG, PNG, WebP, GIF ou SVG de até 10 MB.")
 			return
 		}
 		if err == nil {

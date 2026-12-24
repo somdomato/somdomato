@@ -3,10 +3,15 @@ package members
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -44,7 +49,7 @@ func TestEncodeAvatar(t *testing.T) {
 	}
 
 	for name, data := range map[string][]byte{
-		"vazio": nil, "svg": []byte("<svg onload=alert(1)>"),
+		"vazio": nil, "svg quebrado": []byte("<svg onload=alert(1)>"), "html": []byte("<html><svg/></html>"),
 		"grande demais": pngBytes(t, image.NewGray(image.Rect(0, 0, 6000, 6000))),
 	} {
 		if _, err := encodeAvatar(data); !errors.Is(err, ErrBadImage) {
@@ -64,5 +69,59 @@ func TestOrient(t *testing.T) {
 		if got := orient(src, o).RGBAAt(want.X, want.Y); got.R != 255 {
 			t.Errorf("orientação %d: marca não está em %v", o, want)
 		}
+	}
+}
+
+func TestEncodeAvatarSVG(t *testing.T) {
+	if _, err := exec.LookPath("rsvg-convert"); err != nil {
+		t.Skip("rsvg-convert não instalado")
+	}
+	secret := filepath.Join(t.TempDir(), "segredo.png")
+	white := image.NewGray(image.Rect(0, 0, 10, 10))
+	for i := range white.Pix {
+		white.Pix[i] = 255
+	}
+	if err := os.WriteFile(secret, pngBytes(t, white), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	center := func(svg string) (r, g, b uint32) {
+		t.Helper()
+		out, err := encodeAvatar([]byte(svg))
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := jpeg.Decode(bytes.NewReader(out))
+		if err != nil || img.Bounds().Dx() != avatarSize {
+			t.Fatalf("a saída precisa ser JPEG: %v", err)
+		}
+		r, g, b, _ = img.At(avatarSize/2, avatarSize/2).RGBA()
+		return r >> 8, g >> 8, b >> 8
+	}
+	const open = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 30 10">`
+
+	r, g, b := center(`<?xml version="1.0" encoding="ISO-8859-1"?><!-- x --><!DOCTYPE svg>` + open +
+		`<script>alert(1)</script><rect width="30" height="10" fill="blue"/><rect x="10" width="10" height="10" fill="red"/></svg>`)
+	if r < 230 || g > 30 || b > 30 {
+		t.Errorf("centro = %d %d %d, esperado vermelho", r, g, b)
+	}
+	// Arquivos do servidor não podem aparecer no avatar.
+	if r, _, _ := center(open + `<image width="30" height="10" preserveAspectRatio="none" xlink:href="file://` + secret + `"/></svg>`); r > 60 {
+		t.Error("o SVG leu um arquivo do servidor")
+	}
+}
+
+// Entidades que se expandem sem fim não podem travar o servidor.
+func TestEncodeAvatarSVGBomb(t *testing.T) {
+	if _, err := exec.LookPath("rsvg-convert"); err != nil {
+		t.Skip("rsvg-convert não instalado")
+	}
+	var s strings.Builder
+	s.WriteString(`<!DOCTYPE svg [<!ENTITY a0 "<g/>">`)
+	for i := 1; i < 12; i++ {
+		fmt.Fprintf(&s, `<!ENTITY a%d "%s">`, i, strings.Repeat(fmt.Sprintf("&a%d;", i-1), 10))
+	}
+	s.WriteString(`]><svg xmlns="http://www.w3.org/2000/svg" width="9" height="9">&a11;</svg>`)
+	if _, err := encodeAvatar([]byte(s.String())); !errors.Is(err, ErrBadImage) {
+		t.Errorf("err = %v", err)
 	}
 }

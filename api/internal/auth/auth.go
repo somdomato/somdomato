@@ -142,8 +142,8 @@ func (s *Store) Authenticate(ctx context.Context, email, password string) (*mode
 func (s *Store) GetUserByID(ctx context.Context, id int64) (*models.User, error) {
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, name, email, password_hash, role, created_at FROM users WHERE id = $1`, id).
-		Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.CreatedAt)
+		SELECT id, name, coalesce(email, ''), coalesce(account, ''), password_hash, role, created_at FROM users WHERE id = $1`, id).
+		Scan(&u.ID, &u.Name, &u.Email, &u.Account, &u.PasswordHash, &u.Role, &u.CreatedAt)
 	if err == pgx.ErrNoRows {
 		return nil, nil
 	}

@@ -423,9 +423,20 @@ mesma senha.
   entram na conta com um token de 5 minutos. The Lounge não aceita esse token:
   nele, a pessoa entra com o apelido e a senha.
 - **Avatar:** `GET /avatar/{apelido}` devolve a imagem (256x256) ou, para quem
-  não tem uma, um SVG com a inicial.
+  não tem uma, um SVG com a inicial. Aceita JPEG, PNG, WebP, GIF e SVG; tudo
+  vira JPEG, inclusive o SVG, que exige o `rsvg-convert` (`librsvg2-bin` no
+  Debian/Ubuntu, `librsvg` no Arch).
 - **Moderação:** `/admin/avatares` (permissão `users:manage`) lista, troca e
   remove avatares, inclusive de quem só usa o chat por um cliente IRC.
+- **Papéis no painel:** `/admin/usuarios` junta quem entra com e-mail e as
+  contas do chat (as que já entraram no site; as outras se adicionam pelo
+  apelido, pois a API do Ergo não lista contas). Com papel acima de Ouvinte, a
+  pessoa entra em `/admin/login` com o apelido e a senha do chat; a linha dela em
+  `users` tem `account` no lugar de e-mail. Quem consegue trocar a senha dessa
+  conta no chat (operadores) também consegue entrar no painel. Trocar a senha ou
+  suspender no chat não encerra uma sessão aberta do painel: volte a pessoa para
+  Ouvinte, que vale na hora. Faça isso também antes de apagar a conta com
+  `/msg NickServ ERASE`, que libera o apelido para outra pessoa.
 - **Sessão:** cookie de 30 dias, renovado com o uso. Trocar a senha no chat não
   encerra as sessões do site; suspender a conta (`/msg NickServ SUSPEND ADD <conta>`)
   encerra a sessão na próxima vez que o chat abrir.

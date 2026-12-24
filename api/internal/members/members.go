@@ -29,6 +29,15 @@ func (s *Store) Avatar(ctx context.Context, name string) (string, error) {
 	return file, nil
 }
 
+// Touch registra a conta, para ela constar em /admin/usuarios.
+func (s *Store) Touch(ctx context.Context, name string) error {
+	if _, err := s.pool.Exec(ctx, `INSERT INTO members (account, name) VALUES ($1, $2)
+		ON CONFLICT (account) DO NOTHING`, Key(name), name); err != nil {
+		return fmt.Errorf("registrando conta: %w", err)
+	}
+	return nil
+}
+
 // SetAvatar troca o avatar ("" remove) e devolve o arquivo anterior.
 func (s *Store) SetAvatar(ctx context.Context, name, file string) (old string, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
