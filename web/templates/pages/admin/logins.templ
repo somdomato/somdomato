@@ -1,0 +1,98 @@
+package admin
+
+import (
+	"github.com/somdomato/somdomato/api/models"
+	"github.com/somdomato/somdomato/web/templates/components"
+	"strconv"
+)
+
+func loginDevice(l models.AdminLogin) string {
+	switch {
+	case l.Browser != "" && l.OS != "":
+		return l.Browser + " · " + l.OS
+	case l.Browser != "":
+		return l.Browser
+	}
+	return orDash(l.OS)
+}
+
+func loginWho(l models.AdminLogin) string {
+	if l.Name != "" {
+		return l.Name
+	}
+	return "Desconhecido"
+}
+
+templ loginBadge(r models.LoginResult) {
+	switch r {
+		case models.LoginOK:
+			<span class={ tblBadge, "bg-emerald-500/10 text-emerald-300 ring-emerald-500/20" }>Entrou</span>
+		case models.LoginDenied:
+			<span class={ tblBadge, "bg-amber-500/10 text-amber-300 ring-amber-500/20" } title="Senha correta, mas o papel não dá acesso ao painel">Sem acesso</span>
+		default:
+			<span class={ tblBadge, "bg-red-500/10 text-red-300 ring-red-500/20" } title="E-mail ou senha inválidos">Falhou</span>
+	}
+}
+
+templ Logins(list []models.AdminLogin, info StatsPageInfo, errMsg string, player *components.PlayerData) {
+	@Shell("Logins", "logins", player) {
+		<h1 class="text-xl font-bold">Logins</h1>
+		<p class="mt-1 text-sm text-neutral-400">Tentativas de entrar no painel nos últimos 180 dias.</p>
+		if errMsg != "" {
+			<p class="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{ errMsg }</p>
+		}
+		<div class={ tblWrap }>
+			<table class={ tbl }>
+				<thead class={ tblHead }>
+					<tr>
+						<th class={ tblTh }>Usuário</th>
+						<th class={ tblTh }>Resultado</th>
+						<th class={ tblTh }>Quando</th>
+						<th class={ tblTh, "hidden md:table-cell" }>IP</th>
+						<th class={ tblTh, "hidden md:table-cell" }>Aparelho</th>
+					</tr>
+				</thead>
+				<tbody class={ tblBody }>
+					if len(list) == 0 && errMsg == "" {
+						<tr><td colspan="5" class={ tblEmpty }>Nenhum login registrado ainda.</td></tr>
+					}
+					for _, l := range list {
+						<tr class={ tblRow }>
+							<td class={ tblMainTd }>
+								<p class={ tblTitle }>{ loginWho(l) }</p>
+								<p class={ tblSub } title={ l.Email }><span class="truncate">{ l.Email }</span></p>
+								<p class={ tblSub, "md:hidden" }><span class="truncate">{ l.IP } · { loginDevice(l) }</span></p>
+							</td>
+							<td class={ tblTd }>
+								@loginBadge(l.Result)
+							</td>
+							<td class={ tblTd, "text-xs text-neutral-300" }>{ l.At.In(models.StatsLocation).Format("02/01/2006 15:04") }</td>
+							<td class={ tblTd, "hidden text-xs text-neutral-300 md:table-cell" }>
+								<p>{ l.IP }</p>
+								if l.Place != "" {
+									<p class="text-neutral-500">{ l.Place }</p>
+								}
+							</td>
+							<td class={ tblTd, "hidden text-xs text-neutral-300 md:table-cell" } title={ l.UserAgent }>{ loginDevice(l) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		if info.TotalPages() > 1 {
+			<nav class={ pagerWrap } aria-label="Paginação">
+				if info.Page > 1 {
+					<a href={ templ.URL("/admin/logins?page=" + strconv.Itoa(info.Page-1)) } class={ pagerBtn }>Anterior</a>
+				} else {
+					<span class={ pagerOff }>Anterior</span>
+				}
+				<span class={ pagerInfo }>Página { strconv.Itoa(info.Page) } de { strconv.Itoa(info.TotalPages()) }</span>
+				if info.Page < info.TotalPages() {
+					<a href={ templ.URL("/admin/logins?page=" + strconv.Itoa(info.Page+1)) } class={ pagerBtn }>Próxima</a>
+				} else {
+					<span class={ pagerOff }>Próxima</span>
+				}
+			</nav>
+		}
+	}
+}

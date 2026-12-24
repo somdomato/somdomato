@@ -5,6 +5,9 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -17,7 +20,14 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-const SessionTTL = 8 * time.Hour
+const (
+	// SessionTTL vale para o login sem "Manter conectado".
+	SessionTTL = 8 * time.Hour
+	// RememberTTL vale para o login com "Manter conectado"; é renovado com o
+	// uso (ver NeedsRenewal), então só expira após 30 dias sem abrir o painel.
+	RememberTTL = 30 * 24 * time.Hour
+	renewAfter  = 24 * time.Hour
+)
 
 var ErrInvalidCredentials = errors.New("credenciais inválidas")
 
@@ -40,17 +50,48 @@ func VerifyPassword(hash, plain string) bool {
 type Claims struct {
 	UserID int64  `json:"uid"`
 	Role   string `json:"role"`
+	// Remember indica o login com "Manter conectado".
+	Remember bool `json:"rem,omitempty"`
+	// PasswordTag amarra o token à senha vigente: trocá-la encerra as sessões.
+	PasswordTag string `json:"pwt"`
 	jwt.RegisteredClaims
 }
 
-func IssueToken(secret string, userID int64, role string) (string, error) {
+// TTL devolve a validade de uma sessão com ou sem "Manter conectado".
+func TTL(remember bool) time.Duration {
+	if remember {
+		return RememberTTL
+	}
+	return SessionTTL
+}
+
+func passwordTag(secret, passwordHash string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte("session-password:" + passwordHash))
+	return hex.EncodeToString(mac.Sum(nil)[:16])
+}
+
+// ValidFor confere se o token pertence ao usuário e à senha atual dele.
+func (c *Claims) ValidFor(secret string, u *models.User) bool {
+	return u != nil && u.ID == c.UserID &&
+		hmac.Equal([]byte(c.PasswordTag), []byte(passwordTag(secret, u.PasswordHash)))
+}
+
+// NeedsRenewal limita a renovação das sessões longas a uma por dia.
+func (c *Claims) NeedsRenewal(now time.Time) bool {
+	return c.Remember && c.IssuedAt != nil && now.Sub(c.IssuedAt.Time) > renewAfter
+}
+
+func IssueToken(secret string, u *models.User, remember bool) (string, error) {
 	now := time.Now()
 	claims := Claims{
-		UserID: userID,
-		Role:   role,
+		UserID:      u.ID,
+		Role:        u.Role,
+		Remember:    remember,
+		PasswordTag: passwordTag(secret, u.PasswordHash),
 		RegisteredClaims: jwt.RegisteredClaims{
 			IssuedAt:  jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(now.Add(SessionTTL)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(TTL(remember))),
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

@@ -33,5 +33,10 @@ export ICECAST_ADMIN_PASSWORD="hackme-dev-only"
 # reais da Cloudflare pelos do banco local.
 export CLOUDFLARE_WAF_TOKEN=""
 export BANS_FILE=""
+# Contas: sempre o Ergo de dev (podman/compose.yml do repositório chat), nunca
+# o de produção que estiver no .env.
+export ERGO_API_URL="http://localhost:8089"
+export ERGO_API_TOKEN="dev-only-site-api-token"
+export CHAT_JWT_SECRET="dev-only-site-jwt-secret"
 export GEOIP_DB_PATH="${GEOIP_DB_PATH:-tmp/GeoLite2-City.mmdb}"
 export STREAM_BASE_URL="${STREAM_BASE_URL:-http://localhost:8000}"

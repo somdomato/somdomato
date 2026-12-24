@@ -75,7 +75,7 @@ func (s *Store) SaveUpload(ctx context.Context, coversDir, cwebpPath, originalNa
 	// Foto de celular com EXIF de rotação: o navegador gira a imagem ao
 	// exibir, então as dimensões reais são as trocadas — e o cwebp
 	// descartaria a tag, então ela fica no formato original.
-	rotated := ext == ".jpg" && jpegOrientation(data) >= 5
+	rotated := ext == ".jpg" && JPEGOrientation(data) >= 5
 	if rotated {
 		w, h = h, w
 	}
@@ -207,9 +207,9 @@ func toWebP(cwebpPath string, data []byte, width int) ([]byte, error) {
 	return os.ReadFile(dst)
 }
 
-// jpegOrientation devolve a tag EXIF Orientation (1–8) de um JPEG, ou 0
+// JPEGOrientation devolve a tag EXIF Orientation (1–8) de um JPEG, ou 0
 // quando não há. 5–8 indicam rotação de 90°/270°.
-func jpegOrientation(d []byte) int {
+func JPEGOrientation(d []byte) int {
 	if len(d) < 4 || d[0] != 0xFF || d[1] != 0xD8 {
 		return 0
 	}

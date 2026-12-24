@@ -74,6 +74,7 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 	registerAdminJingleRoutes(mux, app)
 	registerAdminHomeRoutes(mux, app)
 	registerAdminToastRoutes(mux, app)
+	registerAdminLoginsRoutes(mux, app)
 
 	mux.HandleFunc("GET /admin/usuarios", requirePermission(app, rbac.PermUsersManage, handleAdminUsersList(app)))
 	mux.HandleFunc("POST /admin/usuarios", requirePermission(app, rbac.PermUsersManage, requireCSRF(handleAdminUserCreate(app))))
@@ -95,6 +96,10 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 
 func handleAdminLoginForm(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if claimsFromRequest(app, r) != nil {
+			http.Redirect(w, r, "/admin", http.StatusSeeOther)
+			return
+		}
 		token := ensureCSRFCookie(w, r)
 		render(w, admintpl.Login(token, ""))
 	}
@@ -105,26 +110,40 @@ func handleAdminLoginSubmit(app *App) http.HandlerFunc {
 		email := r.FormValue("email")
 		password := r.FormValue("password")
 
+		// realIP, e não clientIP: o X-Forwarded-For pode ser forjado.
+		if !loginLimiter.Allow(realIP(r).String()) {
+			token := ensureCSRFCookie(w, r)
+			w.WriteHeader(http.StatusTooManyRequests)
+			render(w, admintpl.Login(token, "Muitas tentativas. Tente de novo em alguns minutos."))
+			return
+		}
+
 		user, err := app.Auth.Authenticate(r.Context(), email, password)
 		if err != nil {
+			if errors.Is(err, auth.ErrInvalidCredentials) {
+				recordLogin(app, r, email, models.LoginFailed)
+			} else {
+				app.Log.Error("autenticando", "error", err)
+			}
 			token := ensureCSRFCookie(w, r)
 			w.WriteHeader(http.StatusUnauthorized)
 			render(w, admintpl.Login(token, "E-mail ou senha inválidos."))
 			return
 		}
 		if !rbac.IsAdminRole(user.Role) {
+			recordLogin(app, r, email, models.LoginDenied)
 			token := ensureCSRFCookie(w, r)
 			w.WriteHeader(http.StatusForbidden)
 			render(w, admintpl.Login(token, "Este usuário não tem acesso ao painel."))
 			return
 		}
 
-		jwtToken, err := auth.IssueToken(app.Cfg.JWTSecret, user.ID, user.Role)
-		if err != nil {
+		if err := startSession(w, app, user, r.FormValue("remember") != ""); err != nil {
+			app.Log.Error("criando sessão", "error", err)
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
 		}
-		setSessionCookie(w, jwtToken, app.Cfg.IsProduction())
+		recordLogin(app, r, email, models.LoginOK)
 		http.Redirect(w, r, "/admin", http.StatusSeeOther)
 	}
 }
@@ -1390,6 +1409,10 @@ func handleAdminProfilePasswordUpdate(app *App) http.HandlerFunc {
 		}
 
 		user.PasswordHash = hash
+		// A troca derruba todas as sessões do usuário; mantém só a atual.
+		if err := startSession(w, app, user, claims.Remember); err != nil {
+			app.Log.Error("renovando sessão", "error", err)
+		}
 		token := ensureCSRFCookie(w, r)
 		player := buildPlayerData(r.Context(), app, config.DefaultGenre)
 		render(w, admintpl.Profile(*user, token, "Senha atualizada com sucesso.", false, &player))

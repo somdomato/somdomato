@@ -105,10 +105,10 @@ func TestJPEGOrientation(t *testing.T) {
 	d := []byte{0xFF, 0xD8, 0xFF, 0xE1, byte(n >> 8), byte(n)}
 	d = append(d, seg...)
 	d = append(d, 0xFF, 0xDA)
-	if got := jpegOrientation(d); got != 6 {
+	if got := JPEGOrientation(d); got != 6 {
 		t.Fatalf("orientation = %d, want 6", got)
 	}
-	if got := jpegOrientation([]byte{0xFF, 0xD8, 0xFF, 0xDA}); got != 0 {
+	if got := JPEGOrientation([]byte{0xFF, 0xD8, 0xFF, 0xDA}); got != 0 {
 		t.Fatalf("sem exif = %d", got)
 	}
 }

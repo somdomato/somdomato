@@ -1,0 +1,20 @@
+package pages
+
+import (
+	"github.com/somdomato/somdomato/web/templates"
+	"github.com/somdomato/somdomato/web/templates/components"
+)
+
+type ContaData struct {
+	Player  components.PlayerData
+	IsAdmin bool
+	Panel   components.ContaPanelData
+}
+
+// Conta é a versão em página do modal de conta (ver templates/layout.templ).
+templ Conta(data ContaData) {
+	@templates.Layout("Sua conta", &data.Player, data.IsAdmin) {
+		<h1 class="mb-4 text-center text-xl font-bold">Sua conta</h1>
+		@components.ContaPanel(data.Panel)
+	}
+}

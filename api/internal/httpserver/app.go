@@ -18,10 +18,12 @@ import (
 	"github.com/somdomato/somdomato/api/internal/autodownload"
 	"github.com/somdomato/somdomato/api/internal/banners"
 	"github.com/somdomato/somdomato/api/internal/deezerdl"
+	"github.com/somdomato/somdomato/api/internal/ergo"
 	"github.com/somdomato/somdomato/api/internal/groqeval"
 	"github.com/somdomato/somdomato/api/internal/jingles"
 	"github.com/somdomato/somdomato/api/internal/listeners"
 	"github.com/somdomato/somdomato/api/internal/lyrics"
+	"github.com/somdomato/somdomato/api/internal/members"
 	"github.com/somdomato/somdomato/api/internal/musicinfo"
 	"github.com/somdomato/somdomato/api/internal/protections"
 	"github.com/somdomato/somdomato/api/internal/queue"
@@ -95,6 +97,11 @@ type App struct {
 	// audiência mostrados no player (alimentado pelo polling do Icecast).
 	Listeners *listeners.Tracker
 
+	// Ergo é o servidor do chat, dono das contas dos ouvintes; Members guarda
+	// os avatares. Ergo nil = contas desligadas (ver conta.go).
+	Ergo    *ergo.Client
+	Members *members.Store
+
 	// toastCfg é o cache da configuração dos avisos (ver toast.go).
 	toastCfg atomic.Pointer[settings.Toast]
 
@@ -123,6 +130,7 @@ func NewRouter(app *App) http.Handler {
 	registerOrnamentRoutes(mux, app)
 	registerAnalyticsRoutes(mux, app)
 	registerAccessRoutes(mux, app)
+	registerContaRoutes(mux, app)
 
 	fileServer := http.FileServer(http.FS(web.StaticFS()))
 	mux.Handle("GET /static/", http.StripPrefix("/static/", fileServer))

@@ -285,7 +285,7 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 					@Logo("Som do Mato", "h-8 w-8 sm:h-10 sm:w-10")
 					<span class="text-lg md:text-2xl font-bold">Som do Mato</span>
 				</a>
-				<nav class="scrollbar-hide flex w-full max-w-full justify-center-safe gap-4 overflow-x-auto whitespace-nowrap text-sm font-medium text-neutral-300 sm:w-auto sm:justify-start sm:gap-4 sm:text-sm sm:font-normal">
+				<nav class="scrollbar-hide flex w-full max-w-full items-center justify-center-safe gap-4 overflow-x-auto whitespace-nowrap text-sm font-medium text-neutral-300 sm:w-auto sm:justify-start sm:gap-4 sm:text-sm sm:font-normal">
 					<a href="/" class="hover:text-brand-300">Início</a>
 					<a href="/pedidos" data-modal-link="pedidos-modal" class="hover:text-brand-300">Pedidos</a>
 					<a href="/enviar" data-modal-link="enviar-modal" class="hover:text-brand-300">Enviar música</a>
@@ -294,6 +294,10 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 					if isAdmin {
 						<a href="/admin" class="hover:text-brand-300">Painel admin</a>
 					}
+					// Vem à parte para o Layout não depender da sessão; vazio se
+					// as contas estiverem desligadas (ver httpserver/conta.go). No celular o
+					// menu rola na horizontal, então o botão vai para o canto.
+					<span id="conta-botao" class="absolute right-4 top-4 flex sm:static" hx-get="/conta/botao" hx-trigger="load, sdmConta from:document" hx-target="this" hx-swap="innerHTML" data-no-page-loader></span>
 				</nav>
 			</div>
 			if player != nil {
@@ -393,11 +397,13 @@ templ Footer() {
 	@contactModal()
 	@pedidosModal()
 	@enviarModal()
+	@contaModal()
 	// Configuração dos avisos (toasts) para static/js/toast.js. Fica no <body>
 	// (e não no <head>) para que a navegação via hx-boost, que troca só o
 	// body, traga sempre a versão salva mais recente pelo admin.
 	<div id="sdm-toast-config" hidden data-config={ toastConfigJSON() }></div>
 	<script src={ "/static/js/footer-modals.js?v=" + web.AssetVersion() }></script>
+	<script src={ "/static/js/conta.js?v=" + web.AssetVersion() }></script>
 }
 
 // modalHeader é o cabeçalho comum a todos os modais do rodapé: logo + título
@@ -478,7 +484,7 @@ templ privacyModal() {
 			</p>
 			<div>
 				<h3 class="mb-1 font-semibold text-neutral-100">1. Dados que coletamos</h3>
-				<p>Nome ou apelido e mensagem quando você faz um pedido de música; e-mail e informações da faixa quando você envia uma música; e dados básicos de navegação (como página acessada e horário) para estatísticas de uso.</p>
+				<p>Nome ou apelido e mensagem quando você faz um pedido de música; e-mail e informações da faixa quando você envia uma música; apelido, senha (guardada de forma cifrada pelo chat) e, se você quiser, um avatar quando cria uma conta — o apelido e o avatar são públicos; e dados básicos de navegação (como página acessada e horário) para estatísticas de uso.</p>
 			</div>
 			<div>
 				<h3 class="mb-1 font-semibold text-neutral-100">2. Como usamos</h3>
@@ -486,7 +492,7 @@ templ privacyModal() {
 			</div>
 			<div>
 				<h3 class="mb-1 font-semibold text-neutral-100">3. Cookies</h3>
-				<p>Usamos cookies e armazenamento local apenas para o funcionamento do site (como manter o player tocando entre páginas) e para métricas básicas de audiência. Não usamos cookies para publicidade de terceiros.</p>
+				<p>Usamos cookies e armazenamento local apenas para o funcionamento do site (como manter o player tocando entre páginas e você conectado à sua conta) e para métricas básicas de audiência. Não usamos cookies para publicidade de terceiros.</p>
 			</div>
 			<div>
 				<h3 class="mb-1 font-semibold text-neutral-100">4. Compartilhamento</h3>
@@ -562,6 +568,15 @@ templ pedidosModal() {
 templ enviarModal() {
 	<dialog id="enviar-modal" data-modal data-modal-sheet data-modal-src="/enviar/modal" aria-labelledby="enviar-modal-title" class={ remoteModalClass }>
 		@remoteModalHeader("enviar-modal-title", "Manda tua música pra rádio", "Busque na internet e peça o download — passa por uma avaliação automática.", "/enviar")
+		<div data-modal-body class="modal-scroll min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+			@remoteModalSkeleton()
+		</div>
+	</dialog>
+}
+
+templ contaModal() {
+	<dialog id="conta-modal" data-modal data-modal-sheet data-modal-src="/conta/modal" aria-labelledby="conta-modal-title" class={ remoteModalClass }>
+		@remoteModalHeader("conta-modal-title", "Sua conta", "Uma conta só para o site e o chat.", "/conta")
 		<div data-modal-body class="modal-scroll min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
 			@remoteModalSkeleton()
 		</div>

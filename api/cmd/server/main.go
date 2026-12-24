@@ -21,12 +21,14 @@ import (
 	"github.com/somdomato/somdomato/api/internal/banners"
 	"github.com/somdomato/somdomato/api/internal/db"
 	"github.com/somdomato/somdomato/api/internal/deezerdl"
+	"github.com/somdomato/somdomato/api/internal/ergo"
 	"github.com/somdomato/somdomato/api/internal/groqeval"
 	"github.com/somdomato/somdomato/api/internal/httpserver"
 	"github.com/somdomato/somdomato/api/internal/icecastclient"
 	"github.com/somdomato/somdomato/api/internal/jingles"
 	"github.com/somdomato/somdomato/api/internal/listeners"
 	"github.com/somdomato/somdomato/api/internal/lyrics"
+	"github.com/somdomato/somdomato/api/internal/members"
 	"github.com/somdomato/somdomato/api/internal/musicinfo"
 	"github.com/somdomato/somdomato/api/internal/protections"
 	"github.com/somdomato/somdomato/api/internal/queue"
@@ -129,6 +131,11 @@ func main() {
 		MusicInfo:           musicinfo.New(pool, artistCoverResolver, log),
 		Lyrics:              lyrics.NewStore(pool),
 		Listeners:           listenerTracker,
+		Ergo:                ergo.New(cfg.ErgoAPIURL, cfg.ErgoAPIToken, cfg.ChatJWTSecret),
+		Members:             members.NewStore(pool),
+	}
+	if app.Ergo == nil {
+		log.Warn("ERGO_API_URL/ERGO_API_TOKEN/CHAT_JWT_SECRET não configurados — contas de ouvintes desativadas")
 	}
 
 	// Recordes de audiência e total de cliques: uma consulta cada, só no

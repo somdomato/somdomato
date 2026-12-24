@@ -15,6 +15,7 @@ templ Login(csrfToken string, errorMsg string) {
 					type="email"
 					name="email"
 					placeholder="E-mail"
+					autocomplete="username"
 					required
 					class="w-full rounded-lg bg-surface-raised px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"
 				/>
@@ -22,9 +23,14 @@ templ Login(csrfToken string, errorMsg string) {
 					type="password"
 					name="password"
 					placeholder="Senha"
+					autocomplete="current-password"
 					required
 					class="w-full rounded-lg bg-surface-raised px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"
 				/>
+				<label class="flex cursor-pointer items-center gap-2 text-sm">
+					<input type="checkbox" name="remember" value="1" checked class="h-4 w-4 accent-brand-500"/>
+					Manter conectado
+				</label>
 				<button type="submit" class="w-full rounded-lg bg-brand-600 py-2 text-sm font-semibold text-white hover:bg-brand-500">
 					Entrar
 				</button>

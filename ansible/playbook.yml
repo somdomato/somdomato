@@ -73,6 +73,10 @@
         # Opcionais — bans de /admin/estatisticas no WAF da Cloudflare.
         cloudflare_waf_token: "{{ app_env.CLOUDFLARE_WAF_TOKEN | default('') }}"
         cloudflare_zone_id: "{{ app_env.CLOUDFLARE_ZONE_ID | default('') }}"
+        # Contas dos ouvintes (opcional) — ver .env.example.
+        ergo_api_url: "{{ app_env.ERGO_API_URL | default('') }}"
+        ergo_api_token: "{{ app_env.ERGO_API_TOKEN | default('') }}"
+        chat_jwt_secret: "{{ app_env.CHAT_JWT_SECRET | default('') }}"
         # Formato dos arquivos de áudio novos (downloads de /enviar): ogg | mp3.
         audio_format: "{{ app_env.AUDIO_FORMAT | default('ogg') }}"
         # Opcionais — retransmissão para TikTok LIVE. Sem TIKTOK_STREAM_KEY a
@@ -396,6 +400,9 @@
           GROQ_API_KEY={{ groq_api_key }}
           GROQ_MODEL={{ groq_model }}
           AUDIO_FORMAT={{ audio_format }}
+          ERGO_API_URL={{ ergo_api_url }}
+          ERGO_API_TOKEN={{ ergo_api_token }}
+          CHAT_JWT_SECRET={{ chat_jwt_secret }}
       no_log: true
       notify: Restart API Go
       tags: [app, postgres]

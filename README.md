@@ -403,6 +403,39 @@ daí `Resolve` nunca mais sobrescreve esse artista automaticamente. Um botão
 zera a flag e o cooldown, devolvendo o artista à busca automática na
 próxima vez que uma música dele tocar.
 
+### Sessões e logins do painel
+
+"Manter conectado" guarda a sessão em cookie por 30 dias, renovados com o uso;
+sem a opção, ela dura 8 horas. Trocar a senha encerra as outras sessões.
+`/admin/logins` (permissão `logs:view`) lista as tentativas de login, com IP e
+aparelho, dos últimos 180 dias (tabela `admin_logs`). O login aceita 10
+tentativas por IP a cada 5 minutos.
+
+### Contas dos ouvintes (`/conta`)
+
+O login do site **é** a conta do chat (NickServ do Ergo, repositório
+`somdomato/chat`). O site não guarda senha: confere e cadastra pela API HTTP
+do Ergo (`api/internal/ergo`) e mantém só o avatar (tabela `members`, arquivos
+em `$COVERS_DIR/avatares`). Quem já registrou o apelido no chat entra com a
+mesma senha.
+
+- **Chat:** ao carregar, o KiwiIRC e o gamja pedem `GET /conta/chat-token` e
+  entram na conta com um token de 5 minutos. The Lounge não aceita esse token:
+  nele, a pessoa entra com o apelido e a senha.
+- **Avatar:** `GET /avatar/{apelido}` devolve a imagem (256x256) ou, para quem
+  não tem uma, um SVG com a inicial.
+- **Sessão:** cookie de 30 dias, renovado com o uso. Trocar a senha no chat não
+  encerra as sessões do site; suspender a conta (`/msg NickServ SUSPEND ADD <conta>`)
+  encerra a sessão na próxima vez que o chat abrir.
+- **Senha perdida:** não há e-mail de recuperação. Um operador do chat troca com
+  `/msg NickServ PASSWD <conta> <senha>`.
+
+Exige `ERGO_API_URL`, `ERGO_API_TOKEN` e `CHAT_JWT_SECRET`; sem elas o botão
+"Entrar" não aparece. Em dev, suba também a stack do repositório `chat`
+(`make deploy` lá) — `scripts/dev-env.sh` já aponta para ela. O chat embutido na
+home é sempre o de produção; o de dev abre em `localhost:9080` (KiwiIRC) e
+`localhost:9081` (gamja).
+
 ### Acessos e banimentos (`/admin/estatisticas`)
 
 Duas tabelas paginadas, uma para o site e outra para a stream, mostram quem
@@ -501,6 +534,7 @@ edite o arquivo da VPS, pois o próximo provisionamento o sobrescreve.
 | `ICECAST_SOURCE_PASSWORD`, `ICECAST_RELAY_PASSWORD`, `ICECAST_ADMIN_PASSWORD`, `HARBOR_PASSWORD` | Senhas de streaming |
 | `CLOUDFLARE_API_TOKEN` | Emissão do certificado (ver abaixo) |
 | `CLOUDFLARE_WAF_TOKEN`, `CLOUDFLARE_ZONE_ID` | Opcionais: banimentos na Cloudflare |
+| `ERGO_API_URL`, `ERGO_API_TOKEN`, `CHAT_JWT_SECRET` | Opcionais: contas dos ouvintes; os dois segredos são iguais aos do vault do repositório `chat` |
 
 Gere uma senha diferente para cada chave com `openssl rand -hex 16`. O
 playbook recusa valores vazios ou iguais aos do `.env.example`. Trocar as

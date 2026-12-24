@@ -172,6 +172,12 @@ type Config struct {
 	CloudflareWAFToken string
 	CloudflareZoneID   string
 
+	// Contas dos ouvintes, que são as contas do chat (ver internal/ergo).
+	// Falta de qualquer uma desliga o recurso.
+	ErgoAPIURL    string // raiz da API HTTP do Ergo, sem o /v1
+	ErgoAPIToken  string
+	ChatJWTSecret string // assina o token de login do webchat; igual ao do Ergo
+
 	// LiquidsoapSkipURL é o endpoint HTTP do Liquidsoap (harbor) que pula a
 	// faixa atual do AutoDJ de uma stream: POST <url>?genre=X.
 	LiquidsoapSkipURL string
@@ -221,6 +227,9 @@ func Load() (*Config, error) {
 		BansStatusFile:       os.Getenv("BANS_STATUS_FILE"),
 		CloudflareWAFToken:   os.Getenv("CLOUDFLARE_WAF_TOKEN"),
 		CloudflareZoneID:     os.Getenv("CLOUDFLARE_ZONE_ID"),
+		ErgoAPIURL:           os.Getenv("ERGO_API_URL"),
+		ErgoAPIToken:         os.Getenv("ERGO_API_TOKEN"),
+		ChatJWTSecret:        os.Getenv("CHAT_JWT_SECRET"),
 		LiquidsoapSkipURL:    getEnv("LIQUIDSOAP_SKIP_URL", "http://127.0.0.1:8081/skip"),
 		StreamBaseURL:        getEnv("STREAM_BASE_URL", "https://radio.somdomato.com"),
 		DeezerARL:            os.Getenv("DEEZER_ARL"),

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/somdomato/somdomato/api/internal/auth"
+	"github.com/somdomato/somdomato/api/models"
 	"github.com/somdomato/somdomato/api/rbac"
 )
 
@@ -75,7 +76,7 @@ const claimsCtxKey ctxKey = iota
 
 const sessionCookieName = "sdm_session"
 
-func setSessionCookie(w http.ResponseWriter, token string, secure bool) {
+func setSessionCookie(w http.ResponseWriter, token string, ttl time.Duration, secure bool) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    token,
@@ -83,8 +84,18 @@ func setSessionCookie(w http.ResponseWriter, token string, secure bool) {
 		HttpOnly: true,
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(auth.SessionTTL.Seconds()),
+		MaxAge:   int(ttl.Seconds()),
 	})
+}
+
+// startSession emite o token do usuário e o grava no cookie de sessão.
+func startSession(w http.ResponseWriter, app *App, user *models.User, remember bool) error {
+	token, err := auth.IssueToken(app.Cfg.JWTSecret, user, remember)
+	if err != nil {
+		return err
+	}
+	setSessionCookie(w, token, auth.TTL(remember), app.Cfg.IsProduction())
+	return nil
 }
 
 func clearSessionCookie(w http.ResponseWriter, secure bool) {
@@ -94,25 +105,49 @@ func clearSessionCookie(w http.ResponseWriter, secure bool) {
 	})
 }
 
+// claimsFromRequest devolve as claims de uma sessão válida, ou nil.
 func claimsFromRequest(app *App, r *http.Request) *auth.Claims {
-	cookie, err := r.Cookie(sessionCookieName)
-	if err != nil {
-		return nil
-	}
-	claims, err := auth.ParseToken(app.Cfg.JWTSecret, cookie.Value)
-	if err != nil {
-		return nil
-	}
+	claims, _ := sessionFromRequest(app, r)
 	return claims
 }
 
-// requireAuth exige uma sessão válida e injeta as claims no contexto.
+// sessionFromRequest valida o cookie e o confere com o banco: a sessão pode
+// durar semanas, então usuário removido, papel alterado ou senha trocada
+// precisam valer na hora. Só consulta o banco se a assinatura for válida.
+func sessionFromRequest(app *App, r *http.Request) (*auth.Claims, *models.User) {
+	cookie, err := r.Cookie(sessionCookieName)
+	if err != nil {
+		return nil, nil
+	}
+	claims, err := auth.ParseToken(app.Cfg.JWTSecret, cookie.Value)
+	if err != nil {
+		return nil, nil
+	}
+	user, err := app.Auth.GetUserByID(r.Context(), claims.UserID)
+	if err != nil {
+		app.Log.Error("validando sessão", "error", err)
+		return nil, nil
+	}
+	if !claims.ValidFor(app.Cfg.JWTSecret, user) || !rbac.IsAdminRole(user.Role) {
+		return nil, nil
+	}
+	claims.Role = user.Role
+	return claims, user
+}
+
+// requireAuth exige uma sessão válida, renova as de "Manter conectado" e
+// injeta as claims no contexto.
 func requireAuth(app *App, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		claims := claimsFromRequest(app, r)
+		claims, user := sessionFromRequest(app, r)
 		if claims == nil {
 			http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 			return
+		}
+		if claims.NeedsRenewal(time.Now()) {
+			if err := startSession(w, app, user, true); err != nil {
+				app.Log.Error("renovando sessão", "error", err)
+			}
 		}
 		ctx := context.WithValue(r.Context(), claimsCtxKey, claims)
 		next(w, r.WithContext(ctx))

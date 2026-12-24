@@ -1,0 +1,122 @@
+package components
+
+// ContaPanelData alimenta o painel de conta: entrar/cadastrar para visitantes,
+// avatar e sair para quem já entrou (Account preenchida).
+type ContaPanelData struct {
+	CSRFToken string
+	Account   string
+	AvatarURL string
+	HasAvatar bool
+
+	Register bool   // mostra o cadastro em vez do login
+	Nick     string // apelido digitado, para não se perder num erro
+	Error    string
+	Notice   string
+}
+
+// ContaButton é o conteúdo de #conta-botao, no cabeçalho.
+templ ContaButton(account, avatarURL string) {
+	<a href="/conta" data-modal-link="conta-modal" class="inline-flex items-center gap-1.5 hover:text-brand-300">
+		if account != "" {
+			<img src={ avatarURL } alt="" width="24" height="24" class="h-7 w-7 rounded-full object-cover ring-1 ring-white/15 sm:h-6 sm:w-6"/>
+			<span class="sr-only sm:not-sr-only sm:max-w-28 sm:truncate">{ account }</span>
+		} else {
+			Entrar
+		}
+	</a>
+}
+
+// ContaPanel é usado no modal e em /conta. As respostas dos formulários trocam
+// o painel inteiro; sem JS eles funcionam como formulários comuns.
+templ ContaPanel(d ContaPanelData) {
+	<div data-panel="conta" class="mx-auto max-w-md space-y-5">
+		if d.Error != "" {
+			<p role="alert" class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{ d.Error }</p>
+		}
+		if d.Notice != "" {
+			<p role="status" class="rounded-lg bg-brand-500/10 px-3 py-2 text-sm text-brand-300">{ d.Notice }</p>
+		}
+		if d.Account != "" {
+			@contaProfile(d)
+		} else {
+			@contaAccess(d)
+		}
+	</div>
+}
+
+templ contaAccess(d ContaPanelData) {
+	<details open?={ !d.Register } class="rounded-xl bg-surface-raised ring-1 ring-white/5">
+		<summary class="cursor-pointer select-none px-4 py-3 text-sm font-semibold">Já tenho conta</summary>
+		<form method="POST" action="/conta/entrar" hx-post="/conta/entrar" hx-target="closest [data-panel]" hx-swap="outerHTML" hx-disabled-elt="find button" class="space-y-3 px-4 pb-4">
+			<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>
+			@contaField("Apelido", "nick", "text", "username", d.Nick)
+			@contaField("Senha", "password", "password", "current-password", "")
+			@contaSubmit("Entrar")
+			<p class="text-xs text-neutral-400">Se você já registrou seu apelido no chat, use a mesma senha.</p>
+		</form>
+	</details>
+	<details open?={ d.Register } class="rounded-xl bg-surface-raised ring-1 ring-white/5">
+		<summary class="cursor-pointer select-none px-4 py-3 text-sm font-semibold">Criar conta</summary>
+		<form method="POST" action="/conta/cadastrar" hx-post="/conta/cadastrar" hx-target="closest [data-panel]" hx-swap="outerHTML" hx-disabled-elt="find button" class="space-y-3 px-4 pb-4">
+			<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>
+			@contaField("Apelido (é o nome que aparece no chat)", "nick", "text", "username", d.Nick)
+			@contaField("Senha (8 caracteres ou mais)", "password", "password", "new-password", "")
+			@contaField("Repita a senha", "confirm", "password", "new-password", "")
+			@contaSubmit("Criar conta")
+			<p class="text-xs text-neutral-400">Não pedimos e-mail, então guarde bem a senha: não há como recuperá-la sozinho.</p>
+		</form>
+	</details>
+}
+
+templ contaField(label, name, kind, autocomplete, value string) {
+	<label class="block text-sm text-neutral-300">
+		{ label }
+		<input
+			type={ kind }
+			name={ name }
+			value={ value }
+			autocomplete={ autocomplete }
+			autocapitalize="none"
+			spellcheck="false"
+			required
+			class="mt-1 w-full rounded-lg bg-surface px-3 py-2 text-base text-neutral-100 outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-500"
+		/>
+	</label>
+}
+
+templ contaSubmit(label string) {
+	<button type="submit" class="w-full rounded-lg bg-brand-600 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-500 disabled:opacity-60">{ label }</button>
+}
+
+templ contaProfile(d ContaPanelData) {
+	<div class="flex items-center gap-4">
+		<img src={ d.AvatarURL } alt="Seu avatar" width="80" height="80" class="h-20 w-20 shrink-0 rounded-full object-cover ring-2 ring-brand-500/40"/>
+		<div class="min-w-0">
+			<p class="truncate text-lg font-bold">{ d.Account }</p>
+			<p class="text-sm text-neutral-400">Você entra no chat com este apelido e avatar.</p>
+		</div>
+	</div>
+	<form method="POST" action="/conta/avatar" enctype="multipart/form-data" hx-post="/conta/avatar" hx-encoding="multipart/form-data" hx-target="closest [data-panel]" hx-swap="outerHTML" hx-disabled-elt="find button" class="space-y-3 rounded-xl bg-surface-raised p-4 ring-1 ring-white/5">
+		<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>
+		<label class="block text-sm text-neutral-300">
+			Trocar avatar (até 10 MB)
+			<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" required class="mt-2 block w-full text-sm text-neutral-400 file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-white/10 file:px-4 file:py-2 file:text-sm file:font-medium file:text-neutral-100 hover:file:bg-white/15"/>
+		</label>
+		@contaSubmit("Salvar avatar")
+	</form>
+	<div class="flex items-center justify-between gap-3 text-sm">
+		<form method="POST" action="/conta/sair" hx-post="/conta/sair" hx-target="closest [data-panel]" hx-swap="outerHTML">
+			<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>
+			<button type="submit" class="rounded-lg px-3 py-2 text-neutral-300 ring-1 ring-white/10 transition hover:text-white hover:ring-white/25">Sair da conta</button>
+		</form>
+		if d.HasAvatar {
+			<form method="POST" action="/conta/avatar/remover" hx-post="/conta/avatar/remover" hx-target="closest [data-panel]" hx-swap="outerHTML">
+				<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>
+				<button type="submit" class="px-3 py-2 text-neutral-400 underline underline-offset-2 transition hover:text-neutral-200">Remover avatar</button>
+			</form>
+		}
+	</div>
+	<p class="text-xs text-neutral-400">
+		Para trocar a senha, escreva no chat: <code class="text-neutral-300">/msg NickServ PASSWD senha-atual nova-senha nova-senha</code>
+	</p>
+}
