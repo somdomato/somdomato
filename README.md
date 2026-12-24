@@ -449,7 +449,8 @@ mesma senha.
   entram na conta com um token de 5 minutos. The Lounge não aceita esse token:
   nele, a pessoa entra com o apelido e a senha.
 - **Avatar:** `GET /avatar/{apelido}` devolve a imagem (256x256) ou, para quem
-  não tem uma, um SVG com a inicial. Aceita JPEG, PNG, WebP, GIF e SVG; tudo
+  não tem uma, o avatar padrão definido em `/admin/avatares` (sem ele, um SVG com
+  a inicial). Aceita JPEG, PNG, WebP, GIF e SVG; tudo
   vira JPEG, inclusive o SVG, que exige o `rsvg-convert` (`librsvg2-bin` no
   Debian/Ubuntu, `librsvg` no Arch).
 - **Moderação:** `/admin/avatares` (permissão `users:manage`) lista, troca e

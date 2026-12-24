@@ -339,8 +339,22 @@ func replaceAvatar(app *App, r *http.Request, account, file string) error {
 	return nil
 }
 
-// handleAvatar serve o avatar de um apelido do chat. Quem não tem um recebe um
-// SVG com a inicial, para os webchats usarem a URL sem consultar nada antes.
+// serveAvatarFile serve um arquivo de avatar; false se ele não existir. O ETag
+// identifica o arquivo: a mesma URL pode voltar a uma imagem mais antiga (quem
+// remove o avatar volta ao padrão), e só pela data o navegador ficaria com a nova.
+func serveAvatarFile(w http.ResponseWriter, r *http.Request, app *App, file string) bool {
+	path := members.AvatarPath(app.Cfg.CoversDir, file)
+	if file == "" || !fileExistsOnDisk(path) {
+		return false
+	}
+	w.Header().Set("ETag", `"`+file+`"`)
+	http.ServeFile(w, r, path)
+	return true
+}
+
+// handleAvatar serve o avatar de um apelido do chat. Quem não tem um recebe o
+// padrão definido no painel ou, sem ele, um SVG com a inicial: assim os
+// webchats usam a URL sem consultar nada antes.
 func handleAvatar(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		nick := r.PathValue("nick")
@@ -354,8 +368,14 @@ func handleAvatar(app *App) http.HandlerFunc {
 		if err != nil {
 			app.Log.Error("buscando avatar", "error", err)
 		}
-		if path := members.AvatarPath(app.Cfg.CoversDir, file); file != "" && fileExistsOnDisk(path) {
-			http.ServeFile(w, r, path)
+		if serveAvatarFile(w, r, app, file) {
+			return
+		}
+		def, err := app.Settings.GetDefaultAvatar(r.Context())
+		if err != nil {
+			app.Log.Error("buscando avatar padrão", "error", err)
+		}
+		if serveAvatarFile(w, r, app, def) {
 			return
 		}
 		w.Header().Set("Content-Type", "image/svg+xml")

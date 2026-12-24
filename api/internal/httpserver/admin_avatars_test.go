@@ -13,11 +13,13 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/auth"
 	"github.com/somdomato/somdomato/api/internal/db"
 	"github.com/somdomato/somdomato/api/internal/members"
+	"github.com/somdomato/somdomato/api/internal/settings"
 	"github.com/somdomato/somdomato/api/models"
 )
 
@@ -36,6 +38,7 @@ func TestAdminAvatars(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	clean := func() {
+		_, _ = pool.Exec(ctx, `DELETE FROM settings WHERE key = 'default_avatar'`)
 		_, _ = pool.Exec(ctx, `DELETE FROM members WHERE account = 'zeca'`)
 		_, _ = pool.Exec(ctx, `DELETE FROM users WHERE email LIKE 'avatar-%@example.invalid'`)
 	}
@@ -46,10 +49,11 @@ func TestAdminAvatars(t *testing.T) {
 	store := members.NewStore(pool)
 	app := &App{
 		Cfg: &config.Config{JWTSecret: "s", CoversDir: t.TempDir()}, Pool: pool, Log: slog.Default(),
-		Auth: auth.NewStore(pool), Members: store, Ergo: fakeErgo(t, &active),
+		Auth: auth.NewStore(pool), Members: store, Settings: settings.NewStore(pool), Ergo: fakeErgo(t, &active),
 	}
 	mux := http.NewServeMux()
 	registerAdminAvatarsRoutes(mux, app)
+	mux.HandleFunc("GET /avatar/{nick}", handleAvatar(app))
 
 	session := func(role string) *http.Cookie {
 		u := &models.User{Email: "avatar-" + role + "@example.invalid", Role: role}
@@ -94,9 +98,10 @@ func TestAdminAvatars(t *testing.T) {
 	_ = png.Encode(&buf, image.NewGray(image.Rect(0, 0, 50, 50)))
 	img := buf.Bytes()
 	const save, remove = "/admin/avatares", "/admin/avatares/remover"
+	const saveDef, removeDef = "/admin/avatares/padrao", "/admin/avatares/padrao/remover"
 
 	for name, cookie := range map[string]*http.Cookie{"visitante": nil, "moderador": session("moderator")} {
-		for _, path := range []string{save, remove} {
+		for _, path := range []string{save, remove, saveDef, removeDef} {
 			if code, msg := post(path, cookie, "c", "zeca", img); msg != "" || (cookie != nil && code != http.StatusForbidden) {
 				t.Errorf("%s em %s: %d %q", name, path, code, msg)
 			}
@@ -140,5 +145,44 @@ func TestAdminAvatars(t *testing.T) {
 	}
 	if got, _ := store.Avatar(ctx, "zeca"); got != "" {
 		t.Errorf("avatar continua no banco: %q", strings.TrimSpace(got))
+	}
+
+	// Avatar padrão: vale para quem não tem um; sem ele, volta a inicial.
+	get := func(nick, etag string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/avatar/"+nick, nil)
+		if etag != "" {
+			r.Header.Set("If-None-Match", etag)
+			r.Header.Set("If-Modified-Since", time.Now().Add(time.Hour).UTC().Format(http.TimeFormat))
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	if ct := get("zeca", "").Header().Get("Content-Type"); ct != "image/svg+xml" {
+		t.Errorf("sem padrão: %q", ct)
+	}
+	if _, msg := post(saveDef, admin, "c", "", []byte("x")); msg != "imagem" {
+		t.Errorf("padrão inválido: %q", msg)
+	}
+	if _, msg := post(saveDef, admin, "c", "", img); msg != "padrao" {
+		t.Errorf("salvar padrão: %q", msg)
+	}
+	def, _ := app.Settings.GetDefaultAvatar(ctx)
+	w := get("zeca", "")
+	if ct := w.Header().Get("Content-Type"); w.Code != 200 || ct != "image/jpeg" {
+		t.Errorf("com padrão: %d %q", w.Code, ct)
+	}
+	if code := get("zeca", w.Header().Get("ETag")).Code; code != http.StatusNotModified {
+		t.Errorf("mesmo arquivo: %d", code)
+	}
+	// Quem tinha um avatar mais novo em cache precisa receber o padrão.
+	if code := get("zeca", `"outro.jpg"`).Code; code != http.StatusOK {
+		t.Errorf("arquivo diferente em cache: %d", code)
+	}
+	if _, msg := post(removeDef, admin, "c", "", nil); msg != "padrao-removido" || fileExistsOnDisk(members.AvatarPath(app.Cfg.CoversDir, def)) {
+		t.Errorf("remover padrão: %q", msg)
+	}
+	if ct := get("zeca", "").Header().Get("Content-Type"); ct != "image/svg+xml" {
+		t.Errorf("padrão removido: %q", ct)
 	}
 }

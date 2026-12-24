@@ -26,12 +26,14 @@ var avatarMessages = map[string]struct {
 	text  string
 	isErr bool
 }{
-	"salvo":    {"Avatar salvo. No chat, ele aparece em até um minuto.", false},
-	"removido": {"Avatar removido. No chat, ele some em até um minuto.", false},
-	"imagem":   {"Escolha uma imagem JPEG, PNG, WebP, GIF ou SVG de até 10 MB.", true},
-	"conta":    {"Esse apelido não está registrado no chat (ou está suspenso).", true},
-	"chat":     {"O chat não respondeu, então não deu para conferir o apelido. Tente de novo em instantes.", true},
-	"erro":     {"Não foi possível salvar. Tente de novo.", true},
+	"salvo":           {"Avatar salvo. No chat, ele aparece em até um minuto.", false},
+	"removido":        {"Avatar removido. No chat, ele some em até um minuto.", false},
+	"padrao":          {"Avatar padrão salvo. No chat, ele aparece em até um minuto.", false},
+	"padrao-removido": {"Avatar padrão removido. Quem não tem avatar volta a aparecer com a inicial do apelido.", false},
+	"imagem":          {"Escolha uma imagem JPEG, PNG, WebP, GIF ou SVG de até 10 MB.", true},
+	"conta":           {"Esse apelido não está registrado no chat (ou está suspenso).", true},
+	"chat":            {"O chat não respondeu, então não deu para conferir o apelido. Tente de novo em instantes.", true},
+	"erro":            {"Não foi possível salvar. Tente de novo.", true},
 }
 
 func registerAdminAvatarsRoutes(mux *http.ServeMux, app *App) {
@@ -39,6 +41,9 @@ func registerAdminAvatarsRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("GET "+adminAvatarsPath, perm(handleAdminAvatars(app)))
 	mux.HandleFunc("POST "+adminAvatarsPath, limitBody(members.MaxAvatarBytes+64<<10, perm(requireCSRF(handleAdminAvatarSave(app)))))
 	mux.HandleFunc("POST "+adminAvatarsPath+"/remover", perm(requireCSRF(handleAdminAvatarRemove(app))))
+	mux.HandleFunc("GET "+adminAvatarsPath+"/padrao", perm(handleAdminDefaultAvatar(app)))
+	mux.HandleFunc("POST "+adminAvatarsPath+"/padrao", limitBody(members.MaxAvatarBytes+64<<10, perm(requireCSRF(handleAdminDefaultAvatarSave(app)))))
+	mux.HandleFunc("POST "+adminAvatarsPath+"/padrao/remover", perm(requireCSRF(handleAdminDefaultAvatarRemove(app))))
 }
 
 func handleAdminAvatars(app *App) http.HandlerFunc {
@@ -51,6 +56,12 @@ func handleAdminAvatars(app *App) http.HandlerFunc {
 		}
 		if m, ok := avatarMessages[q.Get("msg")]; ok {
 			d.Message, d.IsError = m.text, m.isErr
+		}
+		def, err := app.Settings.GetDefaultAvatar(r.Context())
+		if err != nil {
+			app.Log.Error("buscando avatar padrão", "error", err)
+		} else if def != "" {
+			d.DefaultSrc = adminAvatarsPath + "/padrao?v=" + strings.TrimSuffix(def, ".jpg")
 		}
 		page, _ := strconv.Atoi(q.Get("page"))
 		list, total, page, err := app.Members.WithAvatar(r.Context(), d.Search, page, avatarsPerPage)
@@ -87,6 +98,15 @@ func cleanSearch(q string) string {
 	return strings.ToValidUTF8(strings.ReplaceAll(strings.TrimSpace(q), "\x00", ""), "")
 }
 
+func readAvatarUpload(r *http.Request) ([]byte, error) {
+	f, _, err := r.FormFile("avatar")
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
+
 func handleAdminAvatarSave(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		nick := formNick(r)
@@ -101,13 +121,7 @@ func handleAdminAvatarSave(app *App) http.HandlerFunc {
 			done("conta")
 			return
 		}
-		f, _, err := r.FormFile("avatar")
-		if err != nil {
-			done("imagem")
-			return
-		}
-		defer f.Close()
-		data, err := io.ReadAll(f)
+		data, err := readAvatarUpload(r)
 		if err != nil {
 			done("imagem")
 			return
@@ -147,6 +161,74 @@ func handleAdminAvatarRemove(app *App) http.HandlerFunc {
 			msg = "erro"
 		} else {
 			app.Log.Info("avatar removido pelo painel", "account", nick, "admin", claimsFromRequest(app, r).UserID)
+		}
+		http.Redirect(w, r, adminAvatarsPath+"?msg="+msg, http.StatusSeeOther)
+	}
+}
+
+// handleAdminDefaultAvatar mostra o avatar padrão no painel.
+func handleAdminDefaultAvatar(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		file, err := app.Settings.GetDefaultAvatar(r.Context())
+		if err != nil {
+			app.Log.Error("buscando avatar padrão", "error", err)
+		}
+		if !serveAvatarFile(w, r, app, file) {
+			http.NotFound(w, r)
+		}
+	}
+}
+
+// replaceDefaultAvatar grava o novo padrão ("" remove) e apaga do disco o que
+// sobrou.
+func replaceDefaultAvatar(app *App, r *http.Request, file string) error {
+	old, err := app.Settings.GetDefaultAvatar(r.Context())
+	if err == nil {
+		err = app.Settings.SetDefaultAvatar(r.Context(), file)
+	}
+	if err != nil {
+		members.RemoveAvatar(app.Cfg.CoversDir, file)
+		return err
+	}
+	members.RemoveAvatar(app.Cfg.CoversDir, old)
+	return nil
+}
+
+func handleAdminDefaultAvatarSave(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		msg := "padrao"
+		data, err := readAvatarUpload(r)
+		if err != nil {
+			err = members.ErrBadImage
+		}
+		var file string
+		if err == nil {
+			file, err = members.SaveAvatar(app.Cfg.CoversDir, data)
+		}
+		if err == nil {
+			err = replaceDefaultAvatar(app, r, file)
+		}
+		switch {
+		case errors.Is(err, members.ErrBadImage):
+			msg = "imagem"
+		case err != nil:
+			app.Log.Error("salvando avatar padrão", "error", err)
+			msg = "erro"
+		default:
+			app.Log.Info("avatar padrão trocado", "admin", claimsFromRequest(app, r).UserID)
+		}
+		http.Redirect(w, r, adminAvatarsPath+"?msg="+msg, http.StatusSeeOther)
+	}
+}
+
+func handleAdminDefaultAvatarRemove(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		msg := "padrao-removido"
+		if err := replaceDefaultAvatar(app, r, ""); err != nil {
+			app.Log.Error("removendo avatar padrão", "error", err)
+			msg = "erro"
+		} else {
+			app.Log.Info("avatar padrão removido", "admin", claimsFromRequest(app, r).UserID)
 		}
 		http.Redirect(w, r, adminAvatarsPath+"?msg="+msg, http.StatusSeeOther)
 	}
