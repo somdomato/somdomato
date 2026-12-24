@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -47,14 +48,29 @@ func VerifyPassword(hash, plain string) bool {
 
 // --- JWT de sessão ------------------------------------------------------
 
+// Há uma sessão só, do site e do painel. Quem entra com o apelido do chat tem a
+// conta em Subject; quem entra com e-mail tem UserID e PasswordTag. O papel vem
+// sempre do banco, a cada pedido.
 type Claims struct {
-	UserID int64  `json:"uid"`
-	Role   string `json:"role"`
+	UserID int64  `json:"uid,omitempty"`
+	Role   string `json:"role,omitempty"`
 	// Remember indica o login com "Manter conectado".
 	Remember bool `json:"rem,omitempty"`
 	// PasswordTag amarra o token à senha vigente: trocá-la encerra as sessões.
-	PasswordTag string `json:"pwt"`
+	PasswordTag string `json:"pwt,omitempty"`
 	jwt.RegisteredClaims
+}
+
+// accountAudience marca as sessões abertas com a conta do chat. É a mesma do
+// antigo cookie sdm_conta, que assim continua valendo até expirar.
+const accountAudience = "conta"
+
+// Account devolve a conta do chat com que a sessão foi aberta, ou "".
+func (c *Claims) Account() string {
+	if slices.Contains(c.Audience, accountAudience) {
+		return c.Subject
+	}
+	return ""
 }
 
 // TTL devolve a validade de uma sessão com ou sem "Manter conectado".
@@ -98,6 +114,20 @@ func IssueToken(secret string, u *models.User, remember bool) (string, error) {
 	return token.SignedString([]byte(secret))
 }
 
+// IssueAccountToken abre a sessão de uma conta do chat, com ou sem papel.
+func IssueAccountToken(secret, account string, remember bool) (string, error) {
+	now := time.Now()
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
+		Remember: remember,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   account,
+			Audience:  jwt.ClaimStrings{accountAudience},
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(TTL(remember))),
+		},
+	}).SignedString([]byte(secret))
+}
+
 func ParseToken(secret, tokenString string) (*Claims, error) {
 	var claims Claims
 	token, err := jwt.ParseWithClaims(tokenString, &claims, func(t *jwt.Token) (any, error) {
@@ -125,8 +155,8 @@ func NewStore(pool *pgxpool.Pool) *Store {
 func (s *Store) Authenticate(ctx context.Context, email, password string) (*models.User, error) {
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, name, email, password_hash, role, created_at FROM users WHERE email = $1`, email).
-		Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.CreatedAt)
+		SELECT id, name, email, coalesce(account, ''), password_hash, role, created_at FROM users WHERE email = $1`, email).
+		Scan(&u.ID, &u.Name, &u.Email, &u.Account, &u.PasswordHash, &u.Role, &u.CreatedAt)
 	if err == pgx.ErrNoRows {
 		return nil, ErrInvalidCredentials
 	}

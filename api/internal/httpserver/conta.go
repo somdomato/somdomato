@@ -21,17 +21,18 @@ import (
 	"github.com/somdomato/somdomato/api/internal/members"
 	"github.com/somdomato/somdomato/api/internal/settings"
 	"github.com/somdomato/somdomato/api/internal/sse"
+	"github.com/somdomato/somdomato/api/models"
+	"github.com/somdomato/somdomato/api/rbac"
 	"github.com/somdomato/somdomato/web/templates/components"
 	"github.com/somdomato/somdomato/web/templates/pages"
 )
 
-// Conta dos ouvintes: o login do site É a conta do chat. Senha e cadastro
-// ficam no Ergo (internal/ergo); o site guarda a sessão num cookie e o avatar
-// em internal/members, e entrega ao webchat um token para ele entrar sozinho
+// Conta: o login do site É a conta do chat, e o mesmo login abre o painel para
+// quem tem papel. Senha e cadastro ficam no Ergo (internal/ergo); o site guarda
+// a sessão num cookie (middleware.go) e o avatar em internal/members, e entrega ao webchat um token para ele entrar sozinho
 // na mesma conta (GET /conta/chat-token).
 
 const (
-	memberCookieName  = "sdm_conta"
 	minMemberPassword = 8
 	maxMemberPassword = 200
 )
@@ -44,7 +45,6 @@ var memberNick = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{1,19}$`)
 var reservedNickPrefixes = []string{"sdm_", "guest"}
 
 var (
-	memberLoginLimiter    = newIPRateLimiter(10, 5*time.Minute)
 	memberRegisterLimiter = newIPRateLimiter(5, time.Hour)
 	memberAvatarLimiter   = newIPRateLimiter(10, 10*time.Minute)
 )
@@ -63,37 +63,10 @@ func registerContaRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("GET /conta/chat-token", handleChatToken(app))
 	mux.HandleFunc("POST /conta/entrar", requireCSRF(handleContaLogin(app)))
 	mux.HandleFunc("POST /conta/cadastrar", requireCSRF(handleContaRegister(app)))
+	mux.HandleFunc("POST /conta/ligar", requireCSRF(handleContaLink(app)))
 	mux.HandleFunc("POST /conta/sair", requireCSRF(handleContaLogout(app)))
 	mux.HandleFunc("POST /conta/avatar", limitBody(members.MaxAvatarBytes+64<<10, requireCSRF(handleContaAvatar(app))))
 	mux.HandleFunc("POST /conta/avatar/remover", requireCSRF(handleContaAvatarRemove(app)))
-}
-
-func setMemberCookie(w http.ResponseWriter, app *App, value string, maxAge int) {
-	http.SetCookie(w, &http.Cookie{
-		Name: memberCookieName, Value: value, Path: "/", MaxAge: maxAge,
-		HttpOnly: true, Secure: app.Cfg.IsProduction(), SameSite: http.SameSiteLaxMode,
-	})
-}
-
-func startMemberSession(w http.ResponseWriter, r *http.Request, app *App, account string) error {
-	token, err := auth.IssueMemberToken(app.Cfg.JWTSecret, account)
-	if err != nil {
-		return err
-	}
-	setMemberCookie(w, app, token, int(auth.MemberTTL.Seconds()))
-	if err := app.Members.Touch(r.Context(), account); err != nil {
-		app.Log.Error("registrando conta", "error", err)
-	}
-	return nil
-}
-
-// memberFromRequest devolve a conta logada, ou "".
-func memberFromRequest(app *App, r *http.Request) (account string, renew bool) {
-	cookie, err := r.Cookie(memberCookieName)
-	if err != nil {
-		return "", false
-	}
-	return auth.ParseMemberToken(app.Cfg.JWTSecret, cookie.Value)
 }
 
 func avatarURL(app *App, r *http.Request, account string) (src string, custom bool) {
@@ -108,10 +81,19 @@ func avatarURL(app *App, r *http.Request, account string) (src string, custom bo
 	return src, file != ""
 }
 
-func contaPanel(w http.ResponseWriter, r *http.Request, app *App, account string) components.ContaPanelData {
-	d := components.ContaPanelData{CSRFToken: ensureCSRFCookie(w, r), Account: account}
-	if account != "" {
-		d.AvatarURL, d.HasAvatar = avatarURL(app, r, account)
+func contaPanel(w http.ResponseWriter, r *http.Request, app *App, s *session) components.ContaPanelData {
+	d := components.ContaPanelData{CSRFToken: ensureCSRFCookie(w, r), Account: s.account()}
+	switch {
+	case d.Account != "":
+		d.AvatarURL, d.HasAvatar = avatarURL(app, r, d.Account)
+	case s != nil:
+		// Só tem e-mail: o painel oferece ligar a conta do chat, com o apelido
+		// que estava logado antes da sessão única, se houver.
+		d.Unlinked = s.user.Name
+		d.Nick = sessionFromCookie(app, r, legacySessionCookieName).account()
+	}
+	if s.isAdmin() {
+		d.Role = rbac.RoleLabels[rbac.Role(s.user.Role)]
 	}
 	return d
 }
@@ -136,8 +118,7 @@ func accountChanged(w http.ResponseWriter, reconnectChat bool) {
 func handleConta(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		trackPageView(app, w, r, r.URL.Path)
-		account, _ := memberFromRequest(app, r)
-		renderConta(w, r, app, contaPanel(w, r, app, account))
+		renderConta(w, r, app, contaPanel(w, r, app, currentSession(app, r)))
 	}
 }
 
@@ -146,24 +127,25 @@ func handleContaModal(app *App) http.HandlerFunc {
 		if redirectNonHTMXModal(w, r, "/conta") {
 			return
 		}
-		account, _ := memberFromRequest(app, r)
-		render(w, components.ContaPanel(contaPanel(w, r, app, account)))
+		render(w, components.ContaPanel(contaPanel(w, r, app, currentSession(app, r))))
 	}
 }
 
 func handleContaButton(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		account, renew := memberFromRequest(app, r)
-		if renew {
-			if err := startMemberSession(w, r, app, account); err != nil {
-				app.Log.Error("renovando sessão da conta", "error", err)
-			}
+		s := currentSession(app, r)
+		if s == nil {
+			render(w, components.ContaButton("", "", false))
+			return
 		}
-		var src string
-		if account != "" {
-			src, _ = avatarURL(app, r, account)
+		s.renew(w, r, app)
+		name, src := s.account(), ""
+		if name != "" {
+			src, _ = avatarURL(app, r, name)
+		} else {
+			name = s.user.Name
 		}
-		render(w, components.ContaButton(account, src))
+		render(w, components.ContaButton(name, src, s.isAdmin()))
 	}
 }
 
@@ -171,29 +153,92 @@ func handleContaLogin(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		nick, password := strings.TrimSpace(r.PostFormValue("nick")), r.PostFormValue("password")
 		fail := func(msg string) {
-			d := contaPanel(w, r, app, "")
+			d := contaPanel(w, r, app, nil)
 			d.Nick, d.Error = nick, msg
 			renderConta(w, r, app, d)
 		}
-		if !memberLoginLimiter.Allow(realIP(r).String()) {
+		if !loginLimiter.Allow(realIP(r).String()) {
 			fail("Muitas tentativas. Tente de novo em alguns minutos.")
 			return
 		}
-		if nick == "" || password == "" || len(nick) > 64 || len(password) > 512 {
-			fail("Apelido ou senha incorretos.")
-			return
-		}
-		account, err := app.Ergo.CheckAuth(r.Context(), nick, password)
-		if err != nil {
+		user, err := authenticate(app, r, nick, password)
+		if err != nil && !errors.Is(err, auth.ErrInvalidCredentials) {
 			app.Log.Error("entrando na conta", "error", err)
-			fail("O chat não respondeu. Tente de novo em instantes.")
+			fail("Não deu para conferir a senha agora. Tente de novo em instantes.")
 			return
 		}
-		if account == "" {
+		if err != nil || (user.Account == "" && !rbac.IsAdminRole(user.Role)) {
+			recordPanelLogin(app, r, nick, models.LoginFailed)
 			fail("Apelido ou senha incorretos.")
 			return
 		}
-		finishLogin(w, r, app, account, false)
+		recordPanelLogin(app, r, nick, models.LoginOK)
+		if err := openSession(w, r, app, user, nick, true); err != nil {
+			app.Log.Error("iniciando sessão da conta", "error", err)
+			http.Error(w, "erro interno", http.StatusInternalServerError)
+			return
+		}
+		showSession(w, r, app, user, "")
+	}
+}
+
+// recordPanelLogin leva ao histórico do painel só os logins de quem tem papel.
+func recordPanelLogin(app *App, r *http.Request, login string, result models.LoginResult) {
+	ok, err := app.Auth.IsPanelLogin(r.Context(), login)
+	if err != nil {
+		app.Log.Error("histórico de logins", "error", err)
+	}
+	if ok {
+		recordLogin(app, r, login, result)
+	}
+}
+
+// handleContaLink liga a conta do chat a quem entrou com e-mail. A senha do chat
+// prova que ela é da mesma pessoa.
+func handleContaLink(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		nick, password := strings.TrimSpace(r.PostFormValue("nick")), r.PostFormValue("password")
+		s := currentSession(app, r)
+		fail := func(msg string) {
+			d := contaPanel(w, r, app, s)
+			d.Nick, d.Error = nick, msg
+			renderConta(w, r, app, d)
+		}
+		switch {
+		case s == nil:
+			fail("Sua sessão expirou. Entre de novo.")
+			return
+		case s.account() != "":
+			fail("Você já tem uma conta do chat ligada.")
+			return
+		case !loginLimiter.Allow(realIP(r).String()):
+			fail("Muitas tentativas. Tente de novo em alguns minutos.")
+			return
+		case strings.Contains(nick, "@"):
+			fail("Use o apelido do chat, não o e-mail.")
+			return
+		}
+		chat, err := authenticate(app, r, nick, password)
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			fail("Apelido ou senha do chat incorretos.")
+			return
+		}
+		if err == nil {
+			err = app.Auth.LinkAccount(r.Context(), s.user.ID, chat.Account)
+		}
+		if errors.Is(err, auth.ErrAccountLinked) {
+			fail("Essa conta do chat já está ligada a outra pessoa.")
+			return
+		}
+		if err != nil {
+			app.Log.Error("ligando conta do chat", "error", err)
+			fail("Não deu para ligar a conta agora. Tente de novo em instantes.")
+			return
+		}
+		app.Log.Info("conta do chat ligada", "account", chat.Account, "user", s.user.ID)
+		s.user.Account = chat.Account
+		setCookie(w, app, legacySessionCookieName, "", -1)
+		showSession(w, r, app, s.user, "Pronto! Agora é uma conta só: "+chat.Account+".")
 	}
 }
 
@@ -201,7 +246,7 @@ func handleContaRegister(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		nick, password := strings.TrimSpace(r.PostFormValue("nick")), r.PostFormValue("password")
 		fail := func(msg string) {
-			d := contaPanel(w, r, app, "")
+			d := contaPanel(w, r, app, nil)
 			d.Register, d.Nick, d.Error = true, nick, msg
 			renderConta(w, r, app, d)
 		}
@@ -222,7 +267,12 @@ func handleContaRegister(app *App) http.HandlerFunc {
 			app.Log.Error("cadastrando conta", "error", err)
 			fail("Não deu para criar a conta agora. Tente de novo em instantes.")
 		default:
-			finishLogin(w, r, app, nick, true)
+			if err := startAccountSession(w, r, app, nick, true); err != nil {
+				app.Log.Error("iniciando sessão da conta", "error", err)
+				http.Error(w, "erro interno", http.StatusInternalServerError)
+				return
+			}
+			showSession(w, r, app, &models.User{Name: nick, Account: nick, Role: string(rbac.RoleUser)}, "Conta criada! Ela já vale no chat.")
 		}
 	}
 }
@@ -248,33 +298,34 @@ func validateRegistration(nick, password, confirm string) string {
 	return ""
 }
 
-func finishLogin(w http.ResponseWriter, r *http.Request, app *App, account string, created bool) {
-	if err := startMemberSession(w, r, app, account); err != nil {
-		app.Log.Error("iniciando sessão da conta", "error", err)
-		http.Error(w, "erro interno", http.StatusInternalServerError)
-		return
-	}
+// showSession mostra o painel da conta de quem acabou de entrar: o cookie novo
+// ainda não está no pedido.
+func showSession(w http.ResponseWriter, r *http.Request, app *App, user *models.User, notice string) {
 	accountChanged(w, true)
-	d := contaPanel(w, r, app, account)
-	if created {
-		d.Notice = "Conta criada! Ela já vale no chat."
-	}
+	d := contaPanel(w, r, app, &session{claims: &auth.Claims{}, user: user})
+	d.Notice = notice
 	renderConta(w, r, app, d)
 }
 
 func handleContaLogout(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		setMemberCookie(w, app, "", -1)
+		endSession(w, app)
+		// A sessão é a mesma do painel: quem sai de dentro dele não pode ficar lá.
+		if u, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && strings.HasPrefix(u.Path, "/admin") {
+			w.Header().Set("HX-Redirect", "/")
+			return
+		}
 		accountChanged(w, true)
-		renderConta(w, r, app, contaPanel(w, r, app, ""))
+		renderConta(w, r, app, contaPanel(w, r, app, nil))
 	}
 }
 
 func handleContaAvatar(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		account, _ := memberFromRequest(app, r)
+		s := currentSession(app, r)
+		account := s.account()
 		fail := func(msg string) {
-			d := contaPanel(w, r, app, account)
+			d := contaPanel(w, r, app, s)
 			d.Error = msg
 			renderConta(w, r, app, d)
 		}
@@ -311,7 +362,7 @@ func handleContaAvatar(app *App) http.HandlerFunc {
 			return
 		}
 		accountChanged(w, false)
-		d := contaPanel(w, r, app, account)
+		d := contaPanel(w, r, app, s)
 		d.Notice = "Avatar atualizado."
 		renderConta(w, r, app, d)
 	}
@@ -319,14 +370,14 @@ func handleContaAvatar(app *App) http.HandlerFunc {
 
 func handleContaAvatarRemove(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		account, _ := memberFromRequest(app, r)
-		if account != "" {
+		s := currentSession(app, r)
+		if account := s.account(); account != "" {
 			if err := replaceAvatar(app, r, account, ""); err != nil {
 				app.Log.Error("removendo avatar", "error", err)
 			}
 			accountChanged(w, false)
 		}
-		renderConta(w, r, app, contaPanel(w, r, app, account))
+		renderConta(w, r, app, contaPanel(w, r, app, s))
 	}
 }
 
@@ -442,7 +493,8 @@ func handleChatToken(app *App) http.HandlerFunc {
 		h.Set("Access-Control-Allow-Origin", origin)
 		h.Set("Access-Control-Allow-Credentials", "true")
 
-		account, _ := memberFromRequest(app, r)
+		s := currentSession(app, r)
+		account := s.account()
 		if account == "" {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -456,17 +508,20 @@ func handleChatToken(app *App) http.HandlerFunc {
 			return
 		}
 		if name == "" {
-			setMemberCookie(w, app, "", -1)
+			// Quem entrou com e-mail segue no painel, só fica sem o chat.
+			if s.claims.Account() != "" {
+				endSession(w, app)
+			}
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		token, err := app.Ergo.ChatToken(account)
+		token, err := app.Ergo.ChatToken(name)
 		if err != nil {
 			app.Log.Error("emitindo token do chat", "error", err)
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
 		}
 		h.Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"account": account, "token": token})
+		_ = json.NewEncoder(w).Encode(map[string]string{"account": name, "token": token})
 	}
 }

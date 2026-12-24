@@ -2,6 +2,7 @@ package admin
 
 import (
 	"github.com/somdomato/somdomato/api/models"
+	"github.com/somdomato/somdomato/api/rbac"
 	"github.com/somdomato/somdomato/web/templates/components"
 )
 
@@ -10,10 +11,12 @@ templ Profile(user models.User, csrfToken string, message string, isError bool, 
 		<h1 class="text-xl font-bold">Meu Perfil</h1>
 		<p class="mt-1 text-sm text-neutral-400">
 			{ user.Name } ·
+			{ rbac.RoleLabels[rbac.Role(user.Role)] }
 			if user.Account != "" {
-				conta do chat
-			} else {
-				{ user.Email }
+				· conta do chat
+			}
+			if user.Email != "" {
+				· { user.Email }
 			}
 		</p>
 		if message != "" {
@@ -25,10 +28,16 @@ templ Profile(user models.User, csrfToken string, message string, isError bool, 
 		}
 		if user.Account != "" {
 			<p class="mt-4 max-w-md text-sm text-neutral-300">
-				Você entra no painel com a senha do chat. Para trocá-la, escreva no chat:
+				Você entra no site, no chat e no painel com o apelido e a senha do chat. Para trocá-la, escreva no chat:
 				<code class="text-neutral-100">/msg NickServ PASSWD senha-atual nova-senha nova-senha</code>
 			</p>
 		} else {
+			<p class="mt-4 max-w-md text-sm text-neutral-300">
+				Você entra com e-mail. <a href="/conta" class="text-brand-300 underline underline-offset-2">Ligue a sua conta do chat</a> para usar uma conta só.
+			</p>
+		}
+		if user.Email != "" {
+			<h2 class="mt-6 text-lg font-bold">Senha do e-mail</h2>
 			@profilePasswordForm(csrfToken)
 		}
 	}

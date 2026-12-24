@@ -431,11 +431,13 @@ próxima vez que uma música dele tocar.
 
 ### Sessões e logins do painel
 
-"Manter conectado" guarda a sessão em cookie por 30 dias, renovados com o uso;
-sem a opção, ela dura 8 horas. Trocar a senha encerra as outras sessões.
-`/admin/logins` (permissão `logs:view`) lista as tentativas de login, com IP e
-aparelho, dos últimos 180 dias (tabela `admin_logs`). O login aceita 10
-tentativas por IP a cada 5 minutos.
+Há um login e uma sessão só (cookie `sdm_session`) para o site, o chat e o
+painel; `/conta` e `/admin/login` abrem a mesma sessão, e sair de um sai de
+todos. O papel é lido do banco a cada pedido. A sessão dura 30 dias, renovados
+com o uso, ou 8 horas em `/admin/login` sem "Manter conectado".
+`/admin/logins` (permissão `logs:view`) lista as tentativas de login de quem tem
+papel e todas as feitas em `/admin/login`, com IP e aparelho, dos últimos 180
+dias (tabela `admin_logs`). O login aceita 10 tentativas por IP a cada 5 minutos.
 
 ### Contas dos ouvintes (`/conta`)
 
@@ -456,18 +458,20 @@ mesma senha.
   (SSE), que o KiwiIRC escuta para atualizar a imagem na hora.
 - **Moderação:** `/admin/avatares` (permissão `users:manage`) lista, troca e
   remove avatares, inclusive de quem só usa o chat por um cliente IRC.
-- **Papéis no painel:** `/admin/usuarios` junta quem entra com e-mail e as
-  contas do chat (as que já entraram no site; as outras se adicionam pelo
-  apelido, pois a API do Ergo não lista contas). Com papel acima de Ouvinte, a
-  pessoa entra em `/admin/login` com o apelido e a senha do chat; a linha dela em
-  `users` tem `account` no lugar de e-mail. Quem consegue trocar a senha dessa
-  conta no chat (operadores) também consegue entrar no painel. Trocar a senha ou
-  suspender no chat não encerra uma sessão aberta do painel: volte a pessoa para
-  Ouvinte, que vale na hora. Faça isso também antes de apagar a conta com
+- **Papéis no painel:** `/admin/usuarios` lista as contas (as que já entraram no
+  site; as outras se adicionam pelo apelido, pois a API do Ergo não lista
+  contas). Com papel acima de Ouvinte, o mesmo login abre o painel. Ninguém muda
+  o próprio papel. Quem consegue trocar a senha de uma conta no chat (operadores)
+  também consegue entrar no painel com ela.
+- **Super admin inicial:** é o único que entra com e-mail (`SUPER_ADMIN_*`), o
+  que também funciona com o chat fora do ar. Em `/conta` ele liga a sua conta do
+  chat, confirmando a senha dela: as duas viram um usuário só, com o maior dos
+  dois papéis, e qualquer uma das entradas serve.
+- **Sessão:** trocar a senha no chat não encerra as sessões abertas; suspender a
+  conta (`/msg NickServ SUSPEND ADD <conta>`) encerra a sessão, inclusive no
+  painel, na próxima vez que o chat abrir. Para fechar o painel na hora, volte a
+  pessoa para Ouvinte. Faça isso também antes de apagar a conta com
   `/msg NickServ ERASE`, que libera o apelido para outra pessoa.
-- **Sessão:** cookie de 30 dias, renovado com o uso. Trocar a senha no chat não
-  encerra as sessões do site; suspender a conta (`/msg NickServ SUSPEND ADD <conta>`)
-  encerra a sessão na próxima vez que o chat abrir.
 - **Senha perdida:** não há e-mail de recuperação. Um operador do chat troca com
   `/msg NickServ PASSWD <conta> <senha>`.
 

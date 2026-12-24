@@ -99,18 +99,22 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 
 func handleAdminLoginForm(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if claimsFromRequest(app, r) != nil {
+		s := currentSession(app, r)
+		if s.isAdmin() {
 			http.Redirect(w, r, "/admin", http.StatusSeeOther)
 			return
 		}
-		token := ensureCSRFCookie(w, r)
-		render(w, admintpl.Login(token, ""))
+		msg := ""
+		if s != nil {
+			msg = "Você está logado como " + s.account() + ", que não tem acesso ao painel."
+		}
+		render(w, admintpl.Login(ensureCSRFCookie(w, r), msg))
 	}
 }
 
 func handleAdminLoginSubmit(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// E-mail ou apelido do chat (ver authenticateAdmin).
+		// O mesmo login do site (ver authenticate), só que exige um papel.
 		email := strings.TrimSpace(r.FormValue("email"))
 		password := r.FormValue("password")
 
@@ -122,7 +126,7 @@ func handleAdminLoginSubmit(app *App) http.HandlerFunc {
 			return
 		}
 
-		user, err := authenticateAdmin(app, r, email, password)
+		user, err := authenticate(app, r, email, password)
 		if err != nil {
 			status, msg := http.StatusUnauthorized, "Usuário ou senha inválidos."
 			if errors.Is(err, auth.ErrInvalidCredentials) {
@@ -144,7 +148,7 @@ func handleAdminLoginSubmit(app *App) http.HandlerFunc {
 			return
 		}
 
-		if err := startSession(w, app, user, r.FormValue("remember") != ""); err != nil {
+		if err := openSession(w, r, app, user, email, r.FormValue("remember") != ""); err != nil {
 			app.Log.Error("criando sessão", "error", err)
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
@@ -156,7 +160,7 @@ func handleAdminLoginSubmit(app *App) http.HandlerFunc {
 
 func handleAdminLogout(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		clearSessionCookie(w, app.Cfg.IsProduction())
+		endSession(w, app)
 		http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 	}
 }
@@ -1169,6 +1173,10 @@ func handleAdminUserRoleUpdate(app *App) http.HandlerFunc {
 			http.Error(w, "papel inválido", http.StatusBadRequest)
 			return
 		}
+		if id == r.Context().Value(claimsCtxKey).(*auth.Claims).UserID {
+			http.Error(w, chatUserMessages["proprio"].text, chatUserMessages["proprio"].status)
+			return
+		}
 		_, err := app.Pool.Exec(r.Context(), `UPDATE users SET role = $1, updated_at = now() WHERE id = $2`, role, id)
 		if err != nil {
 			app.Log.Error("atualizando papel de usuário", "error", err)
@@ -1182,10 +1190,15 @@ func handleAdminUserRoleUpdate(app *App) http.HandlerFunc {
 	}
 }
 
-// handleAdminUserCreate cadastra um novo admin — a role é restrita aos
+// handleAdminUserCreate cadastra um admin com e-mail. Só existe com as contas do
+// chat desligadas: com elas, o cadastro é um só, o do site. A role é restrita aos
 // papéis administrativos (não faz sentido criar um "user" comum por aqui).
 func handleAdminUserCreate(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if app.Ergo != nil {
+			http.Error(w, "o cadastro é feito no site; aqui só se dá o papel", http.StatusConflict)
+			return
+		}
 		name := strings.TrimSpace(r.FormValue("name"))
 		email := strings.TrimSpace(r.FormValue("email"))
 		password := r.FormValue("password")
@@ -1395,9 +1408,11 @@ func handleAdminProfilePasswordUpdate(app *App) http.HandlerFunc {
 		}
 
 		user.PasswordHash = hash
-		// A troca derruba todas as sessões do usuário; mantém só a atual.
-		if err := startSession(w, app, user, claims.Remember); err != nil {
-			app.Log.Error("renovando sessão", "error", err)
+		// A troca derruba as sessões abertas com o e-mail; mantém só a atual.
+		if claims.Account() == "" {
+			if err := startSession(w, app, user, claims.Remember); err != nil {
+				app.Log.Error("renovando sessão", "error", err)
+			}
 		}
 		token := ensureCSRFCookie(w, r)
 		player := buildPlayerData(r.Context(), app, config.DefaultGenre)

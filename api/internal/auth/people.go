@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,8 +14,11 @@ import (
 	"github.com/somdomato/somdomato/api/rbac"
 )
 
-// Person é uma linha de /admin/usuarios: um usuário do painel com e-mail (ID)
-// ou uma conta do chat (Account). ID é 0 para quem só é ouvinte.
+// ErrAccountLinked: a conta do chat já é de outra pessoa com e-mail.
+var ErrAccountLinked = errors.New("conta do chat já ligada a outro usuário")
+
+// Person é uma linha de /admin/usuarios. Entra com a conta do chat (Account),
+// com e-mail ou com os dois. ID é 0 para quem só é ouvinte.
 type Person struct {
 	ID        int64
 	Name      string
@@ -76,10 +80,71 @@ func (s *Store) SetAccountRole(ctx context.Context, name string, role rbac.Role)
 // RevokeAccountRole volta a conta para Ouvinte. Não depende do Ergo, para
 // valer também com o chat fora do ar ou a conta suspensa.
 func (s *Store) RevokeAccountRole(ctx context.Context, name string) error {
-	if _, err := s.pool.Exec(ctx, `DELETE FROM users WHERE account = $1`, members.Key(name)); err != nil {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Quem também tem e-mail mantém a linha, senão perderia esse login.
+		if _, err := tx.Exec(ctx, `UPDATE users SET role = 'user', updated_at = now()
+			WHERE account = $1 AND email IS NOT NULL`, members.Key(name)); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM users WHERE account = $1 AND email IS NULL`, members.Key(name))
+		return err
+	})
+	if err != nil {
 		return fmt.Errorf("tirando papel da conta do chat: %w", err)
 	}
 	return nil
+}
+
+// LinkAccount liga a conta do chat ao usuário com e-mail id: viram uma pessoa
+// só, com o maior dos dois papéis. Quem chama já conferiu a senha das duas.
+func (s *Store) LinkAccount(ctx context.Context, id int64, name string) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO members (account, name) VALUES ($1, $2)
+			ON CONFLICT (account) DO NOTHING`, members.Key(name), name); err != nil {
+			return err
+		}
+		var role string
+		if err := tx.QueryRow(ctx, `SELECT role FROM users WHERE id = $1 AND account IS NULL FOR UPDATE`, id).Scan(&role); err != nil {
+			return err
+		}
+		var other string
+		var hasEmail bool
+		err := tx.QueryRow(ctx, `SELECT role, email IS NOT NULL FROM users WHERE account = $1 FOR UPDATE`,
+			members.Key(name)).Scan(&other, &hasEmail)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+		case err != nil:
+			return err
+		case hasEmail:
+			return ErrAccountLinked
+		default:
+			if slices.Index(rbac.AllRoles, rbac.Role(other)) > slices.Index(rbac.AllRoles, rbac.Role(role)) {
+				role = other
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM users WHERE account = $1`, members.Key(name)); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `UPDATE users SET account = $2, role = $3, updated_at = now() WHERE id = $1`,
+			id, members.Key(name), role)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("ligando conta do chat: %w", err)
+	}
+	return nil
+}
+
+// IsPanelLogin diz se o e-mail ou apelido é de alguém com papel no painel: só
+// esses logins vão para o histórico, não os dos ouvintes.
+func (s *Store) IsPanelLogin(ctx context.Context, login string) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE (email = $1 OR account = $2) AND role <> 'user')`,
+		loginText(login, 254), members.Key(loginText(login, 254))).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("conferindo login do painel: %w", err)
+	}
+	return ok, nil
 }
 
 // AccountUser devolve o usuário do painel ligado a uma conta do chat, ou nil

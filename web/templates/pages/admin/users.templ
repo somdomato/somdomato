@@ -7,21 +7,25 @@ import (
 	"strconv"
 )
 
-// UsersPage alimenta /admin/usuarios: quem entra com e-mail e as contas do chat.
+// UsersPage alimenta /admin/usuarios. HasChat: as contas do chat estão ligadas;
+// CanLink: quem está vendo entrou com e-mail e ainda não ligou a dele.
 type UsersPage struct {
 	CSRFToken string
 	Search    string
 	Nick      string // apelido já preenchido em "Adicionar do chat"
 	Items     []UserItem
 	Info      StatsPageInfo
+	HasChat   bool
+	CanLink   bool
 	Message   string
 	IsError   bool
 }
 
-// UserItem tem Account (conta do chat, com foto em Src) ou ID e Email.
+// UserItem tem Account (conta do chat, com foto em Src), Email (com ID) ou os dois.
 type UserItem struct {
 	ID                              int64
 	Name, Email, Account, Src, Role string
+	IsSelf                          bool // ninguém muda o próprio papel
 }
 
 func (u UserItem) roleAction() string {
@@ -38,7 +42,13 @@ func (p UsersPage) pageURL(page int) templ.SafeURL {
 templ UsersList(p UsersPage, player *components.PlayerData) {
 	@Shell("Usuários", "users", player) {
 		<h1 class="text-xl font-bold">Usuários</h1>
-		<p class="mt-1 text-sm text-neutral-400">Quem entra no painel com e-mail e as contas do chat. Com um papel acima de Ouvinte, a pessoa do chat entra no painel com o mesmo apelido e senha.</p>
+		<p class="mt-1 text-sm text-neutral-400">A conta é uma só no site, no chat e no painel. O papel define o que ela pode fazer: acima de Ouvinte, abre o painel com o mesmo login.</p>
+		if p.CanLink {
+			<p class="mt-3 rounded-lg bg-brand-500/10 px-3 py-2 text-sm text-brand-300">
+				Você entrou com e-mail, então a sua conta do chat ainda aparece separada.
+				<a href="/conta" class="font-semibold underline underline-offset-2">Ligar minha conta do chat</a>
+			</p>
+		}
 		if p.Message != "" {
 			if p.IsError {
 				<p role="alert" class="mt-3 text-sm text-red-400">{ p.Message }</p>
@@ -87,58 +97,69 @@ templ UsersList(p UsersPage, player *components.PlayerData) {
 				}
 			</nav>
 		}
-		<h2 class="mt-8 text-lg font-bold">Adicionar do chat</h2>
-		<p class="mt-1 max-w-md text-sm text-neutral-400">Quem já entrou no site aparece na lista sozinho. Use aqui para quem só usa o chat por um programa de IRC.</p>
-		<form method="POST" action="/admin/usuarios/chat" class="mt-3 max-w-md space-y-3">
-			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
-			<label class="block text-sm">
-				Apelido no chat
-				<input type="text" name="nick" value={ p.Nick } required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
-			</label>
-			<label class="block text-sm">
-				Papel
-				<span class="relative mt-1 block">
-					<select name="role" class="w-full appearance-none rounded-lg bg-surface-raised px-3 py-2">
-						for _, r := range rbac.AllRoles {
+		if p.HasChat {
+			@addChatUser(p)
+		} else {
+			@addEmailUser(p)
+		}
+	}
+}
+
+templ addChatUser(p UsersPage) {
+	<h2 class="mt-8 text-lg font-bold">Adicionar do chat</h2>
+	<p class="mt-1 max-w-md text-sm text-neutral-400">Quem já entrou no site aparece na lista sozinho. Use aqui para quem só usa o chat por um programa de IRC.</p>
+	<form method="POST" action="/admin/usuarios/chat" class="mt-3 max-w-md space-y-3">
+		<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
+		<label class="block text-sm">
+			Apelido no chat
+			<input type="text" name="nick" value={ p.Nick } required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
+		</label>
+		<label class="block text-sm">
+			Papel
+			<span class="relative mt-1 block">
+				<select name="role" class="w-full appearance-none rounded-lg bg-surface-raised px-3 py-2">
+					for _, r := range rbac.AllRoles {
+						<option value={ string(r) }>{ rbac.RoleLabels[r] }</option>
+					}
+				</select>
+				@components.SelectArrow()
+			</span>
+		</label>
+		<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Adicionar</button>
+	</form>
+}
+
+templ addEmailUser(p UsersPage) {
+	<h2 class="mt-8 text-lg font-bold">Adicionar admin com e-mail</h2>
+	<form method="POST" action="/admin/usuarios" hx-boost="true" class="mt-3 max-w-md space-y-3">
+		<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
+		<label class="block text-sm">
+			Nome
+			<input type="text" name="name" required class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
+		</label>
+		<label class="block text-sm">
+			E-mail
+			<input type="email" name="email" required class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
+		</label>
+		<label class="block text-sm">
+			Senha
+			<input type="password" name="password" required minlength="8" class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
+		</label>
+		<label class="block text-sm">
+			Papel
+			<span class="relative mt-1 block">
+				<select name="role" class="w-full appearance-none rounded-lg bg-surface-raised px-3 py-2">
+					for _, r := range rbac.AllRoles {
+						if rbac.IsAdminRole(string(r)) {
 							<option value={ string(r) }>{ rbac.RoleLabels[r] }</option>
 						}
-					</select>
-					@components.SelectArrow()
-				</span>
-			</label>
-			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Adicionar</button>
-		</form>
-		<h2 class="mt-8 text-lg font-bold">Adicionar admin com e-mail</h2>
-		<form method="POST" action="/admin/usuarios" hx-boost="true" class="mt-3 max-w-md space-y-3">
-			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
-			<label class="block text-sm">
-				Nome
-				<input type="text" name="name" required class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
-			</label>
-			<label class="block text-sm">
-				E-mail
-				<input type="email" name="email" required class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
-			</label>
-			<label class="block text-sm">
-				Senha
-				<input type="password" name="password" required minlength="8" class="mt-1 w-full rounded-lg bg-surface-raised px-3 py-2"/>
-			</label>
-			<label class="block text-sm">
-				Papel
-				<span class="relative mt-1 block">
-					<select name="role" class="w-full appearance-none rounded-lg bg-surface-raised px-3 py-2">
-						for _, r := range rbac.AllRoles {
-							if rbac.IsAdminRole(string(r)) {
-								<option value={ string(r) }>{ rbac.RoleLabels[r] }</option>
-							}
-						}
-					</select>
-					@components.SelectArrow()
-				</span>
-			</label>
-			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Criar admin</button>
-		</form>
-	}
+					}
+				</select>
+				@components.SelectArrow()
+			</span>
+		</label>
+		<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Criar admin</button>
+	</form>
 }
 
 templ userRow(u UserItem, csrfToken string) {
@@ -160,28 +181,32 @@ templ userRow(u UserItem, csrfToken string) {
 		</td>
 		<td class={ tblTd, "hidden text-neutral-300 md:table-cell" } title={ u.Email }><div class="max-w-[16rem] truncate">@userLogin(u)</div></td>
 		<td class={ tblTd }>
-			<form hx-post={ u.roleAction() } hx-swap="none" data-role-form class="flex items-center gap-0.5">
-				<input type="hidden" name="csrf_token" value={ csrfToken }/>
-				if u.Account != "" {
-					<input type="hidden" name="nick" value={ u.Name }/>
-				}
-				<span class="relative inline-block">
-					<select name="role" aria-label={ "Papel de " + u.Name } class="appearance-none rounded-md bg-white/5 py-1 pl-2 pr-8 text-xs text-neutral-200 ring-1 ring-inset ring-white/10">
-						for _, r := range rbac.AllRoles {
-							<option value={ string(r) } selected?={ string(r) == u.Role }>{ rbac.RoleLabels[r] }</option>
-						}
-					</select>
-					@components.SelectArrow()
-				</span>
-				<button type="submit" title="Salvar papel" aria-label={ "Salvar papel de " + u.Name } class={ actionBtn, "text-brand-300 hover:bg-brand-500/15 hover:text-brand-200" }>
-					@checkIcon()
-				</button>
-			</form>
+			if u.IsSelf {
+				<span class="text-xs text-neutral-200">{ rbac.RoleLabels[rbac.Role(u.Role)] } (você)</span>
+			} else {
+				<form hx-post={ u.roleAction() } hx-swap="none" data-role-form class="flex items-center gap-0.5">
+					<input type="hidden" name="csrf_token" value={ csrfToken }/>
+					if u.Account != "" {
+						<input type="hidden" name="nick" value={ u.Name }/>
+					}
+					<span class="relative inline-block">
+						<select name="role" aria-label={ "Papel de " + u.Name } class="appearance-none rounded-md bg-white/5 py-1 pl-2 pr-8 text-xs text-neutral-200 ring-1 ring-inset ring-white/10">
+							for _, r := range rbac.AllRoles {
+								<option value={ string(r) } selected?={ string(r) == u.Role }>{ rbac.RoleLabels[r] }</option>
+							}
+						</select>
+						@components.SelectArrow()
+					</span>
+					<button type="submit" title="Salvar papel" aria-label={ "Salvar papel de " + u.Name } class={ actionBtn, "text-brand-300 hover:bg-brand-500/15 hover:text-brand-200" }>
+						@checkIcon()
+					</button>
+				</form>
+			}
 		</td>
 		<td class={ tblTd }>
 			<div class="flex items-center justify-end">
 				// Conta do chat não se exclui por aqui: basta voltar para Ouvinte.
-				if u.Account == "" {
+				if u.Account == "" && !u.IsSelf {
 					<form
 						hx-post={ "/admin/usuarios/" + itoa64(u.ID) + "/remover" }
 						hx-target={ "#user-row-" + itoa64(u.ID) }
@@ -202,7 +227,9 @@ templ userRow(u UserItem, csrfToken string) {
 }
 
 templ userLogin(u UserItem) {
-	if u.Account != "" {
+	if u.Account != "" && u.Email != "" {
+		Conta do chat ou { u.Email }
+	} else if u.Account != "" {
 		Conta do chat
 	} else {
 		{ u.Email }

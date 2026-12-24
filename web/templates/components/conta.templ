@@ -1,10 +1,13 @@
 package components
 
 // ContaPanelData alimenta o painel de conta: entrar/cadastrar para visitantes,
-// avatar e sair para quem já entrou (Account preenchida).
+// avatar e sair para quem já entrou (Account preenchida) e ligar a conta do chat
+// para quem entrou com e-mail e ainda não tem uma (Unlinked, com o nome).
 type ContaPanelData struct {
 	CSRFToken string
 	Account   string
+	Unlinked  string
+	Role      string // papel no painel, vazio para ouvintes
 	AvatarURL string
 	HasAvatar bool
 
@@ -14,12 +17,16 @@ type ContaPanelData struct {
 	Notice   string
 }
 
-// ContaButton é o conteúdo de #conta-botao, no cabeçalho.
-templ ContaButton(account, avatarURL string) {
+// ContaButton é o conteúdo de #conta-botao, no cabeçalho. Leva junto o link do
+// painel, para ele aparecer ou sumir ao entrar e sair sem recarregar a página.
+templ ContaButton(name, avatarURL string, isAdmin bool) {
+	<a id="admin-link" hx-swap-oob="true" href="/admin" hidden?={ !isAdmin } class="hover:text-brand-300">Painel admin</a>
 	<a href="/conta" data-modal-link="conta-modal" class="inline-flex items-center gap-1.5 hover:text-brand-300">
-		if account != "" {
+		if name != "" && avatarURL == "" {
+			{ name }
+		} else if name != "" {
 			<img src={ avatarURL } alt="" width="24" height="24" class="h-7 w-7 rounded-full object-cover ring-1 ring-white/15 sm:h-6 sm:w-6"/>
-			<span class="sr-only sm:not-sr-only sm:max-w-28 sm:truncate">{ account }</span>
+			<span class="sr-only sm:not-sr-only sm:max-w-28 sm:truncate">{ name }</span>
 		} else {
 			Entrar
 		}
@@ -38,10 +45,32 @@ templ ContaPanel(d ContaPanelData) {
 		}
 		if d.Account != "" {
 			@contaProfile(d)
+		} else if d.Unlinked != "" {
+			@contaLink(d)
 		} else {
 			@contaAccess(d)
 		}
 	</div>
+}
+
+templ contaLink(d ContaPanelData) {
+	<p class="text-sm text-neutral-300">
+		Você entrou com e-mail, como <strong class="text-neutral-100">{ d.Unlinked }</strong> ({ d.Role }). Ligue a sua conta do chat para ter uma conta só: o mesmo apelido, avatar e papel no site, no chat e no painel.
+	</p>
+	<form method="POST" action="/conta/ligar" hx-post="/conta/ligar" hx-target="closest [data-panel]" hx-swap="outerHTML" hx-disabled-elt="find button" class="space-y-3 rounded-xl bg-surface-raised p-4 ring-1 ring-white/5">
+		<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>
+		@contaField("Apelido no chat", "nick", "text", "username", d.Nick)
+		@contaField("Senha do chat", "password", "password", "current-password", "")
+		@contaSubmit("Ligar conta do chat")
+	</form>
+	@contaLogout(d.CSRFToken)
+}
+
+templ contaLogout(csrfToken string) {
+	<form method="POST" action="/conta/sair" hx-post="/conta/sair" hx-target="closest [data-panel]" hx-swap="outerHTML">
+		<input type="hidden" name="csrf_token" value={ csrfToken }/>
+		<button type="submit" class="rounded-lg px-3 py-2 text-sm text-neutral-300 ring-1 ring-white/10 transition hover:text-white hover:ring-white/25">Sair da conta</button>
+	</form>
 }
 
 templ contaAccess(d ContaPanelData) {
@@ -49,7 +78,7 @@ templ contaAccess(d ContaPanelData) {
 		<summary class="cursor-pointer select-none px-4 py-3 text-sm font-semibold">Já tenho conta</summary>
 		<form method="POST" action="/conta/entrar" hx-post="/conta/entrar" hx-target="closest [data-panel]" hx-swap="outerHTML" hx-disabled-elt="find button" class="space-y-3 px-4 pb-4">
 			<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>
-			@contaField("Apelido", "nick", "text", "username", d.Nick)
+			@contaField("Apelido (ou e-mail, se for da equipe)", "nick", "text", "username", d.Nick)
 			@contaField("Senha", "password", "password", "current-password", "")
 			@contaSubmit("Entrar")
 			<p class="text-xs text-neutral-400">Se você já registrou seu apelido no chat, use a mesma senha.</p>
@@ -93,6 +122,9 @@ templ contaProfile(d ContaPanelData) {
 		<img src={ d.AvatarURL } alt="Seu avatar" width="80" height="80" class="h-20 w-20 shrink-0 rounded-full object-cover ring-2 ring-brand-500/40"/>
 		<div class="min-w-0">
 			<p class="truncate text-lg font-bold">{ d.Account }</p>
+			if d.Role != "" {
+				<p class="text-sm text-brand-300">{ d.Role }</p>
+			}
 			<p class="text-sm text-neutral-400">Você entra no chat com este apelido e avatar.</p>
 		</div>
 	</div>
@@ -105,10 +137,7 @@ templ contaProfile(d ContaPanelData) {
 		@contaSubmit("Salvar avatar")
 	</form>
 	<div class="flex items-center justify-between gap-3 text-sm">
-		<form method="POST" action="/conta/sair" hx-post="/conta/sair" hx-target="closest [data-panel]" hx-swap="outerHTML">
-			<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>
-			<button type="submit" class="rounded-lg px-3 py-2 text-neutral-300 ring-1 ring-white/10 transition hover:text-white hover:ring-white/25">Sair da conta</button>
-		</form>
+		@contaLogout(d.CSRFToken)
 		if d.HasAvatar {
 			<form method="POST" action="/conta/avatar/remover" hx-post="/conta/avatar/remover" hx-target="closest [data-panel]" hx-swap="outerHTML">
 				<input type="hidden" name="csrf_token" value={ d.CSRFToken }/>

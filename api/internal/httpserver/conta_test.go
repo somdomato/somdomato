@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/auth"
 	"github.com/somdomato/somdomato/api/internal/ergo"
@@ -48,8 +50,8 @@ func fakeErgo(t *testing.T, active *bool) *ergo.Client {
 
 func TestChatToken(t *testing.T) {
 	active := true
-	app := &App{Cfg: &config.Config{JWTSecret: "s", Env: "production"}, Log: slog.Default(), Ergo: fakeErgo(t, &active)}
-	session, err := auth.IssueMemberToken("s", "Zeca")
+	app := &App{Cfg: &config.Config{JWTSecret: "s", Env: "production"}, Log: slog.Default(), Ergo: fakeErgo(t, &active), Auth: offlineAuth(t)}
+	session, err := auth.IssueAccountToken("s", "Zeca", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func TestChatToken(t *testing.T) {
 		r := httptest.NewRequest("GET", "/conta/chat-token", nil)
 		r.Header.Set("Origin", origin)
 		if cookie != "" {
-			r.AddCookie(&http.Cookie{Name: memberCookieName, Value: cookie})
+			r.AddCookie(&http.Cookie{Name: sessionCookieName, Value: cookie})
 		}
 		w := httptest.NewRecorder()
 		handleChatToken(app)(w, r)
@@ -96,21 +98,35 @@ func TestChatToken(t *testing.T) {
 	}
 }
 
-// Os dois tipos de sessão usam o mesmo segredo e não podem se misturar.
-func TestMemberSessionIsolation(t *testing.T) {
-	member, _ := auth.IssueMemberToken("s", "Zeca")
-	if account, renew := auth.ParseMemberToken("s", member); account != "Zeca" || renew {
-		t.Errorf("sessão válida: %q %v", account, renew)
+// offlineAuth simula o banco fora do ar: a conta do chat segue logada, sem papel.
+func offlineAuth(t *testing.T) *auth.Store {
+	pool, err := pgxpool.New(context.Background(), "postgres://x@127.0.0.1:1/x?connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if account, _ := auth.ParseMemberToken("outro", member); account != "" {
-		t.Error("assinatura errada aceita")
+	t.Cleanup(pool.Close)
+	return auth.NewStore(pool)
+}
+
+func TestAccountSession(t *testing.T) {
+	app := &App{Cfg: &config.Config{JWTSecret: "s"}, Log: slog.Default(), Auth: offlineAuth(t)}
+	open := func(cookie, token string) *session {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.AddCookie(&http.Cookie{Name: cookie, Value: token})
+		return currentSession(app, r)
 	}
-	if c, err := auth.ParseToken("s", member); err == nil && c.UserID != 0 {
-		t.Error("sessão de ouvinte virou sessão do painel")
+	token, _ := auth.IssueAccountToken("s", "Zeca", true)
+	for _, cookie := range []string{sessionCookieName, legacySessionCookieName} {
+		if s := open(cookie, token); s.account() != "Zeca" || s.isAdmin() || s.legacy != (cookie == legacySessionCookieName) {
+			t.Errorf("%s: %+v", cookie, s)
+		}
 	}
-	ergoToken, _ := ergo.New("http://x", "t", "s").ChatToken("Zeca")
-	if account, _ := auth.ParseMemberToken("s", ergoToken); account != "" {
-		t.Error("token do chat aceito como sessão do site")
+	forged, _ := auth.IssueAccountToken("outro", "Zeca", true)
+	chat, _ := ergo.New("http://x", "t", "s").ChatToken("Zeca")
+	for name, bad := range map[string]string{"assinatura errada": forged, "token do chat": chat, "lixo": "x"} {
+		if s := open(sessionCookieName, bad); s != nil {
+			t.Errorf("%s aceito como sessão", name)
+		}
 	}
 }
 
@@ -148,7 +164,7 @@ func TestContaRequiresCSRF(t *testing.T) {
 	app := &App{Cfg: &config.Config{JWTSecret: "s"}, Log: slog.Default(), Ergo: fakeErgo(t, &active)}
 	mux := http.NewServeMux()
 	registerContaRoutes(mux, app)
-	for _, path := range []string{"entrar", "cadastrar", "sair", "avatar", "avatar/remover"} {
+	for _, path := range []string{"entrar", "cadastrar", "ligar", "sair", "avatar", "avatar/remover"} {
 		r := httptest.NewRequest("POST", "/conta/"+path, strings.NewReader(url.Values{"nick": {"zeca"}}.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		w := httptest.NewRecorder()

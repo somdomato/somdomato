@@ -164,7 +164,7 @@ type User struct {
 	ID           int64
 	Name         string
 	Email        string
-	Account      string // conta do chat, no lugar de e-mail e senha
+	Account      string // conta do chat; a senha dela fica no Ergo
 	PasswordHash string
 	Role         string
 	CreatedAt    time.Time

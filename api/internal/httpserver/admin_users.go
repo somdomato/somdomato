@@ -14,15 +14,16 @@ import (
 	admintpl "github.com/somdomato/somdomato/web/templates/pages/admin"
 )
 
-// /admin/usuarios junta quem entra com e-mail e as contas do chat. Com um
-// papel, a conta do chat entra no painel com a própria senha dela no Ergo.
+// Há um cadastro só: a conta do chat, criada no site ou no próprio chat. O papel
+// dado em /admin/usuarios decide se ela abre o painel. O e-mail é só do super
+// admin inicial, que pode ligar a ele a sua conta do chat (POST /conta/ligar).
 
 const usersPerPage = 50
 
-// authenticateAdmin confere o login do painel: com @ é e-mail; sem, é apelido
-// do chat (o IRC não aceita @ em apelido). Conta do chat sem papel volta como
-// Ouvinte, que o login recusa.
-func authenticateAdmin(app *App, r *http.Request, login, password string) (*models.User, error) {
+// authenticate confere o login, o mesmo no site e no painel: com @ é e-mail; sem,
+// é apelido do chat (o IRC não aceita @ em apelido). Conta sem papel volta como
+// Ouvinte.
+func authenticate(app *App, r *http.Request, login, password string) (*models.User, error) {
 	if strings.Contains(login, "@") {
 		return app.Auth.Authenticate(r.Context(), login, password)
 	}
@@ -43,7 +44,17 @@ func authenticateAdmin(app *App, r *http.Request, login, password string) (*mode
 	if user == nil {
 		user = &models.User{Name: account, Account: account, Role: string(rbac.RoleUser)}
 	}
+	// O nome no Ergo, com as maiúsculas do cadastro, é o que o chat espera.
+	user.Account = account
 	return user, nil
+}
+
+// openSession abre a sessão de quem passou por authenticate com esse login.
+func openSession(w http.ResponseWriter, r *http.Request, app *App, user *models.User, login string, remember bool) error {
+	if strings.Contains(login, "@") {
+		return startSession(w, app, user, remember)
+	}
+	return startAccountSession(w, r, app, user.Account, remember)
 }
 
 // chatUserMessages: o POST redireciona com ?msg=código, para a mensagem não
@@ -52,17 +63,20 @@ var chatUserMessages = map[string]struct {
 	text   string
 	status int
 }{
-	"ok":    {"Usuário do chat salvo.", http.StatusOK},
-	"papel": {"Papel inválido.", http.StatusBadRequest},
-	"conta": {"Esse apelido não está registrado no chat (ou está suspenso).", http.StatusNotFound},
-	"chat":  {"O chat não respondeu, então não deu para conferir o apelido. Tente de novo em instantes.", http.StatusBadGateway},
-	"erro":  {"Não foi possível salvar. Tente de novo.", http.StatusInternalServerError},
+	"ok":      {"Usuário salvo.", http.StatusOK},
+	"proprio": {"Você não pode mudar o próprio papel. Peça a outro administrador.", http.StatusBadRequest},
+	"papel":   {"Papel inválido.", http.StatusBadRequest},
+	"conta":   {"Esse apelido não está registrado no chat (ou está suspenso).", http.StatusNotFound},
+	"chat":    {"O chat não respondeu, então não deu para conferir o apelido. Tente de novo em instantes.", http.StatusBadGateway},
+	"erro":    {"Não foi possível salvar. Tente de novo.", http.StatusInternalServerError},
 }
 
 func handleAdminUsersList(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		d := admintpl.UsersPage{CSRFToken: ensureCSRFCookie(w, r), Search: cleanSearch(q.Get("q")), Nick: q.Get("apelido")}
+		d := admintpl.UsersPage{CSRFToken: ensureCSRFCookie(w, r), Search: cleanSearch(q.Get("q")), Nick: q.Get("apelido"), HasChat: app.Ergo != nil}
+		s := currentSession(app, r)
+		d.CanLink = d.HasChat && s.account() == ""
 		if m, ok := chatUserMessages[q.Get("msg")]; ok {
 			d.Message, d.IsError = m.text, m.status != http.StatusOK
 		}
@@ -73,7 +87,7 @@ func handleAdminUsersList(app *App) http.HandlerFunc {
 			d.Message, d.IsError = "Não foi possível carregar os usuários.", true
 		}
 		for _, p := range list {
-			item := admintpl.UserItem{ID: p.ID, Name: p.Name, Email: p.Email, Account: p.Account, Role: p.Role}
+			item := admintpl.UserItem{ID: p.ID, Name: p.Name, Email: p.Email, Account: p.Account, Role: p.Role, IsSelf: p.ID != 0 && p.ID == s.user.ID}
 			if p.Account != "" {
 				item.Src = "/avatar/" + url.PathEscape(p.Name) + "?v=" + strings.TrimSuffix(p.Avatar, ".jpg")
 			}
@@ -88,7 +102,14 @@ func handleAdminUsersList(app *App) http.HandlerFunc {
 // setChatRole devolve um código de chatUserMessages. Tirar o papel não
 // consulta o Ergo; dar exige que a conta exista e não esteja suspensa.
 func setChatRole(ctx context.Context, app *App, nick, role string) string {
+	target, err := app.Auth.AccountUser(ctx, nick)
+	if err != nil {
+		app.Log.Error("buscando papel", "error", err)
+		return "erro"
+	}
 	switch {
+	case target != nil && target.ID == ctx.Value(claimsCtxKey).(*auth.Claims).UserID:
+		return "proprio"
 	case !rbac.IsValidRole(role):
 		return "papel"
 	case nick == "":

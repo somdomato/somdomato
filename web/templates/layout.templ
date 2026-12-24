@@ -291,9 +291,8 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 					<a href="/enviar" data-modal-link="enviar-modal" class="hover:text-brand-300">Enviar música</a>
 					<a href="/artistas" class="hover:text-brand-300">Artistas</a>
 					<a href="/artistas#playlists" data-pl-open-library class="hover:text-brand-300">Playlists</a>
-					if isAdmin {
-						<a href="/admin" class="hover:text-brand-300">Painel admin</a>
-					}
+					// Atualizado junto com #conta-botao (ver components.ContaButton).
+					<a id="admin-link" href="/admin" hidden?={ !isAdmin } class="hover:text-brand-300">Painel admin</a>
 					// Vem à parte para o Layout não depender da sessão; vazio se
 					// as contas estiverem desligadas (ver httpserver/conta.go). No celular o
 					// menu rola na horizontal, então o botão vai para o canto.
