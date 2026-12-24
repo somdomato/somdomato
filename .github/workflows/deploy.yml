@@ -50,6 +50,11 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           go install github.com/a-h/templ/cmd/templ@${{ env.TEMPL_VERSION }}
 
+      # rsvg-convert, usado por api/internal/members nos avatares SVG (na VPS,
+      # quem instala é o Ansible).
+      - name: Instalar rsvg-convert
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+
       - name: make vet
         run: make vet
 
