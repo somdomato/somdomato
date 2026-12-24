@@ -1,0 +1,92 @@
+package admin
+
+import (
+	"github.com/somdomato/somdomato/web/templates/components"
+	"net/url"
+	"strconv"
+)
+
+// AvatarsPage alimenta /admin/avatares: os avatares dos ouvintes no chat.
+type AvatarsPage struct {
+	CSRFToken string
+	Nick      string // apelido já preenchido no formulário de envio
+	Search    string
+	Items     []AvatarItem
+	Info      StatsPageInfo
+	Message   string
+	IsError   bool
+}
+
+type AvatarItem struct{ Name, Src string }
+
+func (p AvatarsPage) pageURL(page int) templ.SafeURL {
+	return templ.URL("/admin/avatares?" + url.Values{"q": {p.Search}, "page": {strconv.Itoa(page)}}.Encode())
+}
+
+templ Avatars(p AvatarsPage, player *components.PlayerData) {
+	@Shell("Avatares", "avatars", player) {
+		<h1 class="text-xl font-bold">Avatares</h1>
+		<p class="mt-1 text-sm text-neutral-400">Fotos dos ouvintes no site e no chat. Vale para qualquer apelido registrado, mesmo de quem só entra por um programa de IRC.</p>
+		if p.Message != "" {
+			if p.IsError {
+				<p role="alert" class="mt-3 text-sm text-red-400">{ p.Message }</p>
+			} else {
+				<p role="status" class="mt-3 text-sm text-emerald-300">{ p.Message }</p>
+			}
+		}
+		<form method="POST" action="/admin/avatares" enctype="multipart/form-data" class="mt-4 grid items-end gap-3 rounded-xl bg-surface-raised p-4 text-sm ring-1 ring-white/5 sm:grid-cols-[1fr_1fr_auto]">
+			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
+			<label class="block min-w-0 text-neutral-300">
+				Apelido no chat
+				<input type="text" name="nick" value={ p.Nick } required maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" class="mt-1 w-full rounded-lg bg-surface px-3 py-2 text-base text-neutral-100 outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-500 sm:text-sm"/>
+			</label>
+			<label class="block min-w-0 text-neutral-300">
+				Imagem (até 10 MB)
+				<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" required class="mt-1 block w-full text-sm text-neutral-400 file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-white/10 file:px-4 file:py-2 file:text-sm file:font-medium file:text-neutral-100 hover:file:bg-white/15"/>
+			</label>
+			<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-500">Salvar avatar</button>
+		</form>
+		<form method="GET" action="/admin/avatares" role="search" class="mt-6 flex gap-2 text-sm">
+			<input type="search" name="q" value={ p.Search } placeholder="Buscar apelido" aria-label="Buscar apelido" class="min-w-0 flex-1 rounded-lg bg-surface-raised px-3 py-2 text-base text-neutral-100 outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-500 sm:text-sm"/>
+			<button type="submit" class="rounded-lg px-4 py-2 text-neutral-200 ring-1 ring-white/10 hover:bg-white/5">Buscar</button>
+		</form>
+		if len(p.Items) == 0 {
+			<p class={ tblEmpty }>
+				if p.Search != "" {
+					Nenhum avatar para esse apelido.
+				} else {
+					Ninguém enviou avatar ainda.
+				}
+			</p>
+		}
+		<ul class="mt-3 grid gap-2 sm:grid-cols-2">
+			for _, a := range p.Items {
+				<li class="flex items-center gap-3 rounded-xl bg-surface-raised p-3 ring-1 ring-white/5">
+					<img src={ a.Src } alt="" width="56" height="56" loading="lazy" class="h-14 w-14 shrink-0 rounded-full object-cover ring-1 ring-white/10"/>
+					<p class="min-w-0 flex-1 truncate font-medium" title={ a.Name }>{ a.Name }</p>
+					<a href={ templ.URL("/admin/avatares?" + url.Values{"apelido": {a.Name}}.Encode()) } hx-swap="innerHTML show:window:top" class="rounded-lg px-2 py-2 text-sm text-neutral-300 hover:bg-white/5">Trocar</a>
+					<form method="POST" action="/admin/avatares/remover" hx-confirm={ "Remover o avatar de " + a.Name + "?" }>
+						<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
+						<input type="hidden" name="nick" value={ a.Name }/>
+						<button type="submit" class="rounded-lg px-2 py-2 text-sm text-red-400 hover:bg-white/5">Remover</button>
+					</form>
+				</li>
+			}
+		</ul>
+		if p.Info.TotalPages() > 1 {
+			<nav class={ pagerWrap } aria-label="Paginação">
+				if p.Info.Page > 1 {
+					<a href={ p.pageURL(p.Info.Page - 1) } class={ pagerBtn }>Anterior</a>
+				} else {
+					<span class={ pagerOff }>Anterior</span>
+				}
+				<span class={ pagerInfo }>Página { strconv.Itoa(p.Info.Page) } de { strconv.Itoa(p.Info.TotalPages()) }</span>
+				if p.Info.Page < p.Info.TotalPages() {
+					<a href={ p.pageURL(p.Info.Page + 1) } class={ pagerBtn }>Próxima</a>
+				} else {
+					<span class={ pagerOff }>Próxima</span>
+				}
+			</nav>
+		}
+	}
+}

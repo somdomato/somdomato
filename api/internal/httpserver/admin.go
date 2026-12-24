@@ -75,6 +75,7 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 	registerAdminHomeRoutes(mux, app)
 	registerAdminToastRoutes(mux, app)
 	registerAdminLoginsRoutes(mux, app)
+	registerAdminAvatarsRoutes(mux, app)
 
 	mux.HandleFunc("GET /admin/usuarios", requirePermission(app, rbac.PermUsersManage, handleAdminUsersList(app)))
 	mux.HandleFunc("POST /admin/usuarios", requirePermission(app, rbac.PermUsersManage, requireCSRF(handleAdminUserCreate(app))))

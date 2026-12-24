@@ -34,6 +34,9 @@ func fakeErgo(t *testing.T, active *bool) *ergo.Client {
 			}
 		case "/v1/account_details":
 			out["success"] = zeca && *active
+			if zeca && *active {
+				out["accountName"] = "Zeca"
+			}
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	}))

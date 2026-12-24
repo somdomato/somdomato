@@ -47,3 +47,26 @@ func (s *Store) SetAvatar(ctx context.Context, name, file string) (old string, e
 	}
 	return old, nil
 }
+
+// Member é um ouvinte com avatar, para a listagem do painel.
+type Member struct{ Name, Avatar string }
+
+// WithAvatar lista quem tem avatar, filtrando por parte do nome ("" = todos).
+// actual é a página devolvida, já limitada às que existem.
+func (s *Store) WithAvatar(ctx context.Context, search string, page, perPage int) (list []Member, total, actual int, err error) {
+	const where = ` FROM members WHERE avatar <> '' AND strpos(account, $1) > 0`
+	search = Key(search)
+	if err := s.pool.QueryRow(ctx, `SELECT count(*)`+where, search).Scan(&total); err != nil {
+		return nil, 0, 1, fmt.Errorf("contando avatares: %w", err)
+	}
+	page = max(1, min(page, (total+perPage-1)/perPage))
+	rows, err := s.pool.Query(ctx, `SELECT name, avatar`+where+` ORDER BY account LIMIT $2 OFFSET $3`, search, perPage, (page-1)*perPage)
+	if err != nil {
+		return nil, total, page, fmt.Errorf("listando avatares: %w", err)
+	}
+	list, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Member])
+	if err != nil {
+		return nil, total, page, fmt.Errorf("lendo avatares: %w", err)
+	}
+	return list, total, page, nil
+}

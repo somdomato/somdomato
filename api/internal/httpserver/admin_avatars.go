@@ -1,0 +1,153 @@
+package httpserver
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/somdomato/somdomato/api/config"
+	"github.com/somdomato/somdomato/api/internal/members"
+	"github.com/somdomato/somdomato/api/rbac"
+	admintpl "github.com/somdomato/somdomato/web/templates/pages/admin"
+)
+
+const (
+	adminAvatarsPath = "/admin/avatares"
+	avatarsPerPage   = 48
+)
+
+// avatarMessages: o POST redireciona com ?msg=código, para a mensagem não vir
+// de texto livre na URL.
+var avatarMessages = map[string]struct {
+	text  string
+	isErr bool
+}{
+	"salvo":    {"Avatar salvo. No chat, ele aparece em até um minuto.", false},
+	"removido": {"Avatar removido. No chat, ele some em até um minuto.", false},
+	"imagem":   {"Escolha uma imagem JPEG, PNG, WebP ou GIF de até 10 MB.", true},
+	"conta":    {"Esse apelido não está registrado no chat (ou está suspenso).", true},
+	"chat":     {"O chat não respondeu, então não deu para conferir o apelido. Tente de novo em instantes.", true},
+	"erro":     {"Não foi possível salvar. Tente de novo.", true},
+}
+
+func registerAdminAvatarsRoutes(mux *http.ServeMux, app *App) {
+	perm := func(h http.HandlerFunc) http.HandlerFunc { return requirePermission(app, rbac.PermUsersManage, h) }
+	mux.HandleFunc("GET "+adminAvatarsPath, perm(handleAdminAvatars(app)))
+	mux.HandleFunc("POST "+adminAvatarsPath, limitBody(members.MaxAvatarBytes+64<<10, perm(requireCSRF(handleAdminAvatarSave(app)))))
+	mux.HandleFunc("POST "+adminAvatarsPath+"/remover", perm(requireCSRF(handleAdminAvatarRemove(app))))
+}
+
+func handleAdminAvatars(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		d := admintpl.AvatarsPage{
+			CSRFToken: ensureCSRFCookie(w, r),
+			Nick:      q.Get("apelido"),
+			Search:    strings.ToValidUTF8(strings.ReplaceAll(strings.TrimSpace(q.Get("q")), "\x00", ""), ""),
+		}
+		if m, ok := avatarMessages[q.Get("msg")]; ok {
+			d.Message, d.IsError = m.text, m.isErr
+		}
+		page, _ := strconv.Atoi(q.Get("page"))
+		list, total, page, err := app.Members.WithAvatar(r.Context(), d.Search, page, avatarsPerPage)
+		if err != nil {
+			app.Log.Error("listando avatares", "error", err)
+			d.Message, d.IsError = "Não foi possível carregar os avatares.", true
+		}
+		for _, m := range list {
+			d.Items = append(d.Items, admintpl.AvatarItem{
+				Name: m.Name, Src: "/avatar/" + url.PathEscape(m.Name) + "?v=" + strings.TrimSuffix(m.Avatar, ".jpg"),
+			})
+		}
+		d.Info = admintpl.StatsPageInfo{Page: page, PerPage: avatarsPerPage, Total: total}
+		player := buildPlayerData(r.Context(), app, config.DefaultGenre)
+		render(w, admintpl.Avatars(d, &player))
+	}
+}
+
+// formNick lê o apelido do formulário; "" se não puder ser um nome de conta.
+func formNick(r *http.Request) string {
+	nick := strings.TrimSpace(r.PostFormValue("nick"))
+	if len(nick) > 64 || !utf8.ValidString(nick) || strings.ContainsRune(nick, 0) {
+		return ""
+	}
+	return nick
+}
+
+func handleAdminAvatarSave(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		nick := formNick(r)
+		done := func(msg string) {
+			to := url.Values{"msg": {msg}}
+			if avatarMessages[msg].isErr {
+				to.Set("apelido", nick)
+			}
+			http.Redirect(w, r, adminAvatarsPath+"?"+to.Encode(), http.StatusSeeOther)
+		}
+		if nick == "" {
+			done("conta")
+			return
+		}
+		f, _, err := r.FormFile("avatar")
+		if err != nil {
+			done("imagem")
+			return
+		}
+		defer f.Close()
+		data, err := io.ReadAll(f)
+		if err != nil {
+			done("imagem")
+			return
+		}
+		if app.Ergo == nil {
+			done("chat")
+			return
+		}
+		account, err := app.Ergo.Lookup(r.Context(), nick)
+		if err != nil {
+			app.Log.Error("conferindo apelido do avatar", "error", err)
+			done("chat")
+			return
+		}
+		if account == "" {
+			done("conta")
+			return
+		}
+		file, err := members.SaveAvatar(app.Cfg.CoversDir, data)
+		if errors.Is(err, members.ErrBadImage) {
+			done("imagem")
+			return
+		}
+		if err == nil {
+			err = replaceAvatar(app, r, account, file)
+		}
+		if err != nil {
+			app.Log.Error("salvando avatar pelo painel", "error", err)
+			done("erro")
+			return
+		}
+		app.Log.Info("avatar trocado pelo painel", "account", account, "admin", claimsFromRequest(app, r).UserID)
+		done("salvo")
+	}
+}
+
+// handleAdminAvatarRemove não consulta o Ergo: precisa funcionar também para
+// conta suspensa ou apagada.
+func handleAdminAvatarRemove(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		msg := "removido"
+		if nick := formNick(r); nick == "" {
+			msg = "erro"
+		} else if err := replaceAvatar(app, r, nick, ""); err != nil {
+			app.Log.Error("removendo avatar pelo painel", "error", err)
+			msg = "erro"
+		} else {
+			app.Log.Info("avatar removido pelo painel", "account", nick, "admin", claimsFromRequest(app, r).UserID)
+		}
+		http.Redirect(w, r, adminAvatarsPath+"?msg="+msg, http.StatusSeeOther)
+	}
+}

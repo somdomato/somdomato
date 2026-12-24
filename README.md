@@ -424,6 +424,8 @@ mesma senha.
   nele, a pessoa entra com o apelido e a senha.
 - **Avatar:** `GET /avatar/{apelido}` devolve a imagem (256x256) ou, para quem
   não tem uma, um SVG com a inicial.
+- **Moderação:** `/admin/avatares` (permissão `users:manage`) lista, troca e
+  remove avatares, inclusive de quem só usa o chat por um cliente IRC.
 - **Sessão:** cookie de 30 dias, renovado com o uso. Trocar a senha no chat não
   encerra as sessões do site; suspender a conta (`/msg NickServ SUSPEND ADD <conta>`)
   encerra a sessão na próxima vez que o chat abrir.

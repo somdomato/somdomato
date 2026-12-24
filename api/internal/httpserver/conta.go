@@ -403,13 +403,13 @@ func handleChatToken(app *App) http.HandlerFunc {
 		}
 		// O Ergo não confere suspensão ao aceitar o token; conta suspensa ou
 		// apagada também perde a sessão do site.
-		active, err := app.Ergo.Active(r.Context(), account)
+		name, err := app.Ergo.Lookup(r.Context(), account)
 		if err != nil {
 			app.Log.Error("emitindo token do chat", "error", err)
 			http.Error(w, "chat indisponível", http.StatusBadGateway)
 			return
 		}
-		if !active {
+		if name == "" {
 			setMemberCookie(w, app, "", -1)
 			w.WriteHeader(http.StatusNoContent)
 			return

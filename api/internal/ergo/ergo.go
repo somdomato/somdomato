@@ -111,21 +111,25 @@ func (c *Client) Register(ctx context.Context, account, password string) error {
 	return fmt.Errorf("cadastrando no Ergo: %s", res.Error)
 }
 
-// Active diz se a conta existe e não está suspensa.
-func (c *Client) Active(ctx context.Context, account string) (bool, error) {
+// Lookup devolve o nome da conta como foi cadastrado, ou vazio se ela não
+// existe ou está suspensa.
+func (c *Client) Lookup(ctx context.Context, account string) (name string, err error) {
 	res, err := c.call(ctx, "account_details", map[string]string{"accountName": account})
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	if res.ErrorCode != "" {
-		return false, fmt.Errorf("consultando conta no Ergo: %s", res.Error)
+		return "", fmt.Errorf("consultando conta no Ergo: %s", res.Error)
 	}
-	return res.Success, nil
+	if !res.Success {
+		return "", nil
+	}
+	return res.AccountName, nil
 }
 
 // ChatToken emite o token com que o webchat entra na conta (SASL IRCV3BEARER,
 // ver accounts.jwt-auth no Ergo). O Ergo aceita o token sem olhar suspensão:
-// confira Active antes.
+// confira Lookup antes.
 func (c *Client) ChatToken(account string) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"preferred_username": account,
