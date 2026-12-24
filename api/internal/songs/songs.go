@@ -124,15 +124,10 @@ func (s *Store) ListTitlesByArtist(ctx context.Context, artist string) ([]string
 
 // ListTopRequested retorna as músicas mais pedidas (requests_count > 0),
 // ordenadas por contagem decrescente — usado no bloco "Top 10" da home.
-// ListTopRequested inclui, além dos campos padrão, quantas vezes cada
-// música já tocou (PlaysCount) — usado para exibir o contador no bloco
-// "Top 10". Por trazer essa coluna extra, não reusa scanSong/selectFields
-// (compartilhados com consultas que não precisam desse dado).
 func (s *Store) ListTopRequested(ctx context.Context, limit int) ([]models.Song, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT s.id, s.title, s.artist, s.album, s.path, `+cover.FallbackSQL+`,
-		       s.time_slots, s.rotation, s.genre, s.allowed_in_general, s.requests_count, s.likes_count, s.created_at,
-		       (SELECT count(*) FROM queue_entries qe WHERE qe.song_id = s.id AND qe.status = 'played')
+		       s.time_slots, s.rotation, s.genre, s.allowed_in_general, s.requests_count, s.likes_count, s.created_at
 		FROM songs s
 		LEFT JOIN artist_covers ac ON ac.artist_name = s.artist
 		WHERE s.requests_count > 0
@@ -146,7 +141,7 @@ func (s *Store) ListTopRequested(ctx context.Context, limit int) ([]models.Song,
 	for rows.Next() {
 		var song models.Song
 		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &song.Album, &song.Path, &song.Cover, &song.TimeSlots,
-			&song.Rotation, &song.Genre, &song.AllowedInGeneral, &song.RequestsCount, &song.LikesCount, &song.CreatedAt, &song.PlaysCount); err != nil {
+			&song.Rotation, &song.Genre, &song.AllowedInGeneral, &song.RequestsCount, &song.LikesCount, &song.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, song)
@@ -154,10 +149,34 @@ func (s *Store) ListTopRequested(ctx context.Context, limit int) ([]models.Song,
 	return out, rows.Err()
 }
 
+// Rotations devolve o degrau de rotação (config.RotationType) de cada id em
+// `songIDs` — usado no bloco "Próximas", cuja fila não traz esse dado.
+func (s *Store) Rotations(ctx context.Context, songIDs []int64) (map[int64]string, error) {
+	out := make(map[int64]string, len(songIDs))
+	if len(songIDs) == 0 {
+		return out, nil
+	}
+
+	rows, err := s.pool.Query(ctx, `SELECT id, rotation FROM songs WHERE id = ANY($1)`, songIDs)
+	if err != nil {
+		return nil, fmt.Errorf("buscando rotações: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var id int64
+		var rotation string
+		if err := rows.Scan(&id, &rotation); err != nil {
+			return nil, err
+		}
+		out[id] = rotation
+	}
+	return out, rows.Err()
+}
+
 // PlayCounts devolve, para cada id em `songIDs`, quantas vezes a música já
-// tocou (queue_entries com status 'played') — usado para os blocos
-// "Últimas"/"Próximas" a partir de uma lista de ids já resolvida em outro
-// lugar (fila, histórico). IDs sem nenhuma execução simplesmente não
+// tocou (queue_entries com status 'played') — usado na
+// página da música e no admin. IDs sem nenhuma execução simplesmente não
 // aparecem no mapa — trate ausência como zero.
 func (s *Store) PlayCounts(ctx context.Context, songIDs []int64) (map[int64]int, error) {
 	out := make(map[int64]int, len(songIDs))

@@ -236,7 +236,7 @@ type songVoteResponse struct {
 	Rotation string `json:"rotation"`
 	// Weight é o peso efetivo no sorteio (rotation.SongWeight): degrau ×
 	// multiplicador por votos — cada curtida já o altera, mesmo sem
-	// trocar de degrau. Mesmo valor do "Peso" da lista "Últimas".
+	// trocar de degrau.
 	Weight float64 `json:"weight"`
 }
 
@@ -292,7 +292,7 @@ func handleSongVotesPost(app *App) http.HandlerFunc {
 }
 
 // buildNextSongList monta os até 10 primeiros itens da fila como
-// SongListItem, com PlayCount preenchido (ver songs.Store.PlayCounts) —
+// SongListItem, com Rotation preenchido (ver songs.Store.Rotations) —
 // compartilhado entre o render inicial da home e o broadcast SSE de
 // "Próximas" (ver broadcastQueueUpdated em internal_radio.go).
 func buildNextSongList(ctx context.Context, app *App, queueEntries []models.QueueEntry) []components.SongListItem {
@@ -306,26 +306,25 @@ func buildNextSongList(ctx context.Context, app *App, queueEntries []models.Queu
 		ids = append(ids, e.SongID)
 	}
 
-	counts, err := app.Songs.PlayCounts(ctx, ids)
+	rotations, err := app.Songs.Rotations(ctx, ids)
 	if err != nil {
-		app.Log.Error("contando execuções para 'Próximas'", "error", err)
+		app.Log.Error("buscando rotações para 'Próximas'", "error", err)
 		return next
 	}
 	for i := range next {
-		next[i].PlayCount = counts[next[i].ID]
+		next[i].Rotation = rotations[next[i].ID]
 	}
 	return next
 }
 
-// buildTop10List converte o resultado de ListTopRequested (que já traz
-// PlaysCount) para o formato exibido no bloco "Top 10" — compartilhado
+// buildTop10List converte o resultado de ListTopRequested para o formato exibido no bloco "Top 10" — compartilhado
 // entre o render inicial da home e o broadcast SSE (ver
 // broadcastTop10Updated em internal_radio.go).
 func buildTop10List(topSongs []models.Song) []components.TopRequestItem {
 	top10 := make([]components.TopRequestItem, 0, len(topSongs))
 	for _, s := range topSongs {
 		top10 = append(top10, components.TopRequestItem{
-			SongListItem: components.SongListItem{ID: s.ID, Title: s.Title, Artist: s.Artist, Cover: s.Cover, PlayCount: s.PlaysCount},
+			SongListItem: components.SongListItem{ID: s.ID, Title: s.Title, Artist: s.Artist, Cover: s.Cover, Rotation: s.Rotation},
 			Count:        s.RequestsCount,
 		})
 	}
@@ -336,8 +335,7 @@ func fetchRecentlyPlayed(ctx context.Context, app *App, genre string, limit int)
 	rows, err := app.Pool.Query(ctx, `
 		SELECT s.id, s.title, s.artist,
 		       `+cover.FallbackSQL+`,
-		       qe.ended_at, s.rotation, s.likes_count, s.dislikes_count,
-		       (SELECT count(*) FROM queue_entries qe2 WHERE qe2.song_id = s.id AND qe2.status = 'played')
+		       qe.ended_at, s.rotation
 		FROM queue_entries qe
 		JOIN songs s ON s.id = qe.song_id
 		LEFT JOIN artist_covers ac ON ac.artist_name = s.artist
@@ -352,15 +350,12 @@ func fetchRecentlyPlayed(ctx context.Context, app *App, genre string, limit int)
 	for rows.Next() {
 		var item components.SongListItem
 		var endedAt *time.Time
-		var song models.Song
-		if err := rows.Scan(&item.ID, &item.Title, &item.Artist, &item.Cover, &endedAt,
-			&song.Rotation, &song.LikesCount, &song.DislikesCount, &item.PlayCount); err != nil {
+		if err := rows.Scan(&item.ID, &item.Title, &item.Artist, &item.Cover, &endedAt, &item.Rotation); err != nil {
 			return nil, err
 		}
 		if endedAt != nil {
 			item.PlayedAt = *endedAt
 		}
-		item.Weight = rotation.SongWeight(song)
 		out = append(out, item)
 	}
 	return out, rows.Err()

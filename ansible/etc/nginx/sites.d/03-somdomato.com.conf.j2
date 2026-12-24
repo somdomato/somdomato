@@ -1,3 +1,8 @@
+# Variáveis $sdm_ban_* usadas por todos os sites (geo e map ficam no contexto
+# http). O include é explícito porque o nginx.conf da VPS não carrega
+# conf.d/*.conf; onde ele carrega, a repetição é inofensiva.
+include /etc/nginx/conf.d/somdomato-bans.conf;
+
 # Texto do status usado por errors/error.html (o Nginx só fornece $status).
 # Vale para todos os sites: map fica no contexto http.
 map $status $status_text {

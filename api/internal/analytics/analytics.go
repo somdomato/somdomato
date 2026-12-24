@@ -86,6 +86,15 @@ func (s *Store) Ping(ctx context.Context, visitorID, path string) error {
 	return err
 }
 
+// RecordInstall registra a instalação do app por um visitante. Só a primeira
+// conta: o cliente pode avisar de novo a cada abertura.
+func (s *Store) RecordInstall(ctx context.Context, visitorID, platform string) error {
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO pwa_installs (visitor_id, platform) VALUES ($1, $2)
+		ON CONFLICT (visitor_id) DO NOTHING`, visitorID, platform)
+	return err
+}
+
 // RecordListenerSample grava uma amostra de ouvintes por gênero — chamado
 // periodicamente a partir do polling do Icecast já existente (ver
 // cmd/server/main.go).
@@ -164,6 +173,35 @@ func (s *Store) Totals(ctx context.Context, from, to time.Time) (models.Analytic
 		t.PeakAt = *peakAt
 	}
 	return t, err
+}
+
+// InstallStats conta as instalações do app por plataforma: no período, no
+// período anterior (zero se não houver) e no total.
+func (s *Store) InstallStats(ctx context.Context, r models.StatsRange) (models.InstallStats, error) {
+	prevFrom, prevTo := r.PrevFrom, r.PrevTo
+	if !r.HasPrev() {
+		prevFrom, prevTo = r.From, r.From
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT platform,
+		       COUNT(*) FILTER (WHERE created_at >= $1 AND created_at < $2),
+		       COUNT(*) FILTER (WHERE created_at >= $3 AND created_at < $4),
+		       COUNT(*)
+		FROM pwa_installs GROUP BY platform`, r.From, r.To, prevFrom, prevTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := models.InstallStats{}
+	for rows.Next() {
+		var platform string
+		var c models.InstallCount
+		if err := rows.Scan(&platform, &c.Period, &c.Prev, &c.Total); err != nil {
+			return nil, err
+		}
+		out[platform] = c
+	}
+	return out, rows.Err()
 }
 
 var pageSortSQL = map[models.PageSort]string{

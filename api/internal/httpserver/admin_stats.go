@@ -199,7 +199,7 @@ func loadFullStats(ctx context.Context, app *App, d *admintpl.StatsData) {
 	rg := d.Range
 	f := d.Filter
 	a := app.Analytics
-	var err1, err2, err3, err4, err5, err6, err7, err8, err9, err10, err11 error
+	var err1, err2, err3, err4, err5, err6, err7, err8, err9, err10, err11, err12 error
 
 	parallel(
 		func() { d.Totals, err1 = a.Totals(ctx, rg.From, rg.To) },
@@ -229,6 +229,7 @@ func loadFullStats(ctx context.Context, app *App, d *admintpl.StatsData) {
 		},
 		func() { d.TopDays, err10 = a.TopDays(ctx, rg.From, rg.To, statsTopDays) },
 		func() { d.Live, err11 = app.liveStats(ctx) },
+		func() { d.Installs, err12 = a.InstallStats(ctx, rg) },
 		func() { loadStatsPages(ctx, app, d) },
 		func() { loadStatsMonths(ctx, app, d) },
 	)
@@ -242,6 +243,7 @@ func loadFullStats(ctx context.Context, app *App, d *admintpl.StatsData) {
 		{"série de ouvintes anterior", err6}, {"mapa de calor", err7},
 		{"audiência por rádio", err8}, {"audiência por rádio anterior", err9},
 		{"dias mais movimentados", err10}, {"ao vivo", err11},
+		{"instalações do app", err12},
 	} {
 		app.logStatsErr(e.what, e.err)
 	}

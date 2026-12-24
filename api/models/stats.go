@@ -261,6 +261,39 @@ type AnalyticsTotals struct {
 	ListenerHours float64   // horas ouvidas (soma das amostras por minuto / 60)
 }
 
+// Plataformas de instalação do app (PWA), enviadas por static/js/install.js.
+const (
+	PlatformAndroid = "android"
+	PlatformIOS     = "ios"
+	PlatformDesktop = "desktop"
+)
+
+func IsValidInstallPlatform(s string) bool {
+	return s == PlatformAndroid || s == PlatformIOS || s == PlatformDesktop
+}
+
+// InstallCount conta instalações do app: no período, no anterior e desde
+// sempre.
+type InstallCount struct {
+	Period int64
+	Prev   int64
+	Total  int64
+}
+
+// InstallStats são as instalações do app por plataforma.
+type InstallStats map[string]InstallCount
+
+// Sum soma todas as plataformas.
+func (s InstallStats) Sum() InstallCount {
+	var t InstallCount
+	for _, c := range s {
+		t.Period += c.Period
+		t.Prev += c.Prev
+		t.Total += c.Total
+	}
+	return t
+}
+
 // PagesPerVisitor é a média de páginas vistas por visitante.
 func (t AnalyticsTotals) PagesPerVisitor() float64 {
 	if t.Visitors == 0 {

@@ -18,6 +18,7 @@ type StatsData struct {
 	Totals           models.AnalyticsTotals
 	PrevTotals       models.AnalyticsTotals
 	Live             models.LiveStats
+	Installs         models.InstallStats
 	Pages            []models.PageStat
 	PagesInfo        StatsPageInfo
 	VisitSeries      []models.VisitPoint
@@ -155,6 +156,23 @@ func (d StatsData) kpis() []kpi {
 			Delta: makeDelta(t.ListenerHours, p.ListenerHours, fmtDec(p.ListenerHours, 0)+" h", has),
 			Tip:   "Tempo total de escuta: cada ouvinte conectado por um minuto conta 1/60 h.",
 		},
+	}
+}
+
+// installKPIs: instalações do app (PWA) no período, no total e por plataforma.
+func (d StatsData) installKPIs() []kpi {
+	card := func(label string, c models.InstallCount, tip string) kpi {
+		return kpi{
+			Label: label, Value: fmtInt(c.Period), Hint: fmtInt(c.Total) + " desde o início",
+			Delta: makeDelta(float64(c.Period), float64(c.Prev), fmtInt(c.Prev), d.Range.HasPrev()),
+			Tip:   tip,
+		}
+	}
+	return []kpi{
+		card("Instalações do app", d.Installs.Sum(), "Aparelhos que instalaram o app no período. Cada navegador conta uma vez, mesmo se reinstalar. Desinstalações não são detectadas."),
+		card("App no Android", d.Installs[models.PlatformAndroid], "Contada quando o navegador confirma a instalação ou na primeira abertura pelo ícone."),
+		card("App no iPhone/iPad", d.Installs[models.PlatformIOS], "O iOS não avisa quando o app é instalado: conta na primeira abertura pelo ícone."),
+		card("App no computador", d.Installs[models.PlatformDesktop], "Contada quando o navegador confirma a instalação ou na primeira abertura pelo ícone."),
 	}
 }
 
@@ -468,6 +486,9 @@ templ StatsContent(data StatsData) {
 		</div>
 		<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 			for _, k := range data.kpis() {
+				@kpiCard(k)
+			}
+			for _, k := range data.installKPIs() {
 				@kpiCard(k)
 			}
 		</div>

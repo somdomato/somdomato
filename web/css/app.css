@@ -264,13 +264,13 @@ html.show-install .app-now { min-height: 0; }
 .app-station-bars i:nth-child(3) { animation-delay: -0.3s !important; }
 
 /* ── Programação e pedidos ─────────────────────────────────────────── */
-/* As linhas são as mesmas do site (components/songlist.templ), sem os selos
-   de peso e de execuções. !important porque são utilitários lá. */
+/* As linhas são as mesmas do site (components/songlist.templ), sem as
+   barras de peso. !important porque são utilitários lá. */
 [data-list] { display: none; }
 .app[data-current-list="proximas"] [data-list="proximas"],
 .app[data-current-list="ultimas"] [data-list="ultimas"],
 .app[data-current-list="top10"] [data-list="top10"] { display: block; }
-#app-schedule :is([title^="Peso"], [title^="Vezes que"]) { display: none !important; }
+#app-schedule [title^="Peso"] { display: none !important; }
 #app-schedule ul { background: none !important; }
 #app-schedule li { padding: 0.625rem 0 !important; }
 #app-schedule li .cover { width: 3rem !important; height: 3rem !important; border-radius: 0.625rem !important; }

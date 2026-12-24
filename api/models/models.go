@@ -20,7 +20,7 @@ type Song struct {
 	VoteShift        int
 	// PlaysCount é quantas vezes a música já tocou (queue_entries com
 	// status 'played') — só preenchido por consultas que pedem
-	// explicitamente esse dado (ver songs.Store.ListTopRequested e
+	// explicitamente esse dado (ver
 	// songs.Store.PlayCounts), fica zero nas demais.
 	PlaysCount int
 	CreatedAt  time.Time

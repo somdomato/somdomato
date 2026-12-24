@@ -66,8 +66,7 @@
 	// data-active e os anteriores com data-filled. Um voto pode deslocar a
 	// rotação (songs.Store.Vote), por isso roda a cada GET e POST.
 	// O rótulo também mostra o peso efetivo (degrau × votos, ver
-	// rotation.SongWeight), no mesmo formato do "Peso" da lista "Últimas"
-	// (components.formatWeight): cada curtida já o altera, mesmo sem
+	// rotation.SongWeight): cada curtida já o altera, mesmo sem
 	// trocar de degrau.
 	const formatWeight = (w) => w.toFixed(1).replace(/\.0$/, "").replace(".", ",");
 

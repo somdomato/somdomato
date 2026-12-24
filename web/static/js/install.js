@@ -39,8 +39,21 @@
 		},
 	};
 
+	// Conta a instalação em /admin/estatisticas. O iOS não tem o evento
+	// appinstalled, então abrir pelo ícone também avisa; o servidor conta cada
+	// visitante uma vez só. Sem confirmação, tenta de novo na próxima abertura.
+	const REPORTED_KEY = "sdm-install-reported";
+	const reportInstall = () => {
+		if (store.get(REPORTED_KEY)) return;
+		const platform = ios ? "ios" : android ? "android" : "desktop";
+		fetch(`/track/install?platform=${platform}`, { method: "POST", keepalive: true })
+			.then((res) => res.ok && store.set(REPORTED_KEY, "1"))
+			.catch(() => {});
+	};
+
 	if (standalone) {
 		root.classList.add("is-standalone");
+		reportInstall();
 		// Quem instalou quer o app: a home aberta dentro dele (ex.: link
 		// compartilhado capturado pelo Android) vira a tela do app.
 		if (location.pathname === "/") {
@@ -86,6 +99,7 @@
 		deferred = null;
 		root.classList.remove("can-install");
 		store.set(INSTALLED_KEY, "1");
+		reportInstall();
 		refresh();
 		document.getElementById("install-modal")?.close();
 	});

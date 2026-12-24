@@ -8,7 +8,7 @@ GOBIN = $(shell go env GOPATH)/bin
 .PHONY: help setup dev air up down build-images restart logs ps \
         templ css css-watch migrate seed cleanup-jingles test lint vet fmt \
         build deploy tools clean \
-        provision provision-check provision-tags pull-music
+        provision provision-check provision-tags pull-music telescope
 
 help: ## Mostra esta ajuda
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -87,17 +87,24 @@ cleanup-jingles: ## Lista (dry-run) vinhetas indevidamente inseridas em songs �
 pull-music: ## Puxa as músicas da VPS para uma pasta local (OGG, MP3 ou ambos)
 	./scripts/pull-music.sh
 
+telescope: ## Inspeciona a VPS: serviços, Nginx, API, rádio, banco e erros (só leitura)
+	@./scripts/telescope.sh
+
 # ── Provisionamento da VPS (Ansible) ─────────────────────────────────────────
 
+# Oculta só o aviso de DSA obsoleto, emitido pelo próprio Ansible ao importar a
+# cryptography; os demais avisos continuam aparecendo.
+ANSIBLE_PLAYBOOK := PYTHONWARNINGS="ignore:DSA is deprecated:UserWarning" ansible-playbook
+
 provision: ## Provisiona/atualiza a VPS de produção via Ansible
-	cd ansible && ansible-playbook -i inventory.ini playbook.yml
+	cd ansible && $(ANSIBLE_PLAYBOOK) -i inventory.ini playbook.yml
 
 provision-check: ## Dry run do provisionamento (não aplica nada)
-	cd ansible && ansible-playbook -i inventory.ini playbook.yml --check
+	cd ansible && $(ANSIBLE_PLAYBOOK) -i inventory.ini playbook.yml --check
 
 provision-tags: ## Provisiona só as tags indicadas (uso: make provision-tags TAGS=nginx,ssl)
 	@if [ -z "$(TAGS)" ]; then echo "Uso: make provision-tags TAGS=nginx,ssl"; exit 1; fi
-	cd ansible && ansible-playbook -i inventory.ini playbook.yml --tags $(TAGS)
+	cd ansible && $(ANSIBLE_PLAYBOOK) -i inventory.ini playbook.yml --tags $(TAGS)
 
 # ── Build local (sem Podman) ─────────────────────────────────────────────
 

@@ -24,6 +24,7 @@ Infra-estrutura de audio para as massas.
   - [Envio de músicas via Deezer (`/enviar`)](#envio-de-músicas-via-deezer-enviar)
   - [Formatos de áudio (MP3 e OGG) — `api/internal/audiofile`](#formatos-de-áudio-mp3-e-ogg--apiinternalaudiofile)
   - [Baixar as músicas da VPS (`make pull-music`)](#baixar-as-músicas-da-vps-make-pull-music)
+  - [Inspecionar a VPS (`make telescope`)](#inspecionar-a-vps-make-telescope)
   - [Capas de artistas (`api/internal/artistcover`)](#capas-de-artistas-apiinternalartistcover)
   - [Sessões e logins do painel](#sessões-e-logins-do-painel)
   - [Contas dos ouvintes (`/conta`)](#contas-dos-ouvintes-conta)
@@ -366,6 +367,13 @@ formato — original, MP3 ou ambos — e a pasta de destino. Requer `gum`,
 `rsync` e, para gerar MP3, `ffmpeg`. Rodar de novo só traz o que mudou; nada
 é apagado, nem na VPS nem no destino. Usa `nginx@tyche` por padrão; para
 outro servidor: `HOST=usuario@host make pull-music`.
+
+### Inspecionar a VPS (`make telescope`)
+
+`scripts/telescope.sh` mostra recursos, serviços, validade da configuração do
+Nginx, API, transmissões, banco, certificados e erros recentes. Só lê, não
+altera nada, e usa o acesso SSH de `ansible/inventory.ini`. Para mudar o
+período e a quantidade de erros: `SINCE="2 hours ago" MAX_LINES=30 make telescope`.
 
 ### Capas de artistas (`api/internal/artistcover`)
 

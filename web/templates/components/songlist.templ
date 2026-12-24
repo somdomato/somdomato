@@ -3,6 +3,8 @@ package components
 import (
 	"net/url"
 	"time"
+
+	"github.com/somdomato/somdomato/api/config"
 )
 
 type SongListItem struct {
@@ -12,30 +14,48 @@ type SongListItem struct {
 	Cover     string
 	IsRequest bool
 	PlayedAt  time.Time
-	// Weight é o peso efetivo da música no sorteio do AutoDJ
-	// (rotation.SongWeight): peso do degrau de rotação × multiplicador de
-	// curtidas/descurtidas (rotation.VoteFactor) — só preenchido para o
-	// bloco "Últimas" (ver fetchRecentlyPlayed em httpserver/public.go).
-	Weight float64
-	// PlayCount é quantas vezes a música já tocou (queue_entries com status
-	// 'played') — mostrado nos três blocos (Últimas/Próximas/Top 10), ver
-	// songs.Store.PlayCounts e songs.Store.ListTopRequested.
-	PlayCount int
+	// Rotation é o degrau de rotação da música (config.RotationType),
+	// mostrado como barras por weightBars nos blocos Últimas/Próximas/Top 10.
+	Rotation string
 	// Path é a URL da página da música (/musicas/{artista}/{musica}) — só
 	// preenchido onde há link para ela (ver artistSongItems em
 	// httpserver/song_page.go).
 	Path string
 }
 
-// playCountBadge mostra quantas vezes a música já tocou — usado nos três
-// blocos (Últimas, Próximas e Top 10).
-templ playCountBadge(n int) {
-	<span title="Vezes que já tocou" class="badge-pill self-end bg-neutral-800 text-neutral-400 ring-white/10">
-		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-2.5 w-2.5 shrink-0">
-			<path d="M8 5v14l11-7z"></path>
-		</svg>
-		{ itoa(int64(n)) }x
-	</span>
+// weightBarHeights são as alturas das barras de weightBars, da menor para a maior.
+var weightBarHeights = []string{"h-1", "h-1.5", "h-2", "h-2.5", "h-3"}
+
+// weightBarsStyle devolve quantas barras, a cor e o nome de um degrau de
+// rotação. Vazio equivale a "normal" (como em rotation.SongWeight);
+// "inativo" não tem barras.
+func weightBarsStyle(rotation string) (count int, color, name string) {
+	switch config.RotationType(rotation) {
+	case config.RotationUltraleve:
+		return 1, "bg-red-500", "Ultra-leve"
+	case config.RotationLeve:
+		return 2, "bg-yellow-400", "Leve"
+	case config.RotationNormal, "":
+		return 3, "bg-orange-500", "Normal"
+	case config.RotationPesado:
+		return 4, "bg-blue-500", "Pesado"
+	case config.RotationUltrapesada:
+		return 5, "bg-green-500", "Ultra-pesado"
+	}
+	return 0, "", ""
+}
+
+// weightBars mostra o peso (degrau de rotação) da música como barras
+// verticais crescentes — usado nos blocos Últimas, Próximas e Top 10.
+templ weightBars(rotation string) {
+	{{ count, color, name := weightBarsStyle(rotation) }}
+	if count > 0 {
+		<span role="img" title={ "Peso: " + name } aria-label={ "Peso: " + name } class="inline-flex h-3 shrink-0 items-end gap-0.5 self-end">
+			for _, height := range weightBarHeights[:count] {
+				<span class={ "w-1 rounded-sm", height, color }></span>
+			}
+		</span>
+	}
 }
 
 // SourceBadge sinaliza se a música entrou na fila por pedido de um ouvinte
@@ -109,17 +129,12 @@ templ songListItems(items []SongListItem, emptyMessage string, showSource bool) 
 					if showSource {
 						<div class="flex shrink-0 flex-col items-end gap-1">
 							@SourceBadge(item.IsRequest)
-							@playCountBadge(item.PlayCount)
+							@weightBars(item.Rotation)
 						</div>
 					} else if !item.PlayedAt.IsZero() {
 						<div class="flex shrink-0 flex-col items-end gap-1">
 							<time datetime={ item.PlayedAt.UTC().Format(time.RFC3339) } data-relative="true" class="self-end text-[9px] font-medium tracking-wide text-neutral-500"></time>
-							<div class="flex items-center gap-1">
-								<span title="Peso efetivo no sorteio (rotação × votos)" class="badge-pill bg-neutral-800 text-neutral-400 ring-white/10">
-									Peso { formatWeight(item.Weight) }
-								</span>
-								@playCountBadge(item.PlayCount)
-							</div>
+							@weightBars(item.Rotation)
 						</div>
 					}
 				</li>
@@ -178,7 +193,7 @@ templ topRequestsItems(items []TopRequestItem, emptyMessage string) {
 						<span title="Vezes pedida" class="badge-pill self-end bg-amber-500/15 text-amber-300 ring-amber-400/25">
 							{ itoa(int64(item.Count)) }x
 						</span>
-						@playCountBadge(item.PlayCount)
+						@weightBars(item.Rotation)
 					</div>
 				</li>
 			}
