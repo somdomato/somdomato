@@ -2160,7 +2160,7 @@ func pagesSection(data StatsData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 152, "<form id=\"stats-pages-controls\" action=\"/admin/estatisticas\" method=\"get\" class=\"flex flex-wrap items-end gap-2\" hx-get=\"/admin/estatisticas\" hx-trigger=\"submit, input changed delay:350ms from:#stats-q, change from:#stats-pages-controls select\" hx-target=\"#stats-pages-body\" hx-swap=\"outerHTML show:none\" hx-include=\"#stats-filters, #stats-mpage\" hx-indicator=\"#stats-pages-body\"><label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 152, "<form id=\"stats-pages-controls\" action=\"/admin/estatisticas\" method=\"get\" class=\"flex flex-wrap items-end gap-2\" hx-get=\"/admin/estatisticas\" hx-trigger=\"submit, input changed delay:350ms from:#stats-q, change from:(#stats-pages-controls select)\" hx-target=\"#stats-pages-body\" hx-swap=\"outerHTML show:none\" hx-include=\"#stats-filters, #stats-mpage\" hx-indicator=\"#stats-pages-body\"><label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -689,7 +689,7 @@ templ pagesSection(data StatsData) {
 				method="get"
 				class="flex flex-wrap items-end gap-2"
 				hx-get="/admin/estatisticas"
-				hx-trigger="submit, input changed delay:350ms from:#stats-q, change from:#stats-pages-controls select"
+				hx-trigger="submit, input changed delay:350ms from:#stats-q, change from:(#stats-pages-controls select)"
 				hx-target="#stats-pages-body"
 				hx-swap="outerHTML show:none"
 				hx-include="#stats-filters, #stats-mpage"
