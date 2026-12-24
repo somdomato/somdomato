@@ -12,6 +12,32 @@ Infra-estrutura de audio para as massas.
 | [Mobile](https://github.com/somdomato/mobile) |  | Aplicativos iOS e Android da rádio |
 | [Infra](https://github.com/somdomato/infra) |  | Imagens e contêineres do Podman e Ansible Playbooks para desenvolvimento local |
 
+## Índice
+
+- [Descrição](#descrição)
+- [Escopo desta versão](#escopo-desta-versão)
+- [Desenvolvimento local](#desenvolvimento-local)
+- [Arquitetura](#arquitetura)
+  - [Fluxo AutoDJ / pedidos (contrato com o Liquidsoap)](#fluxo-autodj--pedidos-contrato-com-o-liquidsoap)
+  - [Aplicativo instalável (PWA, `/app`)](#aplicativo-instalável-pwa-app)
+  - [Adereços do logo (`/admin/aderecos`)](#adereços-do-logo-adminaderecos)
+  - [Envio de músicas via Deezer (`/enviar`)](#envio-de-músicas-via-deezer-enviar)
+  - [Formatos de áudio (MP3 e OGG) — `api/internal/audiofile`](#formatos-de-áudio-mp3-e-ogg--apiinternalaudiofile)
+  - [Baixar as músicas da VPS (`make pull-music`)](#baixar-as-músicas-da-vps-make-pull-music)
+  - [Capas de artistas (`api/internal/artistcover`)](#capas-de-artistas-apiinternalartistcover)
+  - [Sessões e logins do painel](#sessões-e-logins-do-painel)
+  - [Contas dos ouvintes (`/conta`)](#contas-dos-ouvintes-conta)
+  - [Acessos e banimentos (`/admin/estatisticas`)](#acessos-e-banimentos-adminestatisticas)
+  - [Conectar os banimentos ao Nginx e à Cloudflare](#conectar-os-banimentos-ao-nginx-e-à-cloudflare)
+    - [Nginx](#nginx)
+    - [Cloudflare (opcional)](#cloudflare-opcional)
+    - [Testar](#testar)
+- [Produção](#produção)
+  - [Configuração de produção no `.env`](#configuração-de-produção-no-env)
+  - [Certificados e Cloudflare](#certificados-e-cloudflare)
+  - [Deploy contínuo (GitHub Actions)](#deploy-contínuo-github-actions)
+- [Testes](#testes)
+
 ## Descrição
 
 Rádio online sertaneja: 5 streams (Icecast2 + Liquidsoap), AutoDJ com
@@ -478,9 +504,20 @@ está ou esteve lá: IP, navegador, sistema, região e agente (User-Agent). Ver
   VPS. Sem ninguém com a página aberta, nada é consultado.
 - O histórico é apagado após 180 dias.
 
-**Camadas.** O ban vale na hora na API e é levado também às camadas da frente.
-A situação de cada uma aparece no quadro "Banimentos"; uma falha nelas não
-desfaz o ban.
+### Conectar os banimentos ao Nginx e à Cloudflare
+
+O ban vale na hora na API e é enviado em seguida, sem cron nem deploy, às
+camadas da frente:
+
+```text
+painel → API ─┬→ bans.txt → somdomato-bans → reload do Nginx
+              └→ API da Cloudflare → regra de WAF
+```
+
+Remover um ban segue o mesmo caminho. Se uma camada falhar, a API continua
+bloqueando e tenta de novo a cada 30s; a cada 5 minutos, ela confere se tudo
+está em dia. A situação de cada camada aparece no quadro "Banimentos" de
+`/admin/estatisticas`.
 
 | Camada | IP, faixa e agente | País | Estado |
 | ------ | ------------------ | ---- | ------ |
@@ -488,21 +525,62 @@ desfaz o ban.
 | Nginx | sim | não (sem base GeoIP) | não |
 | Cloudflare | sim | sim | não (exige plano Business) |
 
-- **Nginx:** a API grava só dados em `$APP_DIR/tmp/bans/bans.txt`. O serviço
-  root `somdomato-bans` (disparado por `somdomato-bans.path`) valida a lista,
-  gera `/etc/nginx/conf.d/somdomato-bans.conf`, testa com `nginx -t` e recarrega.
-  Se o Nginx recusar, a configuração anterior volta. Diagnóstico:
-  `journalctl -u somdomato-bans`. A porta 8000 não passa pelo Nginx: lá, quem
-  derruba os banidos é a API.
-- **Cloudflare (opcional):** preencha `CLOUDFLARE_WAF_TOKEN` (token com
-  `Zone:WAF:Edit`, só nesta zona) e `CLOUDFLARE_ZONE_ID`. A API mantém uma única
-  regra de WAF e não toca nas outras. Ela só tem efeito nos registros DNS com o
-  **proxy ligado**. O Nginx já lê o IP real nesse caso
-  (`/etc/nginx/snippets/somdomato-cloudflare.conf`).
-- Um visitante com cookie de sessão passa pelo Nginx (no site) e pela
-  Cloudflare, e a API valida o cookie: é o que mantém o acesso do administrador.
+Um visitante com cookie de sessão passa pelo Nginx (no site) e pela
+Cloudflare, e a API valida o cookie: é o que mantém o acesso do administrador.
 
-Em produção, faça o deploy da API e aplique `make provision-tags TAGS=app,nginx`.
+#### Nginx
+
+1. Faça o deploy da API (`./scripts/deploy.sh`).
+2. Rode `make provision-tags TAGS=app,nginx`. Não há chave a preencher no `.env`.
+3. Na VPS, confira:
+
+   ```bash
+   systemctl is-active somdomato-bans.path       # active
+   cat /run/somdomato-bans/status.json           # "ok": true
+   cat /etc/nginx/conf.d/somdomato-bans.conf     # bans em vigor (não edite)
+   journalctl -u somdomato-bans                  # erros
+   ```
+
+A API grava só dados em `$APP_DIR/tmp/bans/bans.txt`. O serviço root
+`somdomato-bans` valida a lista, gera a configuração, testa com `nginx -t` e
+recarrega; se o Nginx recusar, a configuração anterior volta. A recarga não
+derruba conexões abertas: quem derruba os ouvintes banidos é a API, inclusive na
+porta 8000, que não passa pelo Nginx.
+
+#### Cloudflare (opcional)
+
+1. No painel da Cloudflare, crie um API token com a permissão `Zone:WAF:Edit`,
+   só nesta zona. Não reutilize o `CLOUDFLARE_API_TOKEN` do certificado.
+2. Copie o Zone ID da página inicial da zona e preencha o `.env` da raiz:
+
+   ```bash
+   CLOUDFLARE_WAF_TOKEN=<token>
+   CLOUDFLARE_ZONE_ID=<zone id>
+   ```
+
+3. Ligue o **proxy** (nuvem laranja) nos registros DNS que quer proteger. Nos
+   demais, a regra não tem efeito, e quem bloqueia são o Nginx e a API.
+4. Rode `make provision-tags TAGS=app,nginx`. A tag `nginx` instala
+   `/etc/nginx/snippets/somdomato-cloudflare.conf`, que recupera o IP real do
+   visitante; sem ele, o Nginx veria só os IPs da Cloudflare.
+5. Crie um ban e confira se a regra "Som do Mato: banimentos" apareceu entre as
+   regras de WAF da zona.
+
+A API mantém só essa regra e não toca nas outras. A expressão tem limite de 4096
+caracteres: se não couber tudo, ficam os bans mais novos, e o painel avisa. Para
+desligar, esvazie as duas chaves, provisione de novo e apague a regra na
+Cloudflare, pois a API não a remove sozinha.
+
+#### Testar
+
+Crie um ban de agente `TesteBanSDM` para o site e rode, de fora da VPS:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -A TesteBanSDM https://somdomato.com/   # 403
+```
+
+O 403 pode vir de qualquer camada. Para confirmar cada uma, use as verificações
+acima. Depois, remova o ban: a resposta volta a 200.
 
 ## Produção
 
