@@ -530,7 +530,7 @@ Cloudflare, e a API valida o cookie: é o que mantém o acesso do administrador.
 
 #### Nginx
 
-1. Faça o deploy da API (`./scripts/deploy.sh`).
+1. Publique a API: push na `main` (o GitHub Actions testa e faz o deploy).
 2. Rode `make provision-tags TAGS=app,nginx`. Não há chave a preencher no `.env`.
 3. Na VPS, confira:
 
