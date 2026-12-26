@@ -538,6 +538,20 @@ func scanAll(rows pgx.Rows) ([]models.Song, error) {
 	return out, rows.Err()
 }
 
+// syncVoteShift alinha vote_shift ao saldo de votos atual (mesma divisão
+// com piso de rotation.ApplyVoteShift). Deve rodar ANTES de o admin trocar a
+// rotação, na mesma transação: a rotação escolhida vira o novo ponto de
+// partida e só votos futuros a deslocam. Não faz nada se ela não mudou.
+func syncVoteShift(ctx context.Context, tx pgx.Tx, id int64, newRotation string) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE songs SET vote_shift = floor((likes_count - dislikes_count)::numeric / $1::int)::int
+		WHERE id = $2 AND rotation <> $3`, config.VoteRotationThreshold, id, newRotation)
+	if err != nil {
+		return fmt.Errorf("alinhando votos à rotação: %w", err)
+	}
+	return nil
+}
+
 type UpdateInput struct {
 	Title            string
 	Artist           string
@@ -557,6 +571,9 @@ func (s *Store) Update(ctx context.Context, id int64, in UpdateInput) error {
 
 	var oldArtist string
 	if err := tx.QueryRow(ctx, `SELECT artist FROM songs WHERE id = $1 FOR UPDATE`, id).Scan(&oldArtist); err != nil {
+		return fmt.Errorf("atualizando música: %w", err)
+	}
+	if err := syncVoteShift(ctx, tx, id, in.Rotation); err != nil {
 		return fmt.Errorf("atualizando música: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
@@ -654,6 +671,11 @@ func (s *Store) UpdateField(ctx context.Context, id int64, field, value string) 
 			return pgx.ErrNoRows
 		}
 		return fmt.Errorf("atualizando %s da música: %w", field, err)
+	}
+	if col == "rotation" {
+		if err := syncVoteShift(ctx, tx, id, value); err != nil {
+			return fmt.Errorf("atualizando %s da música: %w", field, err)
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE songs SET `+col+` = $1 WHERE id = $2`, value, id); err != nil {
 		return fmt.Errorf("atualizando %s da música: %w", field, err)

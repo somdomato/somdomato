@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/db"
 	"github.com/somdomato/somdomato/api/internal/songs"
 )
@@ -207,5 +208,55 @@ func TestCreateKeepsNewArtistName(t *testing.T) {
 	}
 	if s, err := store.GetByID(context.Background(), id); err != nil || s.Artist != "Clayton & Romário" {
 		t.Fatalf("artista gravado = %+v (err %v)", s, err)
+	}
+}
+
+// Descurtir baixa o peso; desfazer devolve ao ponto de partida — inclusive
+// numa música que já está em ultraleve, que antes subia para "leve".
+func TestVoteDislikeLowersAndUndoRestores(t *testing.T) {
+	pool := testPool(t)
+	store := songs.NewStore(pool)
+	ctx := context.Background()
+	id := insertSong(t, pool, "Uma", "A")
+
+	vote := func(ip string, v int, want config.RotationType) {
+		t.Helper()
+		res, err := store.Vote(ctx, id, ip, v)
+		if err != nil {
+			t.Fatalf("Vote: %v", err)
+		}
+		if res.Rotation != want {
+			t.Fatalf("rotação = %q, quer %q", res.Rotation, want)
+		}
+	}
+	vote("ip1", -1, config.RotationLeve)
+	vote("ip1", -1, config.RotationNormal)
+
+	if err := store.UpdateField(ctx, id, "rotation", "ultraleve"); err != nil {
+		t.Fatal(err)
+	}
+	vote("ip1", -1, config.RotationUltraleve)
+	vote("ip1", -1, config.RotationUltraleve)
+}
+
+// A rotação escolhida pelo admin vale como novo ponto de partida: o voto
+// seguinte não pode desfazê-la por causa do saldo acumulado antes.
+func TestAdminRotationIsNewVoteBaseline(t *testing.T) {
+	pool := testPool(t)
+	store := songs.NewStore(pool)
+	ctx := context.Background()
+	id := insertSong(t, pool, "Uma", "A")
+	if _, err := pool.Exec(ctx, `UPDATE songs SET rotation = 'ultraleve', dislikes_count = 30, vote_shift = -2 WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateField(ctx, id, "rotation", "pesado"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := store.Vote(ctx, id, "ip1", -1) // saldo -31: cruza um limiar
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Rotation != config.RotationNormal {
+		t.Fatalf("rotação = %q, quer normal (um degrau abaixo de pesado)", res.Rotation)
 	}
 }

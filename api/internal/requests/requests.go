@@ -29,8 +29,9 @@ var ErrRepeated = fmt.Errorf("música bloqueada por proteção anti-repetição"
 // Add valida a proteção anti-repetição, insere o pedido e ressincroniza a
 // fila do "geral" (única stream que aceita pedidos). skipRepetitionCheck
 // permite que admins e super admins logados ignorem as restrições de
-// artista/música repetidos.
-func (s *Store) Add(ctx context.Context, songID int64, skipRepetitionCheck bool) (protections.RepetitionResult, error) {
+// artista/música repetidos. requestedBy é a conta do chat de quem pediu, ou
+// "" para visitantes; é público (sai em /api/now-playing).
+func (s *Store) Add(ctx context.Context, songID int64, requestedBy string, skipRepetitionCheck bool) (protections.RepetitionResult, error) {
 	var title, artist string
 	if err := s.pool.QueryRow(ctx, `SELECT title, artist FROM songs WHERE id = $1`, songID).Scan(&title, &artist); err != nil {
 		return protections.RepetitionResult{}, fmt.Errorf("buscando música do pedido: %w", err)
@@ -52,7 +53,7 @@ func (s *Store) Add(ctx context.Context, songID int64, skipRepetitionCheck bool)
 	}
 
 	if _, err := s.pool.Exec(ctx, `
-		INSERT INTO requests (song_id, genre, "order") VALUES ($1, 'geral', $2)`, songID, maxOrder+1); err != nil {
+		INSERT INTO requests (song_id, genre, "order", requested_by) VALUES ($1, 'geral', $2, $3)`, songID, maxOrder+1, requestedBy); err != nil {
 		return protections.RepetitionResult{}, fmt.Errorf("inserindo pedido: %w", err)
 	}
 	if _, err := s.pool.Exec(ctx, `UPDATE songs SET requests_count = requests_count + 1 WHERE id = $1`, songID); err != nil {

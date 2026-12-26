@@ -305,7 +305,7 @@ func (s *Store) SyncRequestsInQueue(ctx context.Context, genre string) error {
 	}
 
 	rows, err := tx.Query(ctx, `
-		SELECT r.id, s.id, r.created_at FROM requests r
+		SELECT r.id, s.id, r.created_at, r.requested_by FROM requests r
 		JOIN songs s ON s.id = r.song_id
 		ORDER BY r."order" ASC, r.created_at ASC`)
 	if err != nil {
@@ -314,11 +314,12 @@ func (s *Store) SyncRequestsInQueue(ctx context.Context, genre string) error {
 	type pending struct {
 		requestID, songID int64
 		requestedAt       time.Time
+		requestedBy       string
 	}
 	var list []pending
 	for rows.Next() {
 		var p pending
-		if err := rows.Scan(&p.requestID, &p.songID, &p.requestedAt); err != nil {
+		if err := rows.Scan(&p.requestID, &p.songID, &p.requestedAt, &p.requestedBy); err != nil {
 			rows.Close()
 			return err
 		}
@@ -340,9 +341,9 @@ func (s *Store) SyncRequestsInQueue(ctx context.Context, genre string) error {
 		// linha "scheduled" do AutoDJ (posições >= 0).
 		position := -(total - i)
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO queue_entries (genre, song_id, status, source, request_id, requested_at, position)
-			VALUES ($1, $2, 'scheduled', 'request', $3, $4, $5)`,
-			genre, p.songID, p.requestID, p.requestedAt, position); err != nil {
+			INSERT INTO queue_entries (genre, song_id, status, source, request_id, requested_at, requested_by, position)
+			VALUES ($1, $2, 'scheduled', 'request', $3, $4, $5, $6)`,
+			genre, p.songID, p.requestID, p.requestedAt, p.requestedBy, position); err != nil {
 			return fmt.Errorf("inserindo pedido na fila: %w", err)
 		}
 		songIDs[i] = p.songID

@@ -4,11 +4,13 @@ package httpserver
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/banners"
 	"github.com/somdomato/somdomato/api/internal/cover"
@@ -200,6 +202,16 @@ func handleNowPlayingAPI(app *App) http.HandlerFunc {
 
 		player := buildPlayerData(ctx, app, genre)
 
+		// Casa com a música já lida: se ela trocou entre as duas consultas,
+		// não credita o pedido à faixa errada.
+		var requestedBy string
+		if err := app.Pool.QueryRow(ctx, `
+			SELECT requested_by FROM queue_entries
+			WHERE genre = $1 AND status = 'current' AND song_id = $2`, string(genre), player.Now.ID).
+			Scan(&requestedBy); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			app.Log.Error("buscando quem pediu a música", "error", err)
+		}
+
 		type songJSON struct {
 			ID        int64  `json:"id"`
 			Title     string `json:"title"`
@@ -207,6 +219,8 @@ func handleNowPlayingAPI(app *App) http.HandlerFunc {
 			Cover     string `json:"cover"`
 			ArtistURL string `json:"artistUrl,omitempty"`
 			SongURL   string `json:"songUrl,omitempty"`
+			// RequestedBy só vem em "now": o bot do chat anuncia quem pediu.
+			RequestedBy string `json:"requestedBy,omitempty"`
 		}
 		resp := struct {
 			Now  songJSON  `json:"now"`
@@ -215,6 +229,7 @@ func handleNowPlayingAPI(app *App) http.HandlerFunc {
 			Now: songJSON{
 				ID: player.Now.ID, Title: player.Now.Title, Artist: player.Now.Artist, Cover: player.Now.Cover,
 				ArtistURL: player.Now.ArtistURL(), SongURL: player.Now.SongURL(),
+				RequestedBy: requestedBy,
 			},
 		}
 
@@ -431,12 +446,13 @@ func handlePedidosSolicitar(app *App) http.HandlerFunc {
 			return
 		}
 
+		s := currentSession(app, r)
 		skipRepetitionCheck := false
-		if claims := claimsFromRequest(app, r); claims != nil {
+		if claims := s.adminClaims(); claims != nil {
 			skipRepetitionCheck = claims.Role == string(rbac.RoleAdmin) || claims.Role == string(rbac.RoleSuperAdmin)
 		}
 
-		result, err := app.Requests.Add(r.Context(), songID, skipRepetitionCheck)
+		result, err := app.Requests.Add(r.Context(), songID, s.account(), skipRepetitionCheck)
 		toast := requestToast(r.Context(), app, songID)
 		if err != nil {
 			app.Log.Error("adicionando pedido", "error", err)

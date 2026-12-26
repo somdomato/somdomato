@@ -84,8 +84,8 @@ func TestApplyVoteShift(t *testing.T) {
 		{"3 curtidas líquidas sobe um degrau", config.RotationNormal, 0, 3, 0, config.RotationPesado, 1},
 		{"6 curtidas líquidas sobe dois degraus", config.RotationNormal, 0, 6, 0, config.RotationUltrapesada, 2},
 		{"3 descurtidas líquidas desce um degrau", config.RotationNormal, 0, 0, 3, config.RotationLeve, -1},
-		{"não desce abaixo de ultraleve", config.RotationUltraleve, 0, 0, 30, config.RotationUltraleve, -10},
-		{"não sobe acima de ultrapesada", config.RotationUltrapesada, 0, 30, 0, config.RotationUltrapesada, 10},
+		{"não desce abaixo de ultraleve", config.RotationUltraleve, 0, 0, 30, config.RotationUltraleve, 0},
+		{"não sobe acima de ultrapesada", config.RotationUltrapesada, 0, 30, 0, config.RotationUltrapesada, 0},
 		{"inativo nunca é deslocado por voto", config.RotationInativo, 0, 12, 0, config.RotationInativo, 4},
 		{"desfazer uma curtida desce de volta", config.RotationPesado, 1, 2, 0, config.RotationNormal, 0},
 	}
@@ -98,6 +98,33 @@ func TestApplyVoteShift(t *testing.T) {
 					tc.rotation, tc.shift, tc.likes, tc.dislikes, gotRotation, gotShift, tc.wantRotation, tc.wantShift)
 			}
 		})
+	}
+}
+
+// Votar e desfazer não pode alterar o peso, mesmo quando a música bate no
+// limite dos degraus no meio do caminho.
+func TestApplyVoteShift_UndoRestoresRotation(t *testing.T) {
+	for _, start := range config.RotationTiers {
+		for _, dir := range []int{1, -1} {
+			rot, shift := start, 0
+			apply := func(net int) {
+				rot, shift = ApplyVoteShift(rot, shift, max(net, 0), max(-net, 0))
+			}
+			for n := 1; n <= 20; n++ {
+				before := SongWeight(models.Song{Rotation: string(rot)})
+				apply(dir * n)
+				after := SongWeight(models.Song{Rotation: string(rot)})
+				if (after-before)*float64(dir) < 0 {
+					t.Fatalf("%s: voto %+d moveu o peso no sentido contrário (%v -> %v)", start, dir, before, after)
+				}
+			}
+			for n := 19; n >= 0; n-- {
+				apply(dir * n)
+			}
+			if rot != start || shift != 0 {
+				t.Errorf("%s (direção %+d): após desfazer = (%q, %d), want (%q, 0)", start, dir, rot, shift, start)
+			}
+		}
 	}
 }
 

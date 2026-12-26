@@ -113,7 +113,10 @@ func WeightedPickAndRemove(pool []models.Song) (*models.Song, []models.Song) {
 // O deslocamento é incremental a partir da rotação atual (não recalculado
 // do zero): cada cruzamento de um múltiplo de config.VoteRotationThreshold
 // move a música um degrau, preservando o ajuste manual do admin como ponto
-// de partida. Músicas "inativo" nunca são tocadas nem promovidas por
+// de partida. O shift devolvido conta só os degraus realmente aplicados: se a
+// música já está no limite (ultraleve/ultrapesada), o excedente não é
+// contabilizado — senão desfazer uma descurtida numa música ultraleve a
+// promoveria a "leve" sem ela nunca ter descido. Músicas "inativo" nunca são tocadas nem promovidas por
 // votos — isso é uma desativação manual do admin.
 func ApplyVoteShift(currentRotation config.RotationType, currentShift, likes, dislikes int) (newRotation config.RotationType, newShift int) {
 	net := likes - dislikes
@@ -140,7 +143,7 @@ func ApplyVoteShift(currentRotation config.RotationType, currentShift, likes, di
 	newIdx := idx + (desired - currentShift)
 	newIdx = max(0, min(len(config.RotationTiers)-1, newIdx))
 
-	return config.RotationTiers[newIdx], desired
+	return config.RotationTiers[newIdx], currentShift + newIdx - idx
 }
 
 // RemoveSameArtist remove do pool qualquer música do mesmo artista que
