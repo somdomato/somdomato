@@ -6,6 +6,7 @@ package requests
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/somdomato/somdomato/api/internal/cover"
@@ -111,6 +112,46 @@ func (s *Store) SearchPending(ctx context.Context, query string) ([]PendingReque
 			return nil, err
 		}
 		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// ServedRequest é um pedido já entregue ao Liquidsoap. A linha em `requests`
+// é apagada nessa entrega (ver handleGetMusic), então o registro vem de
+// `queue_entries`.
+type ServedRequest struct {
+	Title       string
+	Artist      string
+	Cover       string
+	RequestedBy string // "" = visitante
+	RequestedAt *time.Time
+	Status      string // pending | current | played | skipped
+}
+
+// SearchServed lista os últimos pedidos já entregues ao Liquidsoap, do mais
+// recente para o mais antigo, com o mesmo filtro de SearchPending.
+func (s *Store) SearchServed(ctx context.Context, query string, limit int) ([]ServedRequest, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT s.title, s.artist, `+cover.FallbackSQL+`, qe.requested_by, qe.requested_at, qe.status
+		FROM queue_entries qe
+		JOIN songs s ON s.id = qe.song_id
+		LEFT JOIN artist_covers ac ON ac.artist_name = s.artist
+		WHERE qe.source = 'request' AND qe.status <> 'scheduled'
+		  AND ($1 = '' OR unaccent(s.title) ILIKE unaccent('%' || $1 || '%') OR unaccent(s.artist) ILIKE unaccent('%' || $1 || '%'))
+		ORDER BY qe.served_at DESC NULLS LAST, qe.id DESC
+		LIMIT $2`, query, limit)
+	if err != nil {
+		return nil, fmt.Errorf("listando pedidos atendidos: %w", err)
+	}
+	defer rows.Close()
+
+	var out []ServedRequest
+	for rows.Next() {
+		var r ServedRequest
+		if err := rows.Scan(&r.Title, &r.Artist, &r.Cover, &r.RequestedBy, &r.RequestedAt, &r.Status); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
 	}
 	return out, rows.Err()
 }

@@ -20,7 +20,7 @@ Infra-estrutura de audio para as massas.
 - [Arquitetura](#arquitetura)
   - [Fluxo AutoDJ / pedidos (contrato com o Liquidsoap)](#fluxo-autodj--pedidos-contrato-com-o-liquidsoap)
   - [Aplicativo instalável (PWA, `/app`)](#aplicativo-instalável-pwa-app)
-  - [Adereços do logo (`/admin/aderecos`)](#adereços-do-logo-adminaderecos)
+  - [Adereços do logo (`/admin/pagina-inicial#aderecos`)](#adereços-do-logo-adminpagina-inicialaderecos)
   - [Envio de músicas via Deezer (`/enviar`)](#envio-de-músicas-via-deezer-enviar)
   - [Formatos de áudio (MP3 e OGG) — `api/internal/audiofile`](#formatos-de-áudio-mp3-e-ogg--apiinternalaudiofile)
   - [Baixar as músicas da VPS (`make pull-music`)](#baixar-as-músicas-da-vps-make-pull-music)
@@ -152,7 +152,7 @@ que é próprio está em `web/templates/app.templ`, `web/static/js/app.js` e
 `web/css/app.css`.
 
 - **Convite de instalação**: `web/templates/install.templ` + `install.js`.
-  Aparece só em celulares fora do app; ao ser fechado, volta em 14 dias. As
+  Aparece só em celulares fora do app; ao ser fechado, volta em 7 dias. As
   ilustrações do passo a passo são SVG no próprio template.
 - **Manifesto e service worker**: `api/internal/httpserver/pwa.go`. O worker
   só controla `/app`: guarda `/static/` e mostra uma tela própria sem internet.
@@ -160,9 +160,9 @@ que é próprio está em `web/templates/app.templ`, `web/static/js/app.js` e
   para trocar um deles, use um **nome de arquivo novo**.
 - A instalação exige HTTPS (ou `localhost`).
 
-### Adereços do logo (`/admin/aderecos`)
+### Adereços do logo (`/admin/pagina-inicial#aderecos`)
 
-Em datas comemorativas o logo ganha um enfeite animado: aparece 7 dias antes
+Em datas comemorativas o logo do topo (site e app; o do rodapé, não) ganha um enfeite animado: aparece 7 dias antes
 e sai à meia-noite, no fim do dia comemorado, sempre em GMT-3 (Brasília).
 Quando dois períodos se cruzam (Natal e Ano-novo), vale a data mais próxima.
 

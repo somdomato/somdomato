@@ -936,6 +936,8 @@ func handleAdminArtistCoverChoose(app *App) http.HandlerFunc {
 
 // --- Pedidos -------------------------------------------------------------
 
+const servedRequestsLimit = 50
+
 func handleAdminRequestsList(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		query := strings.TrimSpace(r.URL.Query().Get("q"))
@@ -943,13 +945,19 @@ func handleAdminRequestsList(app *App) http.HandlerFunc {
 		if err != nil {
 			app.Log.Error("listando pedidos (admin)", "error", err)
 		}
+		// Pedidos saem da fila assim que o Liquidsoap os pré-carrega; sem os
+		// já atendidos a tela fica vazia quase o tempo todo.
+		served, err := app.Requests.SearchServed(r.Context(), query, servedRequestsLimit)
+		if err != nil {
+			app.Log.Error("listando pedidos atendidos (admin)", "error", err)
+		}
 		token := ensureCSRFCookie(w, r)
 		if isHXRequest(r) {
-			render(w, admintpl.RequestsTable(toPendingRows(pending), token, query))
+			render(w, admintpl.RequestsTable(toPendingRows(pending), toServedRows(served), token, query))
 			return
 		}
 		player := buildPlayerData(r.Context(), app, config.DefaultGenre)
-		render(w, admintpl.RequestsList(toPendingRows(pending), token, query, &player))
+		render(w, admintpl.RequestsList(toPendingRows(pending), toServedRows(served), token, query, &player))
 	}
 }
 
@@ -957,6 +965,14 @@ func toPendingRows(pending []requests.PendingRequest) []admintpl.PendingRequestR
 	var out []admintpl.PendingRequestRow
 	for _, p := range pending {
 		out = append(out, admintpl.PendingRequestRow{RequestID: p.RequestID, Position: p.Position, SongTitle: p.Song.Title, SongArtist: p.Song.Artist, SongCover: p.Song.Cover})
+	}
+	return out
+}
+
+func toServedRows(served []requests.ServedRequest) []admintpl.ServedRequestRow {
+	var out []admintpl.ServedRequestRow
+	for _, s := range served {
+		out = append(out, admintpl.ServedRequestRow{SongTitle: s.Title, SongArtist: s.Artist, SongCover: s.Cover, RequestedBy: s.RequestedBy, RequestedAt: s.RequestedAt, Status: s.Status})
 	}
 	return out
 }

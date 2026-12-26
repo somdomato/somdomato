@@ -1,19 +1,15 @@
 package admin
 
-import (
-	"github.com/somdomato/somdomato/web/templates"
-	"github.com/somdomato/somdomato/web/templates/components"
-)
+import "github.com/somdomato/somdomato/web/templates"
 
-// OrnamentsPage alimenta /admin/aderecos: quais enfeites de data
-// comemorativa podem aparecer no logo.
-type OrnamentsPage struct {
-	Enabled   bool
-	LeadDays  int
-	Items     []OrnamentItem
-	CSRFToken string
-	Notice    string
-	Error     string
+// OrnamentsSection alimenta o bloco #aderecos de /admin/pagina-inicial: quais
+// enfeites de data comemorativa podem aparecer no logo.
+type OrnamentsSection struct {
+	Enabled  bool
+	LeadDays int
+	Items    []OrnamentItem
+	Notice   string
+	Error    string
 }
 
 type OrnamentItem struct {
@@ -23,11 +19,13 @@ type OrnamentItem struct {
 	From, Date     string // início da exibição e dia comemorado
 }
 
-templ OrnamentsSettings(p OrnamentsPage, player *components.PlayerData) {
-	@Shell("Adereços", "ornaments", player) {
-		<h1 class="text-xl font-bold">Adereços</h1>
-		<p class="mt-1 text-sm text-neutral-400">
-			Enfeites animados que entram no logo em datas comemorativas. Cada um aparece { itoaInt(p.LeadDays) } dias antes e sai à meia-noite, no fim do dia comemorado (horário de Brasília). Se dois períodos se cruzam, vale a data mais próxima.
+// ornamentsSection é o bloco dos adereços dentro de HomeSettings. O aviso de
+// salvo/erro fica aqui, e não no topo, porque o redirect volta em #aderecos.
+templ ornamentsSection(p OrnamentsSection, csrf string) {
+	<div id="aderecos" class="mt-8 scroll-mt-24">
+		<h2 class="text-lg font-bold">Adereços do logo</h2>
+		<p class="mt-1 text-xs text-neutral-500">
+			Enfeites animados que entram no logo do topo do site e do app em datas comemorativas. Cada um aparece { itoaInt(p.LeadDays) } dias antes e sai à meia-noite, no fim do dia comemorado (horário de Brasília). Se dois períodos se cruzam, vale a data mais próxima.
 		</p>
 		if p.Notice != "" {
 			<p class="mt-3 text-sm text-emerald-300">{ p.Notice }</p>
@@ -35,24 +33,20 @@ templ OrnamentsSettings(p OrnamentsPage, player *components.PlayerData) {
 		if p.Error != "" {
 			<p class="mt-3 text-sm text-red-400">{ p.Error }</p>
 		}
-		<form method="POST" action="/admin/aderecos" class="mt-4 space-y-4 text-sm">
-			<input type="hidden" name="csrf_token" value={ p.CSRFToken }/>
-			<section class="rounded-xl bg-surface-raised p-4 ring-1 ring-white/5 sm:p-5">
-				@displaySwitch("enabled", "Adereços ligados", "Desligado, o logo fica sempre sem enfeite; as escolhas abaixo são mantidas.", p.Enabled)
-			</section>
-			<section class="rounded-xl bg-surface-raised p-4 ring-1 ring-white/5 sm:p-5">
-				<h2 class="font-semibold">Datas</h2>
-				<div class="mt-3 grid gap-3 sm:grid-cols-2">
-					for _, o := range p.Items {
-						@ornamentCard(o)
-					}
-				</div>
-			</section>
-			<div class="flex justify-end">
+		<form method="POST" action="/admin/pagina-inicial/aderecos" class="mt-4 rounded-xl bg-surface-raised p-4 text-sm ring-1 ring-white/5 sm:p-5">
+			<input type="hidden" name="csrf_token" value={ csrf }/>
+			@displaySwitch("enabled", "Adereços ligados", "Desligado, o logo fica sempre sem enfeite; as escolhas abaixo são mantidas.", p.Enabled)
+			<h3 class="mt-4 font-semibold">Datas</h3>
+			<div class="mt-3 grid gap-3 sm:grid-cols-2">
+				for _, o := range p.Items {
+					@ornamentCard(o)
+				}
+			</div>
+			<div class="mt-4 flex justify-end">
 				<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Salvar</button>
 			</div>
 		</form>
-	}
+	</div>
 }
 
 templ ornamentCard(o OrnamentItem) {

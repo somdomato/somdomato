@@ -7,7 +7,7 @@ import (
 )
 
 // HomeSettingsPage alimenta /admin/pagina-inicial: blocos opcionais da home
-// (slider de banners e chat) e a lista de banners.
+// (slider de banners e chat), os adereços do logo e a lista de banners.
 type HomeSettingsPage struct {
 	BannersEnabled  bool
 	ChatEnabled     bool
@@ -19,6 +19,7 @@ type HomeSettingsPage struct {
 	MaxInterval     int
 	Banners         []BannerItem
 	ActiveCount     int
+	Ornaments       OrnamentsSection
 	CSRFToken       string
 	Notice          string
 	Error           string
@@ -50,7 +51,7 @@ templ HomeSettings(p HomeSettingsPage, player *components.PlayerData) {
 	@Shell("Página inicial", "home", player) {
 		<h1 class="text-xl font-bold">Página inicial</h1>
 		<p class="mt-1 text-sm text-neutral-400">
-			Escolha o que aparece no topo da home e gerencie os banners rotativos exibidos acima do chat.
+			Escolha o que aparece no topo da home, os adereços do logo em datas comemorativas e os banners rotativos exibidos acima do chat.
 		</p>
 		if p.Notice != "" {
 			<p class="mt-3 text-sm text-emerald-300">{ p.Notice }</p>
@@ -90,6 +91,7 @@ templ HomeSettings(p HomeSettingsPage, player *components.PlayerData) {
 				<button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500">Salvar</button>
 			</div>
 		</form>
+		@ornamentsSection(p.Ornaments, p.CSRFToken)
 		<section id="banners" class="mt-8 scroll-mt-24">
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<h2 class="text-lg font-bold">Banners</h2>

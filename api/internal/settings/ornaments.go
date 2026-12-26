@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// KeyOrnaments guarda, como JSON, o que está ligado em /admin/aderecos.
+// KeyOrnaments guarda, como JSON, o que está ligado em /admin/pagina-inicial.
 const KeyOrnaments = "ornaments_config"
 
 // Ornaments é a configuração dos adereços do logo. Guarda os desligados (e

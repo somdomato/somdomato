@@ -22,7 +22,7 @@
 
 	const DISMISS_KEY = "sdm-install-dismissed";
 	const INSTALLED_KEY = "sdm-install-done";
-	const DISMISS_MS = 14 * 24 * 60 * 60 * 1000;
+	const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
 	// localStorage pode lançar erro (cookies bloqueados): trata como vazio.
 	const store = {
 		get: (k) => {

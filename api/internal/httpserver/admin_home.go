@@ -1,5 +1,6 @@
 // Painel da página inicial (/admin/pagina-inicial): liga/desliga o slider
-// de banners e o chat da home, e gerencia as imagens do slider (envio,
+// de banners e o chat da home, escolhe os adereços do logo (ver
+// ornaments.go) e gerencia as imagens do slider (envio,
 // ordem, texto alternativo/link, ativar/desativar e remover).
 package httpserver
 
@@ -77,6 +78,7 @@ func handleAdminHomePage(app *App) http.HandlerFunc {
 			IntervalSeconds: display.BannerIntervalSeconds,
 			MinInterval:     settings.MinBannerIntervalSeconds,
 			MaxInterval:     settings.MaxBannerIntervalSeconds,
+			Ornaments:       app.ornamentsSection(r),
 			CSRFToken:       ensureCSRFCookie(w, r),
 			Error:           homeFlashErrors[r.URL.Query().Get("erro")],
 		}

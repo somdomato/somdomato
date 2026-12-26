@@ -1,6 +1,8 @@
 package httpserver
 
 import (
+	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +13,9 @@ import (
 	"github.com/a-h/templ"
 	"github.com/somdomato/somdomato/api/internal/ornaments"
 	"github.com/somdomato/somdomato/api/internal/settings"
+	"github.com/somdomato/somdomato/web/templates"
+	"github.com/somdomato/somdomato/web/templates/components"
+	admintpl "github.com/somdomato/somdomato/web/templates/pages/admin"
 )
 
 func TestLogoOrnamentRespectsConfig(t *testing.T) {
@@ -57,6 +62,42 @@ func TestRenderDisallowsStaleHTML(t *testing.T) {
 		render(rec, templ.NopComponent)
 		if got := rec.Header().Get("Cache-Control"); got != want {
 			t.Errorf("handler definiu %q: saiu %q, quero %q", preset, got, want)
+		}
+	}
+}
+
+func TestFooterLogoHasNoOrnament(t *testing.T) {
+	templates.SetLogoOrnamentSource(func() templates.LogoOrnament { return templates.LogoOrnament{ID: "natal"} })
+	defer templates.SetLogoOrnamentSource(nil)
+	var logo, footer bytes.Buffer
+	if err := templates.Logo("", "").Render(context.Background(), &logo); err != nil {
+		t.Fatal(err)
+	}
+	if err := templates.Footer(true).Render(context.Background(), &footer); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logo.String(), "logo-adereco") {
+		t.Error("o logo do topo deveria ter o adereço")
+	}
+	// data-logo faria adereco.js enfeitar o rodapé no navegador.
+	for _, s := range []string{"logo-adereco", "data-logo"} {
+		if strings.Contains(footer.String(), s) {
+			t.Errorf("rodapé não deveria conter %q", s)
+		}
+	}
+}
+
+func TestOrnamentsSectionInHomePage(t *testing.T) {
+	app := &App{}
+	r := httptest.NewRequest(http.MethodGet, adminHomePath+"?ok="+ornamentsAnchor, nil)
+	page := admintpl.HomeSettingsPage{Ornaments: app.ornamentsSection(r)}
+	var out bytes.Buffer
+	if err := admintpl.HomeSettings(page, &components.PlayerData{}).Render(context.Background(), &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{`<div id="` + ornamentsAnchor + `"`, `action="` + adminOrnamentsPath + `"`, `value="natal"`, page.Ornaments.Notice} {
+		if s == "" || !strings.Contains(out.String(), s) {
+			t.Errorf("página inicial do painel sem %q", s)
 		}
 	}
 }

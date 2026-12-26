@@ -1,6 +1,10 @@
 package admin
 
-import "github.com/somdomato/somdomato/web/templates/components"
+import (
+	"time"
+
+	"github.com/somdomato/somdomato/web/templates/components"
+)
 
 // PendingRequestRow é a projeção do pedido pendente usada só nesta tela —
 // evita que o template (pacote não-internal) precise importar
@@ -13,19 +17,49 @@ type PendingRequestRow struct {
 	SongCover  string
 }
 
-templ RequestsList(pending []PendingRequestRow, csrfToken, query string, player *components.PlayerData) {
+// ServedRequestRow é um pedido que já saiu da fila (entregue ao Liquidsoap).
+type ServedRequestRow struct {
+	SongTitle   string
+	SongArtist  string
+	SongCover   string
+	RequestedBy string // "" = visitante
+	RequestedAt *time.Time
+	Status      string // status em queue_entries
+}
+
+func servedStatusLabel(status string) string {
+	switch status {
+	case "pending":
+		return "A seguir"
+	case "current":
+		return "No ar"
+	case "played":
+		return "Tocou"
+	default:
+		return "Não tocou"
+	}
+}
+
+func requesterLabel(name string) string {
+	if name == "" {
+		return "Visitante"
+	}
+	return name
+}
+
+templ RequestsList(pending []PendingRequestRow, served []ServedRequestRow, csrfToken, query string, player *components.PlayerData) {
 	@Shell("Pedidos", "requests", player) {
 		<h1 class="text-xl font-bold">Fila de pedidos</h1>
 		<form class="mt-4" hx-get="/admin/pedidos" hx-target="#requests-table" hx-trigger="input changed delay:300ms">
 			@searchInput(query, "Buscar na fila...")
 		</form>
 		<div id="requests-table">
-			@RequestsTable(pending, csrfToken, query)
+			@RequestsTable(pending, served, csrfToken, query)
 		</div>
 	}
 }
 
-templ RequestsTable(pending []PendingRequestRow, csrfToken, query string) {
+templ RequestsTable(pending []PendingRequestRow, served []ServedRequestRow, csrfToken, query string) {
 	<div class={ tblMeta }>
 		<span>{ itoaInt(len(pending)) } pedido(s) pendente(s)</span>
 	</div>
@@ -78,6 +112,60 @@ templ RequestsTable(pending []PendingRequestRow, csrfToken, query string) {
 								</form>
 							</div>
 						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+	@servedRequestsTable(served, query)
+}
+
+templ servedRequestsTable(served []ServedRequestRow, query string) {
+	<h2 class="mt-6 text-base font-bold">Últimos pedidos atendidos</h2>
+	<div class={ tblWrap }>
+		<table class={ tbl }>
+			<thead class={ tblHead }>
+				<tr>
+					<th class={ tblTh }>Música</th>
+					<th class={ tblTh, "hidden md:table-cell" }>Pedido por</th>
+					<th class={ tblTh, "hidden md:table-cell" }>Pedido em</th>
+					<th class={ tblTh, "w-px" }>Situação</th>
+				</tr>
+			</thead>
+			<tbody class={ tblBody }>
+				if len(served) == 0 {
+					<tr>
+						<td colspan="4" class={ tblEmpty }>
+							if query != "" {
+								Nenhum pedido atendido encontrado para "{ query }".
+							} else {
+								Nenhum pedido atendido ainda.
+							}
+						</td>
+					</tr>
+				}
+				for _, r := range served {
+					<tr class={ tblRow }>
+						<td class={ tblMainTd }>
+							<div class="flex min-w-0 items-center gap-2.5">
+								<span class={ tblCover }>
+									<img src={ songCoverSrc(r.SongCover) } alt="" loading="lazy" decoding="async"/>
+								</span>
+								<div class="min-w-0 flex-1">
+									<p class={ tblTitle } title={ r.SongTitle }>{ r.SongTitle }</p>
+									<p class={ tblSub }>
+										<span class="truncate">{ r.SongArtist }</span>
+									</p>
+								</div>
+							</div>
+						</td>
+						<td class={ tblTd, "hidden text-neutral-300 md:table-cell" }><div class="max-w-[14rem] truncate">{ requesterLabel(r.RequestedBy) }</div></td>
+						<td class={ tblTd, "hidden text-xs text-neutral-300 md:table-cell" }>
+							if r.RequestedAt != nil {
+								{ fmtDateTime(*r.RequestedAt) }
+							}
+						</td>
+						<td class={ tblTd, "whitespace-nowrap text-xs text-neutral-300" }>{ servedStatusLabel(r.Status) }</td>
 					</tr>
 				}
 			</tbody>

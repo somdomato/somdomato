@@ -15,8 +15,16 @@ templ Logo(alt, size string) {
 	</span>
 }
 
+// PlainLogo é o logo sempre sem adereço (rodapé). Sem data-logo, para que
+// static/js/adereco.js também não o enfeite.
+templ PlainLogo(alt, size string) {
+	<span class={ "logo", size }>
+		@logoTree(alt)
+	</span>
+}
+
 // LogoWith é o logo com um adereço específico, fora do calendário — usado na
-// prévia de /admin/aderecos.
+// prévia de /admin/pagina-inicial.
 templ LogoWith(id, size string) {
 	<span class={ "logo", size }>
 		@logoTree("")

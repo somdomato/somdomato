@@ -1,15 +1,15 @@
 // Adereços do logo em datas comemorativas: o que mostrar agora (embutido em
-// toda página e em GET /adereco) e o painel /admin/aderecos. O calendário
-// está em internal/ornaments.
+// toda página e em GET /adereco) e o bloco #aderecos de /admin/pagina-inicial.
+// O calendário está em internal/ornaments.
 package httpserver
 
 import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"time"
 
-	"github.com/somdomato/somdomato/api/config"
 	"github.com/somdomato/somdomato/api/internal/ornaments"
 	"github.com/somdomato/somdomato/api/internal/settings"
 	"github.com/somdomato/somdomato/api/rbac"
@@ -17,13 +17,18 @@ import (
 	admintpl "github.com/somdomato/somdomato/web/templates/pages/admin"
 )
 
-const adminOrnamentsPath = "/admin/aderecos"
+const (
+	adminOrnamentsPath = adminHomePath + "/aderecos"
+	// ornamentsAnchor é o id do bloco na página e o código de ?ok=/?erro=.
+	ornamentsAnchor = "aderecos"
+)
 
 func registerOrnamentRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("GET /adereco", handleOrnament(app))
 
 	perm := func(h http.HandlerFunc) http.HandlerFunc { return requirePermission(app, rbac.PermSiteManage, h) }
-	mux.HandleFunc("GET "+adminOrnamentsPath, perm(handleAdminOrnamentsPage(app)))
+	// Endereço antigo, de quando era uma página própria.
+	mux.Handle("GET /admin/aderecos", http.RedirectHandler(adminHomePath+"#"+ornamentsAnchor, http.StatusSeeOther))
 	mux.HandleFunc("POST "+adminOrnamentsPath, perm(requireCSRF(handleAdminOrnamentsSave(app))))
 }
 
@@ -67,37 +72,33 @@ func handleOrnament(app *App) http.HandlerFunc {
 	}
 }
 
-func handleAdminOrnamentsPage(app *App) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx := r.Context()
-		// Lê do banco (não do cache) para mostrar exatamente o que está salvo.
-		cfg := settings.DefaultOrnaments()
-		if app.Settings != nil {
-			c, err := app.Settings.GetOrnaments(ctx)
-			if err != nil {
-				app.Log.Error("lendo configuração dos adereços", "error", err)
-			}
-			cfg = c
+// ornamentsSection monta o bloco dos adereços de /admin/pagina-inicial.
+func (app *App) ornamentsSection(r *http.Request) admintpl.OrnamentsSection {
+	// Lê do banco (não do cache) para mostrar exatamente o que está salvo.
+	cfg := settings.DefaultOrnaments()
+	if app.Settings != nil {
+		c, err := app.Settings.GetOrnaments(r.Context())
+		if err != nil {
+			app.Log.Error("lendo configuração dos adereços", "error", err)
 		}
-		page := buildOrnamentsPage(cfg, time.Now())
-		page.CSRFToken = ensureCSRFCookie(w, r)
-		switch {
-		case r.URL.Query().Get("ok") == "1":
-			page.Notice = "Salvo. O logo já segue a nova configuração."
-		case r.URL.Query().Get("erro") == "1":
-			page.Error = "Não foi possível salvar — tente de novo."
-		}
-		player := buildPlayerData(ctx, app, config.DefaultGenre)
-		render(w, admintpl.OrnamentsSettings(page, &player))
+		cfg = c
 	}
+	section := buildOrnamentsSection(cfg, time.Now())
+	switch q := r.URL.Query(); {
+	case q.Get("ok") == ornamentsAnchor:
+		section.Notice = "Salvo. O logo já segue a nova configuração."
+	case q.Get("erro") == ornamentsAnchor:
+		section.Error = "Não foi possível salvar — tente de novo."
+	}
+	return section
 }
 
-func buildOrnamentsPage(cfg settings.Ornaments, now time.Time) admintpl.OrnamentsPage {
-	page := admintpl.OrnamentsPage{Enabled: cfg.Enabled, LeadDays: ornaments.LeadDays}
+func buildOrnamentsSection(cfg settings.Ornaments, now time.Time) admintpl.OrnamentsSection {
+	section := admintpl.OrnamentsSection{Enabled: cfg.Enabled, LeadDays: ornaments.LeadDays}
 	cur, live := ornaments.Current(now, cfg.Allows)
 	for _, o := range ornaments.All {
 		occ := o.Next(now)
-		page.Items = append(page.Items, admintpl.OrnamentItem{
+		section.Items = append(section.Items, admintpl.OrnamentItem{
 			ID: o.ID, Name: o.Name, Hint: o.Hint,
 			// O interruptor da data é independente do geral.
 			Enabled: settings.Ornaments{Enabled: true, Disabled: cfg.Disabled}.Allows(o.ID),
@@ -106,7 +107,7 @@ func buildOrnamentsPage(cfg settings.Ornaments, now time.Time) admintpl.Ornament
 			Date:    occ.Date.Format("02/01/2006"),
 		})
 	}
-	return page
+	return section
 }
 
 // parseOrnamentsForm: o formulário manda os adereços ligados ("on"); o que
@@ -136,10 +137,10 @@ func handleAdminOrnamentsSave(app *App) http.HandlerFunc {
 		}
 		if err != nil {
 			app.Log.Warn("salvando configuração dos adereços", "error", err)
-			http.Redirect(w, r, adminOrnamentsPath+"?erro=1", http.StatusSeeOther)
+			redirectAdminHome(w, r, url.Values{"erro": {ornamentsAnchor}}, ornamentsAnchor)
 			return
 		}
 		app.ornamentsCfg.Store(&cfg)
-		http.Redirect(w, r, adminOrnamentsPath+"?ok=1", http.StatusSeeOther)
+		redirectAdminHome(w, r, url.Values{"ok": {ornamentsAnchor}}, ornamentsAnchor)
 	}
 }

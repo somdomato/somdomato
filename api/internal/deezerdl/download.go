@@ -105,18 +105,15 @@ func (c *Client) Download(ctx context.Context, trackID, uploadsDir string, onPro
 		return nil, ErrTooLong
 	}
 
-	m, err := fetchMedia(ctx, sess, track, DefaultQuality)
-	if err != nil {
-		return nil, fmt.Errorf("resolvendo mídia: %w", err)
-	}
-
 	if err := os.MkdirAll(uploadsDir, 0o755); err != nil {
 		return nil, fmt.Errorf("criando diretório de uploads: %w", err)
 	}
 
-	stream, total, err := mediaStream(ctx, sess, m)
+	stream, total, err := openStream(ctx, sess, func() (*media, error) {
+		return fetchMedia(ctx, sess, track, DefaultQuality)
+	})
 	if err != nil {
-		return nil, fmt.Errorf("abrindo stream: %w", err)
+		return nil, err
 	}
 
 	key := blowfishKey(track.ID)

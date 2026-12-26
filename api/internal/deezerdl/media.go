@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 type media struct {
@@ -88,6 +89,42 @@ func fetchMedia(ctx context.Context, sess *session, track *Track, quality string
 	return &m, nil
 }
 
+// streamStatusError é a recusa do CDN de áudio ao abrir o stream.
+type streamStatusError struct{ code int }
+
+func (e *streamStatusError) Error() string {
+	return fmt.Sprintf("deezerdl: status inesperado no stream: %d", e.code)
+}
+
+// streamRetryDelays são as esperas entre tentativas de abrir o stream: o CDN
+// de áudio devolve 403 de forma intermitente.
+var streamRetryDelays = []time.Duration{time.Second, 3 * time.Second}
+
+// openStream resolve a mídia e abre o stream, tentando de novo em status
+// transitórios (ver isTransientStatus). Cada tentativa chama resolve outra
+// vez, porque a URL é assinada e a recusada pode continuar recusada.
+func openStream(ctx context.Context, sess *session, resolve func() (*media, error)) (io.ReadCloser, int64, error) {
+	for attempt := 0; ; attempt++ {
+		m, err := resolve()
+		if err != nil {
+			return nil, 0, fmt.Errorf("resolvendo mídia: %w", err)
+		}
+		stream, total, err := mediaStream(ctx, sess, m)
+		if err == nil {
+			return stream, total, nil
+		}
+		var status *streamStatusError
+		if !errors.As(err, &status) || !isTransientStatus(status.code) || attempt >= len(streamRetryDelays) {
+			return nil, 0, fmt.Errorf("abrindo stream: %w", err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, 0, ctx.Err()
+		case <-time.After(streamRetryDelays[attempt]):
+		}
+	}
+}
+
 // mediaStream abre o stream de áudio. O timeout curto da sessão (pensado
 // para chamadas de API rápidas) é removido para esta requisição — um
 // download real pode levar bem mais que os 20s do client de sessão; o
@@ -118,7 +155,7 @@ func mediaStream(ctx context.Context, sess *session, m *media) (io.ReadCloser, i
 			"response_headers", resp.Header,
 			"response_body", string(body),
 		)
-		return nil, 0, fmt.Errorf("deezerdl: status inesperado no stream: %d", resp.StatusCode)
+		return nil, 0, &streamStatusError{resp.StatusCode}
 	}
 
 	return resp.Body, resp.ContentLength, nil

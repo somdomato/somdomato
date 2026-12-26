@@ -258,7 +258,7 @@ templ LayoutWithMeta(title string, meta *PageMeta, player *components.PlayerData
 				// Antes do Footer: footer-modals.js liga o clique fora do modal.
 				@InstallModal()
 			}
-			@Footer()
+			@Footer(player != nil)
 			if player != nil {
 				@components.PlaylistDock()
 			}
@@ -314,12 +314,13 @@ templ Header(player *components.PlayerData, isAdmin bool) {
 	</header>
 }
 
-templ Footer() {
+// canInstall: a página traz o InstallModal, que o link "Instalar app" abre.
+templ Footer(canInstall bool) {
 	<footer hx-boost="true" class="mt-10 border-t border-white/10 bg-surface-raised/60">
 		<div class="mx-auto grid max-w-5xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 sm:grid-cols-2 md:grid-cols-4">
 			<div class="col-span-2 flex flex-col gap-3 md:col-span-1">
 				<a href="/" class="flex items-center gap-2">
-					@Logo("Som do Mato", "h-8 w-8")
+					@PlainLogo("Som do Mato", "h-8 w-8")
 					<span class="text-lg font-bold text-neutral-100">Som do Mato</span>
 				</a>
 				<p class="max-w-xs text-sm leading-relaxed text-neutral-400">
@@ -367,6 +368,9 @@ templ Footer() {
 					<button type="button" data-modal-open="terms-modal" class="text-left transition hover:text-brand-300">Termos de uso</button>
 					<button type="button" data-modal-open="privacy-modal" class="text-left transition hover:text-brand-300">Privacidade</button>
 					<button type="button" data-modal-open="contact-modal" class="text-left transition hover:text-brand-300">Contato</button>
+					if canInstall {
+						<button type="button" data-install-action class="app-install-item text-left transition hover:text-brand-300">Instalar app</button>
+					}
 				</nav>
 			</div>
 		</div>
