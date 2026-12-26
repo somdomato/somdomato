@@ -10,6 +10,8 @@ import (
 type AppData struct {
 	Player   components.PlayerData
 	Schedule AppScheduleData
+	// ChatURL vazio = chat desligado no painel: a aba não aparece.
+	ChatURL string
 }
 
 type AppScheduleData struct {
@@ -71,6 +73,9 @@ templ App(data AppData) {
 						<span data-listeners-now class="tabular-nums">{ components.FormatThousands(int64(data.Player.Listeners.Genre(data.Player.Genre).Now)) }</span>
 						<span class="sr-only">ouvintes agora</span>
 					</span>
+					<a href="#mais" data-tab="mais" class="app-more" aria-label="Mais opções">
+						@appIcon("more", "h-6 w-6")
+					</a>
 				</header>
 				<main>
 					<section data-view="ouvir" aria-label="Ouvir">
@@ -102,11 +107,14 @@ templ App(data AppData) {
 							<button type="button" data-requests-retry class="mt-4 min-h-11 rounded-full bg-white/10 px-5 font-bold active:scale-95">Tentar de novo</button>
 						</div>
 					</section>
+					if data.ChatURL != "" {
+						@appChat(data.ChatURL)
+					}
 					<section data-view="mais" aria-label="Mais opções" hidden>
 						@appMore()
 					</section>
 				</main>
-				@appDock(data.Player)
+				@appDock(data.Player, data.ChatURL != "")
 			</div>
 			@InstallModal()
 			@enviarModal()
@@ -210,6 +218,24 @@ templ AppSchedule(d AppScheduleData) {
 	</div>
 }
 
+// appChat embute o mesmo webchat da home (ver components.ChatEmbed). O iframe
+// só recebe o src na primeira visita à aba (app.js) e depois continua vivo:
+// trocar de aba não derruba a conexão.
+templ appChat(src string) {
+	<section data-view="chat" aria-label="Chat" class="app-chat" hidden>
+		<div data-chat-loading class="app-chat-loading" role="status">
+			@appIcon("chat", "h-10 w-10")
+			<span>Entrando no chat…</span>
+		</div>
+		<iframe
+			data-chat-src={ src }
+			title="Chat da Rádio Som do Mato"
+			referrerpolicy="strict-origin-when-cross-origin"
+			allow="camera; microphone"
+		></iframe>
+	</section>
+}
+
 templ appMore() {
 	<h1 class="app-title">Mais</h1>
 	<div class="app-menu mt-4">
@@ -243,7 +269,7 @@ templ appMore() {
 	<p class="mt-8 text-center text-sm text-neutral-400">Rádio Som do Mato, a mais sertaneja.</p>
 }
 
-templ appDock(p components.PlayerData) {
+templ appDock(p components.PlayerData, chat bool) {
 	<div class="app-dock">
 		<div class="app-mini">
 			<a href="#ouvir" data-tab="ouvir" class="flex min-w-0 flex-1 items-center gap-3" aria-label="Abrir o player">
@@ -264,7 +290,9 @@ templ appDock(p components.PlayerData) {
 			@appTab("radios", "stations", "Rádios")
 			@appTab("programacao", "list", "Programação")
 			@appTab("pedir", "search", "Pedir")
-			@appTab("mais", "more", "Mais")
+			if chat {
+				@appTab("chat", "chat", "Chat")
+			}
 		</nav>
 	</div>
 }
@@ -302,6 +330,8 @@ templ appIcon(name, class string) {
 			case "search":
 				<circle cx="11" cy="11" r="7"></circle>
 				<path d="m20 20-4-4"></path>
+			case "chat":
+				<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 9h8M8 13h5"></path>
 			case "more":
 				<path d="M4 6h16M4 12h16M4 18h16"></path>
 			case "headphones":

@@ -22,6 +22,7 @@
 	const names = views.map((el) => el.dataset.view);
 	const HOME = names[0];
 	const viewFromHash = () => (names.includes(location.hash.slice(1)) ? location.hash.slice(1) : HOME);
+	const chat = $("[data-chat-src]"); // null com o chat desligado no painel
 	const scroll = {};
 	let current = null;
 
@@ -36,6 +37,7 @@
 		views.forEach((el) => {
 			el.hidden = el.dataset.view !== name;
 		});
+		if (chat) showChat(name === "chat");
 		$$("[data-tab]").forEach((el) => {
 			if (el.dataset.tab === name) el.setAttribute("aria-current", "page");
 			else el.removeAttribute("aria-current");
@@ -53,12 +55,14 @@
 			render(name);
 			return;
 		}
-		if (name === HOME && history.state?.appTab) {
+		// Com o chat carregado, back() poderia voltar uma página dentro do
+		// iframe (ele divide o histórico com o app) em vez de trocar a aba.
+		if (name === HOME && history.state?.appTab && !chat?.src) {
 			history.back();
 			return;
 		}
 		const url = name === HOME ? location.pathname : `#${name}`;
-		if (viewFromHash() === HOME) history.pushState({ appTab: true }, "", url);
+		if (viewFromHash() === HOME && !history.state?.appTab) history.pushState({ appTab: true }, "", url);
 		else history.replaceState(history.state, "", url);
 		render(name);
 	});
@@ -81,6 +85,41 @@
 			});
 	};
 	$("[data-requests-retry]").addEventListener("click", loadRequests);
+
+	// ── Chat ────────────────────────────────────────────────────────────
+	// Carrega na primeira visita e continua conectado nas outras abas: em vez
+	// de hidden (que zera o tamanho do iframe e perde a rolagem da conversa),
+	// a seção fica inert e invisível (ver .app-chat[inert]).
+	const showChat = (open) => {
+		const section = chat.closest("[data-view]");
+		if (open && !chat.src) {
+			chat.addEventListener("load", () => {
+				$("[data-chat-loading]").hidden = true;
+				chat.dataset.ready = "";
+			}, { once: true });
+			chat.src = chat.dataset.chatSrc;
+		}
+		section.hidden = !chat.src;
+		section.inert = !open;
+		fitKeyboard();
+	};
+
+	// O teclado cobre a página sem redimensioná-la; só o visualViewport encolhe,
+	// inclusive com o foco dentro do iframe. Enquanto se digita, o chat ocupa
+	// exatamente a área visível, sem topo nem abas.
+	const viewport = window.visualViewport;
+	const fitKeyboard = () => {
+		if (!viewport) return;
+		const typing = current === "chat" && viewport.scale < 1.05 && document.documentElement.clientHeight - viewport.height > 120;
+		document.body.classList.toggle("app-typing", typing);
+		if (!typing) return;
+		document.body.style.setProperty("--app-visible-top", `${viewport.offsetTop}px`);
+		document.body.style.setProperty("--app-visible-height", `${viewport.height}px`);
+	};
+	if (chat && viewport) {
+		viewport.addEventListener("resize", fitKeyboard);
+		viewport.addEventListener("scroll", fitKeyboard);
+	}
 
 	// ── Programação ─────────────────────────────────────────────────────
 	document.addEventListener("click", (event) => {

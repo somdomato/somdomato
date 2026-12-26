@@ -130,6 +130,16 @@ html.is-app .install-banner { padding-top: calc(0.625rem + env(safe-area-inset-t
   font-weight: 700;
   background: rgb(255 255 255 / 0.1);
 }
+.app-more {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.375rem -0.625rem -0.375rem 0;
+  border-radius: 9999px;
+}
+.app-more:active { background: rgb(255 255 255 / 0.1); }
+.app-more[aria-current] { color: var(--color-brand-300); }
 .app-title { padding-top: 0.5rem; font-size: 1.75rem; font-weight: 700; line-height: 1.15; }
 .app-subtitle { margin-top: 0.25rem; color: var(--color-neutral-300); }
 
@@ -282,6 +292,82 @@ html.show-install .app-now { min-height: 0; }
 .is-app input[type="search"] { min-height: 3rem; font-size: 1rem !important; }
 .app-requests li button[type="submit"] { min-height: 2.5rem; padding-inline: 1.125rem !important; font-size: 0.875rem !important; font-weight: 700 !important; }
 
+/* ── Chat ──────────────────────────────────────────────────────────── */
+/* Ocupa tudo entre o topo e o mini player; quem rola é a conversa. */
+.app[data-current-view="chat"] { overflow: hidden; }
+.app[data-current-view="chat"] .app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding-bottom: var(--app-dock);
+}
+.app[data-current-view="chat"] .app-shell main { flex: 1; min-height: 0; padding: 0; }
+.app-chat {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+  background: var(--color-surface);
+}
+.app-chat[inert] {
+  position: fixed;
+  inset: 3rem 0 var(--app-dock);
+  height: auto;
+  max-width: 30rem;
+  margin: 0 auto;
+  visibility: hidden;
+}
+.app-chat iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+.app-chat iframe[data-ready] { opacity: 1; }
+.app-chat-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--color-neutral-300);
+}
+.app-chat-loading svg { color: var(--color-brand-300); animation: app-chat-wait 1.6s ease-in-out infinite; }
+@keyframes app-chat-wait { 50% { opacity: 0.35; } }
+
+/* Teclado aberto (app.js): só o chat, na área que sobrou visível. */
+.app.app-typing .app-shell {
+  position: fixed;
+  inset: var(--app-visible-top) 0 auto;
+  height: var(--app-visible-height);
+  padding: env(safe-area-inset-top) 0 0;
+}
+.app-typing :is(.app-top, .app-dock), html.is-app .app-typing .install-banner { display: none; }
+
+/* Celular deitado: cada linha conta. */
+@media (max-height: 30rem) {
+  .app[data-current-view="chat"] { --app-dock: calc(3.5rem + env(safe-area-inset-bottom)); }
+  .app[data-current-view="chat"] :is(.app-top, .app-mini) { display: none; }
+  .app[data-current-view="chat"] .app-shell { max-width: none; padding-top: env(safe-area-inset-top); }
+}
+/* Tablet e computador: só a conversa se alarga; topo e abas não se mexem. */
+@media (min-width: 48rem) and (min-height: 30.01rem) {
+  .app[data-current-view="chat"] .app-shell main {
+    width: min(100vw - 3rem, 60rem);
+    margin-left: 50%;
+    transform: translateX(-50%);
+  }
+  .app-chat { border: 1px solid rgb(255 255 255 / 0.09); border-radius: 1.25rem; }
+  .app[data-current-view="chat"] .app-shell { padding-bottom: calc(var(--app-dock) + 0.75rem); }
+}
+
 /* ── Mais ──────────────────────────────────────────────────────────── */
 .app-menu { overflow: hidden; border-radius: 1.25rem; background: rgb(255 255 255 / 0.06); }
 .app-menu > * {
@@ -341,9 +427,10 @@ html.show-install .app-now { min-height: 0; }
 /* Avisos acima do mini player; o botão "Abrir em página" do modal de envio
    sairia do app e cortaria o áudio. */
 html.is-app .sdm-toasts { --sdm-toast-bottom: calc(8.25rem + env(safe-area-inset-bottom)) !important; }
+html.is-app:has([data-current-view="chat"]) .sdm-toasts { --sdm-toast-bottom: calc(12rem + env(safe-area-inset-bottom)) !important; }
 html.is-app #enviar-modal a[href="/enviar"] { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .art-hit, .app-live-dot, .app-station-bars i { animation: none !important; }
-  .app-art, .app-round, .app-play, .app-station { transition: none; }
+  .art-hit, .app-live-dot, .app-chat-loading svg, .app-station-bars i { animation: none !important; }
+  .app-art, .app-round, .app-play, .app-station, .app-chat iframe { transition: none; }
 }

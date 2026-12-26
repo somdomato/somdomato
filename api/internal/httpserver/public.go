@@ -204,11 +204,12 @@ func handleNowPlayingAPI(app *App) http.HandlerFunc {
 
 		// Casa com a música já lida: se ela trocou entre as duas consultas,
 		// não credita o pedido à faixa errada.
+		var requested bool
 		var requestedBy string
 		if err := app.Pool.QueryRow(ctx, `
-			SELECT requested_by FROM queue_entries
+			SELECT source = 'request', requested_by FROM queue_entries
 			WHERE genre = $1 AND status = 'current' AND song_id = $2`, string(genre), player.Now.ID).
-			Scan(&requestedBy); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			Scan(&requested, &requestedBy); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			app.Log.Error("buscando quem pediu a música", "error", err)
 		}
 
@@ -219,7 +220,8 @@ func handleNowPlayingAPI(app *App) http.HandlerFunc {
 			Cover     string `json:"cover"`
 			ArtistURL string `json:"artistUrl,omitempty"`
 			SongURL   string `json:"songUrl,omitempty"`
-			// RequestedBy só vem em "now": o bot do chat anuncia quem pediu.
+			// Só vêm em "now", para o bot do chat anunciar os pedidos.
+			Requested   bool   `json:"requested,omitempty"`
 			RequestedBy string `json:"requestedBy,omitempty"`
 		}
 		resp := struct {
@@ -229,7 +231,7 @@ func handleNowPlayingAPI(app *App) http.HandlerFunc {
 			Now: songJSON{
 				ID: player.Now.ID, Title: player.Now.Title, Artist: player.Now.Artist, Cover: player.Now.Cover,
 				ArtistURL: player.Now.ArtistURL(), SongURL: player.Now.SongURL(),
-				RequestedBy: requestedBy,
+				Requested: requested, RequestedBy: requestedBy,
 			},
 		}
 

@@ -90,13 +90,14 @@ func TestNowPlayingRequestedBy(t *testing.T) {
 			var got struct {
 				Now struct {
 					ID          int64
+					Requested   bool
 					RequestedBy string
 				}
 			}
 			if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			if got.Now.ID != id || got.Now.RequestedBy != tc.want {
+			if got.Now.ID != id || !got.Now.Requested || got.Now.RequestedBy != tc.want {
 				t.Fatalf("now = %+v, queria requestedBy %q", got.Now, tc.want)
 			}
 		})

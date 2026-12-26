@@ -45,10 +45,19 @@ func handleApp(app *App) http.HandlerFunc {
 		trackPageView(app, w, r, "/app")
 		ensureCSRFCookie(w, r) // curtir/descurtir (ver requireCSRFHeader)
 		genre := appGenre(r)
+		display, err := app.Settings.GetHomeDisplay(ctx)
+		if err != nil {
+			app.Log.Error("lendo configuração do chat", "error", err)
+		}
+		var chatURL string
+		if display.ChatEnabled {
+			chatURL = display.ChatClient.URL()
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		render(w, templates.App(templates.AppData{
 			Player:   buildPlayerData(ctx, app, genre),
 			Schedule: buildSchedule(ctx, app, genre),
+			ChatURL:  chatURL,
 		}))
 	}
 }
@@ -140,6 +149,7 @@ var webManifest = map[string]any{
 	},
 	"shortcuts": []manifestShortcut{
 		{Name: "Pedir música", URL: "/app#pedir", Icons: []manifestIcon{{Src: "/static/images/app/icon-192.png", Sizes: "192x192", Type: "image/png"}}},
+		{Name: "Chat", URL: "/app#chat", Icons: []manifestIcon{{Src: "/static/images/app/icon-192.png", Sizes: "192x192", Type: "image/png"}}},
 		{Name: "Programação", URL: "/app#programacao", Icons: []manifestIcon{{Src: "/static/images/app/icon-192.png", Sizes: "192x192", Type: "image/png"}}},
 	},
 }
