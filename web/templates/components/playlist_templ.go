@@ -884,7 +884,15 @@ func PlaylistDock() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</button></div></div></div><dialog id=\"pl-library\" class=\"pl-sheet\" aria-label=\"Playlists\"><div class=\"pl-sheet-head\"><span class=\"pl-grabber\" aria-hidden=\"true\"></span><div class=\"pl-tabs\" role=\"tablist\" aria-label=\"Playlists\"><button type=\"button\" role=\"tab\" data-pl-tab=\"now\" aria-selected=\"false\" class=\"pl-tab\"><span class=\"pv-eq pl-tab-eq\" aria-hidden=\"true\"><span></span><span></span><span></span><span></span></span> Tocando</button> <button type=\"button\" role=\"tab\" data-pl-tab=\"lists\" aria-selected=\"true\" class=\"pl-tab\"><span class=\"pl-tab-long\">Minhas playlists</span><span class=\"pl-tab-short\">Playlists</span></button></div><button type=\"button\" data-pl-close-sheet aria-label=\"Fechar\" class=\"pl-icon-btn\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</button></div></div></div><template id=\"pl-art\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = ModalArt(ArtPlaylists).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "</template><dialog id=\"pl-library\" class=\"pl-sheet\" aria-label=\"Playlists\"><div class=\"pl-sheet-head\"><span class=\"pl-grabber\" aria-hidden=\"true\"></span><div class=\"pl-tabs\" role=\"tablist\" aria-label=\"Playlists\"><button type=\"button\" role=\"tab\" data-pl-tab=\"now\" aria-selected=\"false\" class=\"pl-tab\"><span class=\"pv-eq pl-tab-eq\" aria-hidden=\"true\"><span></span><span></span><span></span><span></span></span> Tocando</button> <button type=\"button\" role=\"tab\" data-pl-tab=\"lists\" aria-selected=\"true\" class=\"pl-tab\"><span class=\"pl-tab-long\">Minhas playlists</span><span class=\"pl-tab-short\">Playlists</span></button></div><button type=\"button\" data-pl-close-sheet aria-label=\"Fechar\" class=\"pl-icon-btn\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -892,7 +900,7 @@ func PlaylistDock() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "</button></div><div data-pl-view class=\"pl-sheet-body modal-scroll\"></div></dialog> <dialog id=\"pl-picker\" class=\"pl-sheet pl-sheet-compact\" aria-labelledby=\"pl-picker-title\"><div class=\"pl-sheet-head pl-picker-head\"><span class=\"pl-grabber\" aria-hidden=\"true\"></span> <span data-pl-picker-art class=\"pl-picker-art\"></span><div class=\"min-w-0 flex-1\"><h2 id=\"pl-picker-title\" class=\"truncate text-base font-bold text-white\">Salvar em playlist</h2><p data-pl-picker-sub class=\"truncate text-xs text-neutral-400\"></p></div><button type=\"button\" data-pl-close-sheet aria-label=\"Fechar\" class=\"pl-icon-btn\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</button></div><div data-pl-view class=\"pl-sheet-body modal-scroll\"></div></dialog> <dialog id=\"pl-picker\" class=\"pl-sheet pl-sheet-compact\" aria-labelledby=\"pl-picker-title\"><div class=\"pl-sheet-head pl-picker-head\"><span class=\"pl-grabber\" aria-hidden=\"true\"></span> <span data-pl-picker-art class=\"pl-picker-art\"></span><div class=\"min-w-0 flex-1\"><h2 id=\"pl-picker-title\" class=\"truncate text-base font-bold text-white\">Salvar em playlist</h2><p data-pl-picker-sub class=\"truncate text-xs text-neutral-400\"></p></div><button type=\"button\" data-pl-close-sheet aria-label=\"Fechar\" class=\"pl-icon-btn\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -900,20 +908,20 @@ func PlaylistDock() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</button></div><div class=\"pl-sheet-body modal-scroll\"><form data-pl-create-form hx-boost=\"false\" class=\"pl-create\"><span class=\"pl-create-plus\" aria-hidden=\"true\"><svg class=\"h-5 w-5\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"></path></svg></span> <input type=\"text\" name=\"name\" maxlength=\"60\" autocomplete=\"off\" enterkeyhint=\"done\" placeholder=\"Nova playlist\" aria-label=\"Nome da nova playlist\" class=\"pl-create-input\"> <button type=\"submit\" class=\"pl-create-btn\">Criar</button></form><ul data-pl-picker-list class=\"pl-picker-list\" role=\"list\"></ul></div><div class=\"pl-sheet-foot\"><button type=\"button\" data-pl-close-sheet class=\"pl-done-btn\">Pronto</button></div></dialog><div id=\"pl-toast\" class=\"pl-toast\" popover=\"manual\" role=\"status\" aria-live=\"polite\"></div><script src=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "</button></div><div class=\"pl-sheet-body modal-scroll\"><form data-pl-create-form hx-boost=\"false\" class=\"pl-create\"><span class=\"pl-create-plus\" aria-hidden=\"true\"><svg class=\"h-5 w-5\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"></path></svg></span> <input type=\"text\" name=\"name\" maxlength=\"60\" autocomplete=\"off\" enterkeyhint=\"done\" placeholder=\"Nova playlist\" aria-label=\"Nome da nova playlist\" class=\"pl-create-input\"> <button type=\"submit\" class=\"pl-create-btn\">Criar</button></form><ul data-pl-picker-list class=\"pl-picker-list\" role=\"list\"></ul></div><div class=\"pl-sheet-foot\"><button type=\"button\" data-pl-close-sheet class=\"pl-done-btn\">Pronto</button></div></dialog><div id=\"pl-toast\" class=\"pl-toast\" popover=\"manual\" role=\"status\" aria-live=\"polite\"></div><script src=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var37 string
 		templ_7745c5c3_Var37, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/static/js/playlists.js?v=" + web.AssetVersion()).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/playlist.templ`, Line: 244, Col: 65}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/components/playlist.templ`, Line: 249, Col: 65}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var37)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "\"></script></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "\"></script></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

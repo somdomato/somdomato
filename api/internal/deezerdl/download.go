@@ -8,10 +8,13 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/somdomato/somdomato/api/internal/audiofile"
 )
@@ -44,15 +47,43 @@ type Result struct {
 // throttle se for repassar para uma conexão SSE.
 type ProgressFunc func(percent int, bytesDone, bytesTotal int64)
 
-// sanitizeRe mantém apenas ASCII alfanumérico — mesma regra do sistema
-// antigo (Next.js). É restritivo de propósito: nomes de arquivo cruzam
-// filesystem, banco e o player Liquidsoap, então evitar acentos e símbolos
-// (inclusive os que um range unicode "À-ÿ" deixaria passar sem querer,
-// como × e ÷) é mais seguro que permitir tudo.
-var sanitizeRe = regexp.MustCompile(`[^a-zA-Z0-9\s-]`)
+// maxNamePart limita cada parte (artista, título) do nome do arquivo, em
+// bytes: o filesystem aceita no máximo 255 por nome, e ainda entram o
+// separador, a extensão e o sufixo de uniquePath.
+const maxNamePart = 110
 
+// sanitize prepara artista/título para uso em nome de arquivo. Preserva
+// letras de qualquer alfabeto (com acentos) e a pontuação comum em nomes de
+// músicas; "&" vira "e" (como em slug.Make), "/" e similares viram "-" (AC/DC -> AC-DC) e o resto (aspas
+// duplas, ":", "#", controles...) vira espaço, pois o caminho passa pelo
+// protocolo annotate: do Liquidsoap. NFC garante uma única forma de cada
+// letra acentuada.
 func sanitize(s string) string {
-	return strings.TrimSpace(sanitizeRe.ReplaceAllString(s, ""))
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == utf8.RuneError:
+			return ' '
+		case unicode.IsLetter(r), unicode.IsMark(r), unicode.IsDigit(r):
+			return r
+		case strings.ContainsRune("-_'(),.!+", r):
+			return r
+		case r == '’', r == '‘', r == '`', r == '´':
+			return '\''
+		case r == '/', r == '\\', r == '|', r == '–', r == '—':
+			return '-'
+		}
+		return ' '
+	}, norm.NFC.String(strings.ReplaceAll(s, "&", " e ")))
+	s = strings.Join(strings.Fields(s), " ")
+	if len(s) > maxNamePart {
+		cut := maxNamePart
+		for !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = s[:cut]
+	}
+	// Sem ponto no começo: viraria arquivo oculto.
+	return strings.TrimSpace(strings.TrimLeft(s, ". "))
 }
 
 // Download busca, decripta e tagueia uma faixa, salvando-a em uploadsDir.

@@ -13,8 +13,8 @@ func TestOGImageURL(t *testing.T) {
 	cases := map[string]string{
 		"/covers/artistas/clayton-e-romario/cover.webp": "https://somdomato.com/og/covers/artistas/clayton-e-romario/cover.webp.jpg",
 		"/covers/Zé & Cia/cover.jpg":                    "https://somdomato.com/og/covers/Z%C3%A9%20&%20Cia/cover.jpg.jpg",
-		"/static/images/logotipo.svg":                   "https://somdomato.com/static/images/logotipo-og.png",
-		"":                                              "https://somdomato.com/static/images/logotipo-og.png",
+		"/static/images/logotipo.svg":                   "https://somdomato.com/static/images/som-do-mato-og.jpg",
+		"":                                              "https://somdomato.com/static/images/som-do-mato-og.jpg",
 		"https://cdn.example/x.jpg":                     "https://cdn.example/x.jpg",
 	}
 	for in, want := range cases {
@@ -57,6 +57,24 @@ func TestOGMetaSharedSong(t *testing.T) {
 		`content="Fundo da Grota – Baitaca"`,
 		`property="og:url" content="https://somdomato.com/?musica=9"`,
 		`property="og:image" content="https://somdomato.com/og/covers/artistas/baitaca/cover.webp.jpg"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("faltou %s em:\n%s", want, html)
+		}
+	}
+}
+
+func TestOGMetaDefaultImage(t *testing.T) {
+	var buf bytes.Buffer
+	if err := ogMeta(nil).Render(context.Background(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+	for _, want := range []string{
+		`property="og:image" content="https://somdomato.com/static/images/som-do-mato-og.jpg"`,
+		`property="og:image:width" content="1200"`,
+		`property="og:image:height" content="630"`,
+		`name="twitter:image" content="https://somdomato.com/static/images/som-do-mato-og.jpg"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("faltou %s em:\n%s", want, html)

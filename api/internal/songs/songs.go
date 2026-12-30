@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -202,6 +203,51 @@ func (s *Store) PlayCounts(ctx context.Context, songIDs []int64) (map[int64]int,
 		out[id] = count
 	}
 	return out, rows.Err()
+}
+
+// LastPlayed devolve, para cada id em `songIDs`, quando começou a execução
+// mais recente, em qualquer rádio e contando a que está no ar. IDs que nunca
+// tocaram não aparecem no mapa.
+func (s *Store) LastPlayed(ctx context.Context, songIDs []int64) (map[int64]time.Time, error) {
+	out := make(map[int64]time.Time, len(songIDs))
+	if len(songIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT song_id, max(started_at) FROM queue_entries
+		WHERE song_id = ANY($1) AND status IN ('current', 'played') AND started_at IS NOT NULL
+		GROUP BY song_id`, songIDs)
+	if err != nil {
+		return nil, fmt.Errorf("buscando últimas execuções: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var id int64
+		var at time.Time
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		out[id] = at
+	}
+	return out, rows.Err()
+}
+
+// AdminListVersion resume tudo que aparece em /admin/musicas (dados das
+// músicas e a faixa no ar de cada rádio): valor diferente = a lista mudou.
+// Olhar o banco, em vez de avisar em cada ponto que grava em songs, pega
+// também o que é gravado fora dos handlers (envios aprovados, votos, seed).
+func (s *Store) AdminListVersion(ctx context.Context) (string, error) {
+	var v string
+	err := s.pool.QueryRow(ctx, `
+		SELECT concat_ws('/',
+			(SELECT concat(count(*), ':', sum(hashtextextended(
+				ROW(id, title, artist, path, cover, genre, rotation, likes_count)::text, 0))) FROM songs),
+			(SELECT string_agg(id::text, ',' ORDER BY id) FROM queue_entries WHERE status = 'current'))`).Scan(&v)
+	if err != nil {
+		return "", fmt.Errorf("verificando mudanças nas músicas: %w", err)
+	}
+	return v, nil
 }
 
 // ListArtists lista os nomes de artista do catálogo, os com mais músicas
@@ -484,8 +530,11 @@ var AdminSortColumns = map[string]string{
 	"genre":  "s.genre",
 	"rotation": `CASE s.rotation WHEN 'inativo' THEN 0 WHEN 'ultraleve' THEN 1 WHEN 'leve' THEN 2
 		WHEN 'normal' THEN 3 WHEN 'pesado' THEN 4 WHEN 'ultrapesada' THEN 5 ELSE 6 END`,
-	"likes":   "s.likes_count",
-	"plays":   "(SELECT count(*) FROM queue_entries q WHERE q.song_id = s.id AND q.status = 'played')",
+	"likes": "s.likes_count",
+	"plays": "(SELECT count(*) FROM queue_entries q WHERE q.song_id = s.id AND q.status = 'played')",
+	// Quem nunca tocou conta como a execução mais antiga possível.
+	"played": `COALESCE((SELECT max(q.started_at) FROM queue_entries q
+		WHERE q.song_id = s.id AND q.status IN ('current', 'played')), '-infinity')`,
 	"created": "s.created_at",
 }
 

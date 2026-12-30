@@ -658,11 +658,14 @@
 
 	const playingListId = () => (P.cur && isActive() ? P.listId : null);
 
+	// Arte da seção, renderizada pelo servidor (PlaylistDock em playlist.templ).
+	const artHTML = () => $("pl-art")?.innerHTML.trim() || "";
+
 	// ── Prateleira "Suas playlists" ──────────────────────────────────────
 	const shelfHTML = () => {
 		if (!lists.length) {
 			return `<div class="pl-shelf-empty">
-				<span class="pl-shelf-empty-art" aria-hidden="true">${svg.note}</span>
+				<div class="pl-shelf-empty-art">${artHTML()}</div>
 				<div class="min-w-0 flex-1">
 					<p class="pl-shelf-empty-title">Monte a trilha sonora do seu jeito</p>
 					<p class="pl-shelf-empty-text">Junte as músicas que você curte e ouça quando quiser, com aleatório e repetição — sem depender da programação da rádio.</p>
@@ -801,6 +804,7 @@
 			)
 			.join("");
 		return `<div class="pl-lists">
+			${artHTML()}
 			<button type="button" data-pl-new class="pl-new-row"><span class="pl-mosaic pl-mosaic-sm pl-mosaic-new">${svg.plus}</span><span class="pl-list-name">Nova playlist</span></button>
 			${
 				lists.length

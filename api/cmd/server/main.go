@@ -117,6 +117,7 @@ func main() {
 		Auth:                auth.NewStore(pool),
 		Hub:                 hub,
 		StatsHub:            sse.NewHub(),
+		SongsHub:            sse.NewHub(),
 		AvatarHub:           sse.NewHub(),
 		Uploads:             uploadsStore,
 		GroqEval:            groqEvaluator,
@@ -153,6 +154,8 @@ func main() {
 
 	// Painel /admin/estatisticas em tempo real.
 	go app.RunStatsLive(ctx)
+	// Lista de /admin/musicas em tempo real.
+	go app.RunSongsLive(ctx)
 
 	// Avaliador Groq: chamadas espaçadas e com teto diário, ver internal/groqeval. Sem
 	// GROQ_API_KEY o worker simplesmente não processa nada (uploads ficam

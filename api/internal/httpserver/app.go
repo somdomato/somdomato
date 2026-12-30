@@ -52,6 +52,7 @@ type App struct {
 	Auth        *auth.Store
 	Hub         *sse.Hub
 	StatsHub    *sse.Hub // só administradores, ver stats_live.go
+	SongsHub    *sse.Hub // só administradores, ver songs_live.go
 	Uploads     *uploads.Store
 	GroqEval    *groqeval.Evaluator
 	Analytics   *analytics.Store

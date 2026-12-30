@@ -50,6 +50,16 @@ func escapePath(p string) string {
 	return strings.Join(segs, "/")
 }
 
+// Arte institucional das prévias de link, usada quando não há capa própria.
+const (
+	defaultOGImagePath = "/static/images/som-do-mato-og.jpg"
+	defaultOGImageAlt  = "Rádio Som do Mato — violeiro ao pôr do sol no Pantanal"
+)
+
+func isDefaultCover(coverPath string) bool {
+	return coverPath == "" || coverPath == defaultCoverPath
+}
+
 // isOGCover diz se a capa passa pelo conversor /og/covers/ (ver
 // httpserver/og_image.go): só as capas em disco, servidas em /covers/.
 func isOGCover(coverPath string) bool {
@@ -87,13 +97,13 @@ const ogImageExt = ".jpg"
 // ogImageURL resolve a URL de og:image a partir de uma capa.
 // Crawlers de OpenGraph (WhatsApp, Facebook, X) não renderizam SVG como
 // imagem de prévia — por isso o logotipo padrão (cover.DefaultCover, um
-// .svg) precisa ser trocado pela versão rasterizada aqui.
+// .svg) é trocado aqui pela arte institucional em JPEG.
 //
 // Capas em disco (/covers/...) vão por /og/covers/..., que devolve um JPEG
 // quadrado de 600x600: o WhatsApp não exibe WebP nem imagens pesadas.
 func ogImageURL(coverPath string) string {
-	if coverPath == "" || coverPath == defaultCoverPath {
-		return web.SiteURL + "/static/images/logotipo-og.png"
+	if isDefaultCover(coverPath) {
+		return web.SiteURL + defaultOGImagePath
 	}
 	if isOGCover(coverPath) {
 		// Sufixo .jpg: o conversor sempre devolve JPEG, e alguns crawlers
@@ -126,8 +136,9 @@ templ ogMeta(player *components.PlayerData) {
 		<meta property="og:title" content="Som do Mato"/>
 		<meta property="og:description" content="A rádio sertaneja da galera. Peça sua música, descubra novos artistas e ouça o melhor do sertanejo, 24 horas por dia."/>
 		<meta property="og:url" content={ web.SiteURL + "/" }/>
-		<meta property="og:image" content={ web.SiteURL + "/static/images/logotipo-og.png" }/>
+		@ogImageTags("", defaultOGImageAlt)
 		<meta name="twitter:card" content="summary_large_image"/>
+		<meta name="twitter:image" content={ ogImageURL("") }/>
 	}
 }
 
@@ -168,12 +179,19 @@ type PageMeta struct {
 templ ogImageTags(coverPath, alt string) {
 	<meta property="og:image" content={ ogImageURL(coverPath) }/>
 	<meta property="og:image:secure_url" content={ ogImageURL(coverPath) }/>
+	if isDefaultCover(coverPath) {
+		<meta property="og:image:type" content="image/jpeg"/>
+		<meta property="og:image:width" content="1200"/>
+		<meta property="og:image:height" content="630"/>
+		<meta property="og:image:alt" content={ defaultOGImageAlt }/>
+	} else {
+		<meta property="og:image:alt" content={ alt }/>
+	}
 	if isOGCover(coverPath) {
 		<meta property="og:image:type" content="image/jpeg"/>
 		<meta property="og:image:width" content="600"/>
 		<meta property="og:image:height" content="600"/>
 	}
-	<meta property="og:image:alt" content={ alt }/>
 }
 
 templ pageMeta(m PageMeta) {
@@ -562,8 +580,11 @@ templ contactModal() {
 templ pedidosModal() {
 	<dialog id="pedidos-modal" data-modal data-modal-sheet data-modal-src="/pedidos/modal" aria-labelledby="pedidos-modal-title" class={ remoteModalClass }>
 		@remoteModalHeader("pedidos-modal-title", "Peça sua música", "Vale só para a rádio Geral.", "/pedidos")
-		<div data-modal-body class="modal-scroll min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-			@remoteModalSkeleton()
+		<div class="modal-scroll min-h-0 flex-1 overflow-y-auto">
+			@components.ModalArt(components.ArtPedidos)
+			<div data-modal-body class="px-5 py-5 sm:px-6">
+				@remoteModalSkeleton()
+			</div>
 		</div>
 	</dialog>
 }
@@ -571,8 +592,11 @@ templ pedidosModal() {
 templ enviarModal() {
 	<dialog id="enviar-modal" data-modal data-modal-sheet data-modal-src="/enviar/modal" aria-labelledby="enviar-modal-title" class={ remoteModalClass }>
 		@remoteModalHeader("enviar-modal-title", "Manda tua música pra rádio", "Busque na internet e peça o download — passa por uma avaliação automática.", "/enviar")
-		<div data-modal-body class="modal-scroll min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-			@remoteModalSkeleton()
+		<div class="modal-scroll min-h-0 flex-1 overflow-y-auto">
+			@components.ModalArt(components.ArtEnviar)
+			<div data-modal-body class="px-5 py-5 sm:px-6">
+				@remoteModalSkeleton()
+			</div>
 		</div>
 	</dialog>
 }

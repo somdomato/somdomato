@@ -53,7 +53,15 @@ func Enviar(data EnviarData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"text-xl font-bold\">Manda tua música pra rádio</h1><p class=\"mt-1 mb-4 text-sm text-neutral-400\">Busque na internet e peça o download. Toda música passa por uma avaliação automática antes de entrar no ar — pode levar alguns minutos.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"pt-3\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = components.PageArt(components.ArtEnviar).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div><h1 class=\"text-xl font-bold\">Manda tua música pra rádio</h1><p class=\"mt-1 mb-4 text-sm text-neutral-400\">Busque na internet e peça o download. Toda música passa por uma avaliação automática antes de entrar no ar — pode levar alguns minutos.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

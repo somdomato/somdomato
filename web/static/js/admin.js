@@ -784,4 +784,129 @@
 		paintPreview();
 	});
 
+	// ---- Lista de músicas em tempo real (SSE) ----
+	// O servidor só avisa que algo mudou (música nova, edição, faixa no ar —
+	// ver songs_live.go); a tabela é recarregada na mesma busca, página e
+	// ordenação (data-url de #songs-state).
+	(() => {
+		let source = null;
+		let retryTimer = 0;
+		let retryDelay = 2000;
+		let refreshTimer = 0;
+		let refreshing = false;
+		let again = false;
+
+		const songsTable = () => document.getElementById("songs-table");
+
+		// Não troca a tabela debaixo de quem está editando um campo, com um
+		// menu aberto, usando o teclado nela ou com um pedido em andamento.
+		const busy = (table) =>
+			!!menu ||
+			table.matches(".htmx-request") ||
+			!!table.querySelector(":focus-visible, [data-song-edit]:focus, input:focus, select:focus, [data-saving], .htmx-request");
+
+		const later = () => {
+			clearTimeout(refreshTimer);
+			refreshTimer = setTimeout(refresh, 1500);
+		};
+
+		async function refresh() {
+			clearTimeout(refreshTimer);
+			const table = songsTable();
+			if (!table) {
+				return;
+			}
+			if (refreshing) {
+				again = true;
+				return;
+			}
+			if (busy(table)) {
+				later();
+				return;
+			}
+			refreshing = true;
+			const state = document.getElementById("songs-state");
+			try {
+				const res = await fetch(state.dataset.url, { headers: { "HX-Request": "true" }, cache: "no-store" });
+				if (!res.ok || res.redirected) {
+					return;
+				}
+				const html = await res.text();
+				// Busca, página ou ordenação trocada nesse meio-tempo: a
+				// tabela já veio atualizada.
+				if (!state.isConnected) {
+					return;
+				}
+				if (busy(table)) {
+					again = true;
+					return;
+				}
+				if (state._html === html) {
+					return;
+				}
+				const scroll = table.querySelector(".overflow-x-auto")?.scrollLeft || 0;
+				table.innerHTML = html;
+				document.getElementById("songs-state")._html = html;
+				window.htmx?.process(table);
+				window.sdmUpdateRelativeTimes?.();
+				const box = table.querySelector(".overflow-x-auto");
+				if (box) {
+					box.scrollLeft = scroll;
+				}
+				if (preview.audio) {
+					paintPreview();
+				}
+			} catch {
+				// Sem rede: ao reconectar, a tabela é atualizada.
+			} finally {
+				refreshing = false;
+				if (again) {
+					again = false;
+					later();
+				}
+			}
+		}
+
+		const disconnect = () => {
+			clearTimeout(retryTimer);
+			clearTimeout(refreshTimer);
+			source?.close();
+			source = null;
+		};
+
+		const connect = () => {
+			disconnect();
+			const url = songsTable()?.dataset.events;
+			// Aba oculta não consome a VPS; ao voltar, reconecta e atualiza.
+			if (!url || document.hidden) {
+				return;
+			}
+			const es = new EventSource(url);
+			source = es;
+			es.onopen = () => {
+				retryDelay = 2000;
+				refresh();
+			};
+			es.addEventListener("musicas", refresh);
+			es.onerror = () => {
+				// Resposta de erro (ex.: 502 no deploy) encerra o EventSource de vez.
+				if (source === es && es.readyState === EventSource.CLOSED) {
+					clearTimeout(retryTimer);
+					retryTimer = setTimeout(connect, retryDelay);
+					retryDelay = Math.min(retryDelay * 2, 60000);
+				}
+			};
+		};
+
+		connect();
+		document.addEventListener("visibilitychange", connect);
+		// Navegação via hx-boost: entra ou sai da tela de músicas.
+		document.addEventListener("htmx:afterSettle", () => {
+			if (!songsTable()) {
+				disconnect();
+			} else if (!source) {
+				connect();
+			}
+		});
+	})();
 })();

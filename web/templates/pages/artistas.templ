@@ -62,6 +62,9 @@ type ArtistasData struct {
 
 templ Artistas(data ArtistasData) {
 	@templates.Layout("Artistas", &data.Player, data.IsAdmin) {
+		<div class="pt-3">
+			@components.PageArt(components.ArtArtistas)
+		</div>
 		<h1 class="text-xl font-bold">Artistas</h1>
 		<p class="mt-1 text-sm text-neutral-400">Escolha um artista para ver e pedir as músicas dele.</p>
 		<div class="mt-5">

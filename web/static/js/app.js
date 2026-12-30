@@ -26,6 +26,10 @@
 	const scroll = {};
 	let current = null;
 
+	// Lado de onde a próxima aba entra (1 = direita, -1 = esquerda); só o
+	// gesto de deslizar preenche (ver "Gestos").
+	let enterFrom = 0;
+
 	const render = (name) => {
 		if (name === current) {
 			window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
@@ -43,14 +47,16 @@
 			else el.removeAttribute("aria-current");
 		});
 		window.scrollTo(0, scroll[name] || 0);
+		if (enterFrom && !reducedMotion.matches) {
+			views
+				.find((el) => el.dataset.view === name)
+				.animate([{ opacity: 0.3, transform: `translateX(${enterFrom * 35}%)` }, { opacity: 1, transform: "none" }], { duration: 220, easing: "ease-out" });
+		}
+		enterFrom = 0;
 		if (name === "pedir") loadRequests();
 	};
 
-	document.addEventListener("click", (event) => {
-		const tab = event.target.closest("[data-tab]");
-		if (!tab) return;
-		event.preventDefault();
-		const name = tab.dataset.tab;
+	const go = (name) => {
 		if (name === viewFromHash()) {
 			render(name);
 			return;
@@ -65,6 +71,12 @@
 		if (viewFromHash() === HOME && !history.state?.appTab) history.pushState({ appTab: true }, "", url);
 		else history.replaceState(history.state, "", url);
 		render(name);
+	};
+	document.addEventListener("click", (event) => {
+		const tab = event.target.closest("[data-tab]");
+		if (!tab) return;
+		event.preventDefault();
+		go(tab.dataset.tab);
 	});
 	window.addEventListener("popstate", () => {
 		if (viewFromHash() !== current) render(viewFromHash());
@@ -75,7 +87,7 @@
 	const requests = $("[data-requests]");
 	const loadRequests = () => {
 		if ($('input[type="search"]', requests)?.value.trim()) return;
-		htmx
+		return htmx
 			.ajax("GET", "/pedidos/modal", { target: requests, swap: "innerHTML" })
 			.catch(() => {})
 			.then(() => {
@@ -272,6 +284,127 @@
 		share({ text: `\u{1F333}\u{1F3B6} ${title} – ${artist} está tocando agora na ${$("[data-player]").dataset.radioName}`, url: url.toString() });
 	});
 	$("[data-app-share-app]").addEventListener("click", () => share({ text: "\u{1F333}\u{1F3B6} Ouça a Rádio Som do Mato no celular", url: `${location.origin}/app` }));
+
+	// ── Gestos ──────────────────────────────────────────────────────────
+	// Deslizar para os lados troca de aba, na ordem da barra de baixo; puxar
+	// para baixo no topo da página atualiza os dados. Nada recarrega a página:
+	// isso cortaria o áudio. Os toques dentro do iframe do chat não chegam
+	// aqui; naquela aba, o gesto vale no topo e na barra de baixo.
+	const pull = $("[data-pull]");
+	const tabs = $$(".app-tabs [data-tab]").map((el) => el.dataset.tab);
+	const EDGE = 24; // a borda da tela é do "voltar" do sistema
+	const PULL_AT = 64;
+	let drag = null;
+	let refreshing = false;
+
+	const showPull = (distance) => {
+		pull.style.setProperty("--pull", `${distance}px`);
+		pull.style.setProperty("--pull-progress", String(Math.min(distance / PULL_AT, 1)));
+	};
+
+	const refresh = async () => {
+		refreshing = true;
+		pull.classList.add("is-refreshing");
+		showPull(PULL_AT);
+		const jobs = [window.sdmRefreshNowPlaying()];
+		if (current === "programacao") {
+			jobs.push(htmx.ajax("GET", "/app/programacao", { source: select, target: "#app-schedule", swap: "innerHTML" }));
+		}
+		if (current === "pedir") {
+			const search = $('input[type="search"]', requests);
+			if (search?.value.trim()) htmx.trigger(search.form, "search");
+			else jobs.push(loadRequests());
+		}
+		const id = songID;
+		if (id !== "0") {
+			jobs.push(
+				fetch(votesURL(id))
+					.then((res) => (res.ok ? res.json() : null))
+					.then((data) => data && songID === id && !voting && showVotes(data)),
+			);
+		}
+		// O mínimo evita que o indicador só pisque numa conexão rápida.
+		const [[first]] = await Promise.all([Promise.allSettled(jobs), new Promise((done) => setTimeout(done, 500))]);
+		if (first.value !== true) toast("error", "Não deu para atualizar", "Confira sua conexão e tente de novo.");
+		refreshing = false;
+		pull.classList.remove("is-refreshing");
+		showPull(0);
+	};
+
+	const endDrag = (event) => {
+		const done = drag;
+		drag = null;
+		if (!done?.axis) return;
+		const cancelled = event.type !== "touchend";
+		if (done.axis === "y") {
+			pull.classList.remove("is-dragging");
+			if (!cancelled && done.distance >= PULL_AT) refresh();
+			else showPull(0);
+			return;
+		}
+		const from = done.view.style.transform;
+		done.view.style.transform = "";
+		// Um toque rápido basta; devagar, é preciso arrastar mais.
+		const fast = Math.abs(done.dx) / (event.timeStamp - done.time) > 0.4;
+		if (!cancelled && done.target && Math.abs(done.dx) > (fast ? 40 : window.innerWidth * 0.3)) {
+			enterFrom = done.dx < 0 ? 1 : -1;
+			go(done.target);
+		} else if (!reducedMotion.matches) {
+			done.view.animate([{ transform: from }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+		}
+	};
+
+	document.body.addEventListener(
+		"touchstart",
+		(event) => {
+			if (event.touches.length > 1) {
+				// Segundo dedo é zoom: desfaz o arrasto em curso.
+				endDrag({ type: "touchcancel" });
+				return;
+			}
+			drag = null;
+			const { clientX: x, clientY: y } = event.touches[0];
+			if (x < EDGE || x > window.innerWidth - EDGE || window.visualViewport?.scale > 1.05) return;
+			if (event.target.closest("input, textarea, select, dialog, .sdm-toasts")) return;
+			drag = { x, y, dx: 0, time: event.timeStamp, top: window.scrollY <= 0, axis: null };
+		},
+		{ passive: true },
+	);
+
+	document.body.addEventListener(
+		"touchmove",
+		(event) => {
+			if (!drag) return;
+			const dx = event.touches[0].clientX - drag.x;
+			const dy = event.touches[0].clientY - drag.y;
+			if (!drag.axis) {
+				if (Math.hypot(dx, dy) < 8) return;
+				if (Math.abs(dx) > Math.abs(dy) * 1.2 && tabs.includes(current)) {
+					drag.axis = "x";
+					drag.view = views.find((el) => el.dataset.view === current);
+				} else if (dy > Math.abs(dx) && drag.top && !refreshing && current !== "chat") {
+					drag.axis = "y";
+					pull.classList.add("is-dragging");
+				} else {
+					drag = null; // rolagem comum
+					return;
+				}
+			}
+			if (event.cancelable) event.preventDefault();
+			if (drag.axis === "y") {
+				drag.distance = Math.min(Math.max(dy, 0) * 0.5, PULL_AT * 1.4);
+				showPull(drag.distance);
+				return;
+			}
+			drag.dx = dx;
+			drag.target = tabs[tabs.indexOf(current) + (dx < 0 ? 1 : -1)];
+			// Na primeira e na última aba o arrasto resiste: não há vizinha.
+			if (!reducedMotion.matches) drag.view.style.transform = `translateX(${dx * (drag.target ? 0.6 : 0.15)}px)`;
+		},
+		{ passive: false },
+	);
+	document.body.addEventListener("touchend", endDrag);
+	document.body.addEventListener("touchcancel", endDrag);
 
 	// ── Início ──────────────────────────────────────────────────────────
 	new MutationObserver(syncNow).observe(nowPlaying, { childList: true, subtree: true });

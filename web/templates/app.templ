@@ -63,6 +63,7 @@ templ App(data AppData) {
 				data-radio-name={ data.Player.Genre.RadioName() }
 			>
 				@appBridge(data.Player)
+				<div data-pull class="app-pull" aria-hidden="true">@appIcon("reload", "h-5 w-5")</div>
 				@InstallBanner()
 				<header class="app-top" data-listeners data-listeners-state={ data.Player.Listeners.JSON() }>
 					<span hidden data-listeners-feed sse-swap="listeners-update"></span>
@@ -99,6 +100,9 @@ templ App(data AppData) {
 					<section data-view="pedir" aria-label="Pedir música" hidden>
 						<h1 class="app-title">Peça sua música</h1>
 						<p class="app-subtitle">O pedido toca na rádio Geral.</p>
+						<div class="mt-4">
+							@components.ModalArt(components.ArtPedidos)
+						</div>
 						<div data-requests class="app-requests mt-4">
 							@remoteModalSkeleton()
 						</div>

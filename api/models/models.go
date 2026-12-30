@@ -23,7 +23,11 @@ type Song struct {
 	// explicitamente esse dado (ver
 	// songs.Store.PlayCounts), fica zero nas demais.
 	PlaysCount int
-	CreatedAt  time.Time
+	// LastPlayedAt é o início da execução mais recente (inclusive a que está
+	// no ar); nil se nunca tocou. Só preenchido na lista do admin (ver
+	// songs.Store.LastPlayed).
+	LastPlayedAt *time.Time
+	CreatedAt    time.Time
 }
 
 // ArtistCard resume um artista para o grid de /artistas: nome, uma capa

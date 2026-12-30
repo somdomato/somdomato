@@ -187,6 +187,11 @@ templ PlaylistDock() {
 			</div>
 		</div>
 
+		// Arte de Playlists: playlists.js a clona na biblioteca e na prateleira vazia.
+		<template id="pl-art">
+			@ModalArt(ArtPlaylists)
+		</template>
+
 		<dialog id="pl-library" class="pl-sheet" aria-label="Playlists">
 			<div class="pl-sheet-head">
 				<span class="pl-grabber" aria-hidden="true"></span>

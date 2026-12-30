@@ -453,16 +453,18 @@ document.addEventListener("change", (event) => {
 // de faixa enquanto a conexão está aberta: um song-changed emitido durante
 // uma queda (rede móvel, aba em segundo plano, deploy da API) se perdia e
 // o card ficava na música anterior até a troca seguinte.
+// Resolve para true se o servidor respondeu (o app avisa quando falha).
 function refreshNowPlaying() {
 	const nowPlaying = document.getElementById("now-playing");
-	if (!nowPlaying) return;
+	if (!nowPlaying) return Promise.resolve(false);
 	const genre = nowPlaying.dataset.genre;
 
-	fetch(`/api/now-playing?genre=${encodeURIComponent(genre)}`)
+	return fetch(`/api/now-playing?genre=${encodeURIComponent(genre)}`)
 		.then((res) => (res.ok ? res.json() : null))
 		.then((data) => {
 			// Ignora a resposta se o usuário já trocou de rádio de novo.
-			if (!data || nowPlaying.dataset.genre !== genre) return;
+			if (!data) return false;
+			if (nowPlaying.dataset.genre !== genre) return true;
 			const escape = (text) =>
 				String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 			// Espelha components.NowPlayingCard (ver player.templ) — inclui os
@@ -473,7 +475,7 @@ function refreshNowPlaying() {
 			// Já é a música exibida: não recria o card (fecharia o painel de
 			// votos aberto e piscaria a capa à toa).
 			const shownID = nowPlaying.querySelector("[data-song-cover]")?.dataset.songId;
-			if (now.id && String(now.id) === shownID) return;
+			if (now.id && String(now.id) === shownID) return true;
 			// Só caminhos internos (/artistas/..., /musicas/...) viram link.
 			const internal = (url) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : "");
 			const artistUrl = now.id ? internal(now.artistUrl) : "";
@@ -543,9 +545,11 @@ function refreshNowPlaying() {
 			// innerHTML o htmx só os "vê" depois de processá-los (só os links:
 			// reprocessar o próprio #now-playing mexeria no sse-swap dele).
 			nowPlaying.querySelectorAll("a[href]").forEach((a) => window.htmx?.process(a));
+			return true;
 		})
-		.catch(() => {});
+		.catch(() => false);
 }
+window.sdmRefreshNowPlaying = refreshNowPlaying;
 
 // htmx:sseOpen dispara a cada (re)conexão do EventSource. Ressincroniza
 // inclusive na primeira: o HTML inicial nem sempre é novo — ao restaurar ou

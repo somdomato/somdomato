@@ -38,6 +38,7 @@
 		});
 	}
 
+	window.sdmUpdateRelativeTimes = updateRelativeTimes;
 	document.addEventListener("DOMContentLoaded", updateRelativeTimes);
 	document.addEventListener("htmx:afterSettle", updateRelativeTimes);
 	setInterval(updateRelativeTimes, 60000);

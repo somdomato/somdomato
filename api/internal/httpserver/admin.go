@@ -45,6 +45,7 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 
 	mux.HandleFunc("GET /admin/musicas", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongsList(app)))
 	mux.HandleFunc("POST /admin/musicas/radios-tematicas", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminGenreExclusiveUpdate(app))))
+	mux.HandleFunc("GET /admin/musicas/eventos", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongsEvents(app)))
 	mux.HandleFunc("GET /admin/musicas/{id}", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongEditForm(app)))
 	mux.HandleFunc("POST /admin/musicas/{id}", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminSongUpdate(app))))
 	mux.HandleFunc("GET /admin/musicas/{id}/audio", requirePermission(app, rbac.PermSongsEditTags, handleAdminSongAudio(app)))
@@ -314,6 +315,7 @@ func loadAdminSongs(ctx context.Context, app *App, info admintpl.SongsPageInfo) 
 		app.Log.Error("listando músicas (admin)", "error", err)
 	}
 	fillPlayCounts(ctx, app, list)
+	fillLastPlayed(ctx, app, list)
 	return list, info
 }
 
@@ -398,6 +400,24 @@ func fillPlayCounts(ctx context.Context, app *App, list []models.Song) {
 	}
 	for i := range list {
 		list[i].PlaysCount = counts[list[i].ID]
+	}
+}
+
+// fillLastPlayed preenche LastPlayedAt das músicas listadas no admin.
+func fillLastPlayed(ctx context.Context, app *App, list []models.Song) {
+	ids := make([]int64, len(list))
+	for i, s := range list {
+		ids[i] = s.ID
+	}
+	last, err := app.Songs.LastPlayed(ctx, ids)
+	if err != nil {
+		app.Log.Error("buscando últimas execuções (admin)", "error", err)
+		return
+	}
+	for i := range list {
+		if at, ok := last[list[i].ID]; ok {
+			list[i].LastPlayedAt = &at
+		}
 	}
 }
 

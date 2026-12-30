@@ -25,7 +25,12 @@ templ Home(data HomeData) {
 		// pt-3 + py-3 do <main> = 24px entre o header e o primeiro bloco,
 		// igual ao mb-6 do banner/chat acima da grade de listas.
 		<div class="pt-3">
-			@components.BannerSlider(data.Banners)
+			// Os banners do painel, quando ativos, ocupam o lugar da arte padrão.
+			if len(data.Banners.Slides) > 0 {
+				@components.BannerSlider(data.Banners)
+			} else {
+				@components.PageArt(components.ArtInicio)
+			}
 			if data.ChatEnabled {
 				@components.ChatEmbed(data.ChatURL, data.ChatOpenDefault)
 			}

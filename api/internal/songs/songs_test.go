@@ -260,3 +260,71 @@ func TestAdminRotationIsNewVoteBaseline(t *testing.T) {
 		t.Fatalf("rotação = %q, quer normal (um degrau abaixo de pesado)", res.Rotation)
 	}
 }
+
+func TestAdminListLastPlayedAndVersion(t *testing.T) {
+	pool := testPool(t)
+	store := songs.NewStore(pool)
+	ctx := context.Background()
+	version := func() string {
+		t.Helper()
+		v, err := store.AdminListVersion(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	changed := func(what string, do func()) {
+		t.Helper()
+		before := version()
+		do()
+		if version() == before {
+			t.Fatalf("%s não mudou a versão da lista", what)
+		}
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var old, never, onAir int64
+	changed("música nova", func() { old = insertSong(t, pool, "Antiga", "A") })
+	never = insertSong(t, pool, "Nunca", "B")
+	onAir = insertSong(t, pool, "No ar", "C")
+	exec(`INSERT INTO queue_entries (genre, song_id, status, started_at) VALUES
+		('geral', $1, 'played', now() - interval '3 days'), ('geral', $1, 'played', now() - interval '2 days'),
+		('geral', $2, 'skipped', now()), ('geral', $2, 'scheduled', NULL)`, old, never)
+	changed("faixa no ar", func() {
+		exec(`INSERT INTO queue_entries (genre, song_id, status, started_at) VALUES ('geral', $1, 'current', now())`, onAir)
+	})
+	changed("edição", func() { exec(`UPDATE songs SET title = 'Outra' WHERE id = $1`, never) })
+	if version() != version() {
+		t.Fatal("versão mudou sem mudança na lista")
+	}
+
+	last, err := store.LastPlayed(ctx, []int64{old, never, onAir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := last[never]; ok || len(last) != 2 || !last[onAir].After(last[old]) {
+		t.Fatalf("últimas execuções inesperadas: %v", last)
+	}
+
+	for _, desc := range []bool{true, false} {
+		list, err := store.ListPaged(ctx, "", "played", desc, 0, 0)
+		if err != nil || len(list) != 3 {
+			t.Fatalf("ListPaged: %d músicas, err %v", len(list), err)
+		}
+		want := []int64{onAir, old, never}
+		if !desc {
+			want = []int64{never, old, onAir}
+		}
+		for i, id := range want {
+			if list[i].ID != id {
+				t.Fatalf("desc=%v: posição %d = %d, quer %d", desc, i, list[i].ID, id)
+			}
+		}
+	}
+	changed("remoção", func() { exec(`DELETE FROM songs WHERE id = $1`, old) })
+}

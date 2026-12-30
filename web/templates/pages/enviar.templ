@@ -17,6 +17,9 @@ type EnviarData struct {
 // também abre em modal pelo menu (ver templates/layout.templ).
 templ Enviar(data EnviarData) {
 	@templates.Layout("Enviar música", &data.Player, data.IsAdmin) {
+		<div class="pt-3">
+			@components.PageArt(components.ArtEnviar)
+		</div>
 		<h1 class="text-xl font-bold">Manda tua música pra rádio</h1>
 		<p class="mt-1 mb-4 text-sm text-neutral-400">
 			Busque na internet e peça o download. Toda música passa por uma avaliação automática antes de entrar no ar

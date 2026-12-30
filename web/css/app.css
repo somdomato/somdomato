@@ -101,7 +101,10 @@ html.is-app { --color-surface: #0b0d12; background: var(--color-surface); -webki
 .app {
   --app-dock: calc(3.5rem + env(safe-area-inset-bottom));
   min-height: 100dvh;
-  overscroll-behavior-y: none;
+  overflow-x: clip;
+  overscroll-behavior: none;
+  /* O arrasto horizontal é das abas (ver "Gestos" em app.js). */
+  touch-action: pan-y pinch-zoom;
 }
 .app:not([data-current-view="ouvir"]) { --app-dock: calc(7.75rem + env(safe-area-inset-bottom)); }
 .app-shell {
@@ -110,6 +113,30 @@ html.is-app { --color-surface: #0b0d12; background: var(--color-surface); -webki
   margin: 0 auto;
   padding-bottom: calc(var(--app-dock) + 1rem);
 }
+/* Indicador de puxar para atualizar: desce do topo junto com o dedo. */
+.app-pull {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) - 3rem);
+  left: 50%;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-left: -1.25rem;
+  border-radius: 9999px;
+  color: #0b0d12;
+  background: #fff;
+  box-shadow: 0 0.5rem 1.5rem -0.25rem rgb(0 0 0 / 0.6);
+  opacity: var(--pull-progress, 0);
+  transform: translateY(var(--pull, 0));
+  transition: transform 200ms ease, opacity 200ms ease;
+  pointer-events: none;
+}
+.app-pull.is-dragging { transition: none; }
+.app-pull svg { transform: rotate(calc(var(--pull-progress, 0) * 270deg)); }
+.app-pull.is-refreshing svg { animation: app-pull-spin 800ms linear infinite; }
+@keyframes app-pull-spin { to { transform: rotate(630deg); } }
 .app-shell main { padding: 0 1.25rem; }
 .app-top {
   display: flex;

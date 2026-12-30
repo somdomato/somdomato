@@ -57,14 +57,14 @@ func handleOGCover(app *App) http.HandlerFunc {
 		}
 		file, info, err := ogCoverFile(coversDir(app.Cfg), rel)
 		if err != nil {
-			http.Redirect(w, r, "/static/images/logotipo-og.png", http.StatusTemporaryRedirect)
+			http.Redirect(w, r, "/static/images/som-do-mato-og.jpg", http.StatusTemporaryRedirect)
 			return
 		}
 
 		data, err := ogCoverJPEG(file, info)
 		if err != nil {
 			app.Log.Warn("gerando imagem de prévia", "path", rel, "error", err)
-			http.Redirect(w, r, "/static/images/logotipo-og.png", http.StatusTemporaryRedirect)
+			http.Redirect(w, r, "/static/images/som-do-mato-og.jpg", http.StatusTemporaryRedirect)
 			return
 		}
 

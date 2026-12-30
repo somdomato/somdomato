@@ -175,21 +175,23 @@ var songsOrderOptions = []struct{ Value, Label string }{
 	{"likes.asc", "Menos curtidas"},
 	{"plays.desc", "Mais tocadas"},
 	{"plays.asc", "Menos tocadas"},
+	{"played.desc", "Tocadas há menos tempo"},
+	{"played.asc", "Tocadas há mais tempo"},
 }
 
-// songAddedISO é o instante de adição em RFC 3339, lido pelo
+// songTimeISO é o instante em RFC 3339, lido pelo
 // relative-time.js para mostrar "há 3 dias" e a data/hora no tooltip.
-func songAddedISO(t time.Time) string {
+func songTimeISO(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-// songAdded mostra a data de adição: relativa no texto e data/hora
+// songTime mostra uma data (adição, última execução): relativa no texto e data/hora
 // completas no tooltip (ambas no fuso do navegador, via relative-time.js;
 // o conteúdo do servidor é só o fallback sem JS).
-templ songAdded(t time.Time, class string) {
+templ songTime(t time.Time, class string) {
 	if !t.IsZero() {
 		<time
-			datetime={ songAddedISO(t) }
+			datetime={ songTimeISO(t) }
 			data-relative
 			data-relative-title
 			title={ t.Format("02/01/2006 15:04") }
@@ -219,7 +221,7 @@ templ SongsList(songsList []models.Song, query, csrfToken string, page SongsPage
 		<form class="mt-4" hx-get="/admin/musicas" hx-target="#songs-table" hx-trigger="input changed delay:300ms" hx-include="#songs-state">
 			@searchInput(query, "Buscar...")
 		</form>
-		<div id="songs-table">
+		<div id="songs-table" data-events="/admin/musicas/eventos">
 			@SongsTable(songsList, csrfToken, page)
 		</div>
 	}
@@ -364,7 +366,13 @@ templ songStats(s models.Song) {
 			@playIcon("h-3 w-3 text-brand-400/80")
 			{ itoaInt(s.PlaysCount) }
 		</span>
-		@songAdded(s.CreatedAt, "")
+		if s.LastPlayedAt != nil {
+			<span class="hidden sm:inline" title="Última execução">
+				{ "tocou " }
+				@songTime(*s.LastPlayedAt, "")
+			</span>
+		}
+		@songTime(s.CreatedAt, "")
 	</span>
 }
 
@@ -379,6 +387,7 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 		data-page={ itoaInt(page.Page) }
 		data-sort={ page.Sort }
 		data-dir={ page.Dir }
+		data-url={ songsPageURL(page, page.Page) }
 	>
 		<input type="hidden" name="per_page" value={ itoaInt(page.PerPage) }/>
 		<input type="hidden" name="sort" value={ page.Sort }/>
@@ -455,13 +464,16 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 					@songsSortTh(page, "created", "hidden lg:table-cell", "Ordenar por data de adição") {
 						Adicionada
 					}
+					@songsSortTh(page, "played", "hidden lg:table-cell", "Ordenar por última execução") {
+						Última execução
+					}
 					<th class={ songTh, "w-px text-right" }><span class="sr-only">Ações</span></th>
 				</tr>
 			</thead>
 			<tbody class={ tblBody }>
 				if len(songsList) == 0 {
 					<tr>
-						<td colspan="7" class={ tblEmpty }>
+						<td colspan="8" class={ tblEmpty }>
 							if page.Query != "" {
 								Nenhuma música encontrada para "{ page.Query }".
 							} else {
@@ -525,7 +537,14 @@ templ SongsTable(songsList []models.Song, csrfToken string, page SongsPageInfo) 
 						<td class={ songTd, "hidden text-center tabular-nums text-neutral-300 lg:table-cell" }>{ itoaInt(s.LikesCount) }</td>
 						<td class={ songTd, "hidden text-center tabular-nums text-neutral-300 lg:table-cell" }>{ itoaInt(s.PlaysCount) }</td>
 						<td class={ songTd, "hidden text-xs text-neutral-400 lg:table-cell" }>
-							@songAdded(s.CreatedAt, "")
+							@songTime(s.CreatedAt, "")
+						</td>
+						<td class={ songTd, "hidden text-xs text-neutral-400 lg:table-cell" }>
+							if s.LastPlayedAt != nil {
+								@songTime(*s.LastPlayedAt, "")
+							} else {
+								<span class="text-neutral-600">nunca</span>
+							}
 						</td>
 						<td class={ songTd }>
 							<div class="flex items-center justify-end gap-0.5">

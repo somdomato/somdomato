@@ -1,0 +1,73 @@
+package components
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/somdomato/somdomato/web"
+)
+
+// Artes das seções (static/images/banners/<nome>-<largura>.webp). Cada uma
+// tem dois recortes prontos, com o logotipo já aplicado: 3:1 (768, 1152 e
+// 1530px) para telas largas e 2:1 (640 e 1020px) para celular e modais.
+// Nada é cortado por CSS: a troca é sempre de arquivo, via <picture>, e as
+// dimensões em cada <source> reservam o espaço antes de a imagem carregar.
+
+type SectionArt struct {
+	Name string
+	Alt  string
+}
+
+var (
+	ArtInicio    = SectionArt{"inicio", "Rádio Som do Mato: rádio antigo e chapéu de palha na varanda, com a boiada ao pôr do sol"}
+	ArtPedidos   = SectionArt{"pedidos", "Rádio Som do Mato: ouvinte de chapéu fazendo um pedido por telefone"}
+	ArtEnviar    = SectionArt{"enviar", "Rádio Som do Mato: violeiro cantando ao microfone"}
+	ArtArtistas  = SectionArt{"artistas", "Rádio Som do Mato: dupla sertaneja cantando com violões"}
+	ArtPlaylists = SectionArt{"playlists", "Rádio Som do Mato: toca-discos e discos de vinil ao pôr do sol"}
+	// ArtChat é decorativa: fica dentro do <summary>, que já tem o seu nome.
+	ArtChat = SectionArt{"chat", ""}
+)
+
+func (a SectionArt) url(width int) string {
+	return "/static/images/banners/" + a.Name + "-" + strconv.Itoa(width) + ".webp?v=" + web.AssetVersion()
+}
+
+func (a SectionArt) srcset(widths ...int) string {
+	parts := make([]string, len(widths))
+	for i, w := range widths {
+		parts[i] = a.url(w) + " " + strconv.Itoa(w) + "w"
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (a SectionArt) wide() string    { return a.srcset(768, 1152, 1530) }
+func (a SectionArt) compact() string { return a.srcset(640, 1020) }
+
+const artPageSizes = "(min-width: 1024px) 992px, calc(100vw - 32px)"
+
+// PageArt abre uma página: 2:1 no celular, 3:1 a partir de 640px. É o maior
+// elemento da primeira tela, por isso carrega com prioridade.
+templ PageArt(a SectionArt) {
+	<picture class="section-art section-art-page">
+		<source media="(max-width: 639px)" srcset={ a.compact() } sizes="calc(100vw - 32px)" width="1020" height="510"/>
+		<img src={ a.url(1152) } srcset={ a.wide() } sizes={ artPageSizes } width="1530" height="510" alt={ a.Alt } fetchpriority="high" decoding="async"/>
+	</picture>
+}
+
+// CardArt é a faixa no topo de um cartão com a largura da página.
+templ CardArt(a SectionArt) {
+	<picture class="section-art">
+		<source media="(max-width: 639px)" srcset={ a.compact() } sizes="calc(100vw - 32px)" width="1020" height="510"/>
+		<img src={ a.url(1152) } srcset={ a.wide() } sizes={ artPageSizes } width="1530" height="510" alt={ a.Alt } loading="lazy" decoding="async"/>
+	</picture>
+}
+
+// ModalArt usa o recorte 2:1. Em janelas largas porém baixas (notebooks),
+// onde ele empurraria a busca para fora da vista, entra o 3:1. O "lazy" evita
+// baixar a imagem enquanto o modal está fechado.
+templ ModalArt(a SectionArt) {
+	<picture class="section-art">
+		<source media="(min-width: 640px) and (max-height: 820px)" srcset={ a.wide() } sizes="576px" width="1530" height="510"/>
+		<img src={ a.url(1020) } srcset={ a.compact() } sizes="min(100vw, 576px)" width="1020" height="510" alt={ a.Alt } loading="lazy" decoding="async"/>
+	</picture>
+}

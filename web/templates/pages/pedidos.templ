@@ -18,6 +18,9 @@ type PedidosData struct {
 // também abre em modal pelo menu (ver templates/layout.templ).
 templ Pedidos(data PedidosData) {
 	@templates.Layout("Pedidos", &data.Player, data.IsAdmin) {
+		<div class="pt-3">
+			@components.PageArt(components.ArtPedidos)
+		</div>
 		<h1 class="text-xl font-bold">Peça sua música</h1>
 		<p class="mt-1 mb-4 text-sm text-neutral-400">Vale só para a rádio Geral.</p>
 		@components.PedidosPanel(components.PedidosPanelData{
