@@ -157,7 +157,7 @@ func handleContaLogin(app *App) http.HandlerFunc {
 			d.Nick, d.Error = nick, msg
 			renderConta(w, r, app, d)
 		}
-		if !loginLimiter.Allow(realIP(r).String()) {
+		if !loginLimiter.Allow(limitKey(r)) {
 			fail("Muitas tentativas. Tente de novo em alguns minutos.")
 			return
 		}
@@ -211,7 +211,7 @@ func handleContaLink(app *App) http.HandlerFunc {
 		case s.account() != "":
 			fail("Você já tem uma conta do chat ligada.")
 			return
-		case !loginLimiter.Allow(realIP(r).String()):
+		case !loginLimiter.Allow(limitKey(r)):
 			fail("Muitas tentativas. Tente de novo em alguns minutos.")
 			return
 		case strings.Contains(nick, "@"):
@@ -254,7 +254,7 @@ func handleContaRegister(app *App) http.HandlerFunc {
 			fail(msg)
 			return
 		}
-		if !memberRegisterLimiter.Allow(realIP(r).String()) {
+		if !memberRegisterLimiter.Allow(limitKey(r)) {
 			fail("Muitos cadastros seguidos. Tente de novo mais tarde.")
 			return
 		}
@@ -333,7 +333,7 @@ func handleContaAvatar(app *App) http.HandlerFunc {
 			fail("Sua sessão expirou. Entre de novo.")
 			return
 		}
-		if !memberAvatarLimiter.Allow(realIP(r).String()) {
+		if !memberAvatarLimiter.Allow(limitKey(r)) {
 			fail("Muitas trocas seguidas. Tente de novo em alguns minutos.")
 			return
 		}

@@ -141,6 +141,7 @@ func NewRouter(app *App) http.Handler {
 
 	var handler http.Handler = withNotFoundPage(mux)
 	handler = withSiteBans(app, handler)
+	handler = withSecurityHeaders(handler)
 	handler = withLogging(app.Log, handler)
 	handler = withRecover(app.Log, handler)
 	return handler

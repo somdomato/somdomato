@@ -75,3 +75,22 @@ func IsValidRole(r string) bool {
 func IsAdminRole(r string) bool {
 	return AdminRoles[Role(r)]
 }
+
+var roleRank = map[Role]int{
+	RoleUser: 0, RoleLocutor: 1, RoleModerator: 2, RoleAdmin: 3, RoleSuperAdmin: 4,
+}
+
+// CanAssign diz se quem tem o papel actor pode dar o papel role, ou mudar
+// alguém que já o tem: só até o próprio nível. Sem isto, qualquer papel com
+// users:manage criaria um Super Admin.
+func CanAssign(actor, role string) bool {
+	a, okActor := roleRank[Role(actor)]
+	r, okRole := roleRank[Role(role)]
+	return okActor && okRole && r <= a
+}
+
+// CanEditPermissions diz se actor pode mudar as permissões do papel role: o
+// Super Admin, de todos; os demais, só de papéis abaixo do seu.
+func CanEditPermissions(actor, role string) bool {
+	return actor == string(RoleSuperAdmin) || (actor != role && CanAssign(actor, role))
+}

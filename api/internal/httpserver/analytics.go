@@ -6,7 +6,10 @@ package httpserver
 
 import (
 	"net/http"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/somdomato/somdomato/api/internal/access"
 	"github.com/somdomato/somdomato/api/models"
@@ -17,11 +20,13 @@ const visitorCookieName = "sdm_vid"
 var (
 	pingLimiter    = newIPRateLimiter(20, time.Minute)
 	installLimiter = newIPRateLimiter(10, time.Minute)
+	nickLimiter    = newIPRateLimiter(20, time.Minute)
 )
 
 func registerAnalyticsRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("POST /track/ping", withRateLimit(pingLimiter, handleTrackPing(app)))
 	mux.HandleFunc("POST /track/install", withRateLimit(installLimiter, handleTrackInstall(app)))
+	mux.HandleFunc("POST /track/nick", withRateLimit(nickLimiter, handleTrackNick(app)))
 }
 
 // ensureVisitorID garante um cookie de identificação anônima e persistente
@@ -37,6 +42,7 @@ func ensureVisitorID(w http.ResponseWriter, r *http.Request) string {
 		Value:    id,
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   isHTTPS(r),
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   int((365 * 24 * time.Hour).Seconds()),
 	})
@@ -78,6 +84,40 @@ func handleTrackInstall(app *App) http.HandlerFunc {
 			app.Log.Error("registrando instalação do app", "error", err)
 			http.Error(w, "erro interno", http.StatusInternalServerError)
 			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// handleTrackNick liga o apelido em uso no chat ao visitante do site. Quem chama
+// é o webchat (outro subdomínio, com o cookie de visitante) ao conectar e a cada
+// troca de apelido. O valor vem do navegador: é uma pista, não uma prova.
+func handleTrackNick(app *App) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Vary", "Origin")
+		origin := r.Header.Get("Origin")
+		if !chatOriginAllowed(origin, app.Cfg.IsProduction()) {
+			http.Error(w, "origem não permitida", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
+		nick := r.PostFormValue("nick")
+		if nick == "" || len(nick) > 64 || !utf8.ValidString(nick) || strings.ContainsFunc(nick, unicode.IsControl) {
+			http.Error(w, "apelido inválido", http.StatusBadRequest)
+			return
+		}
+		if app.Access != nil {
+			// Quem abre o chat direto, sem passar pelo site, ganha o cookie aqui.
+			_, cookieErr := r.Cookie(visitorCookieName)
+			if err := app.Access.RecordSite(r.Context(), access.SiteHit{
+				VisitorID: ensureVisitorID(w, r), Returned: cookieErr == nil, IP: realIP(r),
+				UserAgent: r.UserAgent(), Nick: nick,
+			}); err != nil {
+				app.Log.Error("registrando apelido do chat", "error", err)
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}

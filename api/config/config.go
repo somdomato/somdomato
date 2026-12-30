@@ -259,6 +259,16 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("variáveis de ambiente obrigatórias ausentes: %s", strings.Join(missing, ", "))
 	}
 
+	// Os valores do .env.example são públicos: com eles qualquer um assinaria
+	// uma sessão de admin.
+	if cfg.IsProduction() {
+		for name, v := range map[string]string{"JWT_SECRET": cfg.JWTSecret, "RADIO_INTERNAL_TOKEN": cfg.InternalRadioToken} {
+			if strings.HasPrefix(v, "dev-change-me") {
+				return nil, fmt.Errorf("%s ainda tem o valor de exemplo: gere um segredo (openssl rand -hex 32)", name)
+			}
+		}
+	}
+
 	return cfg, nil
 }
 

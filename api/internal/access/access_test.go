@@ -5,12 +5,14 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -244,6 +246,40 @@ func TestSiteSessions(t *testing.T) {
 	}
 	if _, total, _, _ := s.Sessions(ctx, models.AccessSite, false, "%_%", 1, 10); total != 0 {
 		t.Fatalf("busca com curinga = %d", total)
+	}
+}
+
+func TestSiteNicks(t *testing.T) {
+	s := testService(t)
+	ctx := context.Background()
+	hit := func(h SiteHit) {
+		t.Helper()
+		h.VisitorID, h.Returned, h.IP, h.UserAgent = "a", true, ip("81.2.69.160"), chromeWin
+		if err := s.RecordSite(ctx, h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hit(SiteHit{Path: "/pedidos", Click: true})
+	for _, n := range []string{"{sdm_1}", "Zeca", "{sdm_1}"} {
+		hit(SiteHit{Nick: n})
+	}
+	hit(SiteHit{Path: "/pedidos"}) // heartbeat não apaga o apelido
+	list, total, _, err := s.Sessions(ctx, models.AccessSite, false, "sdm_1", 1, 10)
+	if err != nil || total != 1 || list[0].Target != "/pedidos" || list[0].Hits != 1 || !slices.Equal(list[0].Nicks, []string{"Zeca", "{sdm_1}"}) {
+		t.Fatalf("total=%d list=%+v err=%v", total, list, err)
+	}
+
+	// Outra sessão do mesmo visitante herda os apelidos; a lista tem limite.
+	if _, err := s.pool.Exec(ctx, `UPDATE access_sessions SET last_seen_at = now() - interval '1 hour'`); err != nil {
+		t.Fatal(err)
+	}
+	hit(SiteHit{Path: "/", Click: true})
+	for i := range maxNicks - 1 {
+		hit(SiteHit{Nick: fmt.Sprintf("n%d", i)})
+	}
+	list, total, _, err = s.Sessions(ctx, models.AccessSite, false, "", 1, 10)
+	if err != nil || total != 2 || len(list[0].Nicks) != maxNicks || list[0].Nicks[0] != "{sdm_1}" || list[0].Nicks[maxNicks-1] != "n8" {
+		t.Fatalf("total=%d list=%+v err=%v", total, list, err)
 	}
 }
 

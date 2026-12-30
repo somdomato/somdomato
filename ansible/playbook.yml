@@ -616,7 +616,8 @@
         dest: /etc/liquidsoap/somdomato.liq
         owner: liquidsoap
         group: liquidsoap
-        mode: "0644"
+        # Contém senhas e o token interno.
+        mode: "0640"
       notify: Restart Liquidsoap
       # Ver comentário em "Gerar configuração Icecast2" (senha compartilhada).
       tags: [liquidsoap, icecast, streaming]

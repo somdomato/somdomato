@@ -496,6 +496,10 @@ está ou esteve lá: IP, navegador, sistema, região e agente (User-Agent). Ver
 `api/internal/access`.
 
 - **Site:** cada pageview e heartbeat estende uma sessão em `access_sessions`.
+- **Nick:** o KiwiIRC e o gamja avisam `POST /track/nick` ao conectar e a cada
+  troca de apelido, e o site o liga ao cookie do visitante (guarda os 10
+  últimos). A busca aceita o nick. O valor vem do navegador e pode ser forjado:
+  para confirmar, compare com o IP no log do Ergo. The Lounge não avisa.
 - **Stream:** a API lê `/admin/listclients` do Icecast a cada 15s (exige
   `ICECAST_ADMIN_PASSWORD`). Conexões mais curtas que isso podem não aparecer.
   Como o Icecast 2.4 só enxerga o IP do Nginx, o Nginx acrescenta

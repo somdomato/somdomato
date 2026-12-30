@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -152,12 +153,20 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
+var dummyHash = sync.OnceValue(func() string {
+	h, _ := HashPassword("x")
+	return h
+})
+
 func (s *Store) Authenticate(ctx context.Context, email, password string) (*models.User, error) {
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
 		SELECT id, name, email, coalesce(account, ''), password_hash, role, created_at FROM users WHERE email = $1`, email).
 		Scan(&u.ID, &u.Name, &u.Email, &u.Account, &u.PasswordHash, &u.Role, &u.CreatedAt)
 	if err == pgx.ErrNoRows {
+		// Gasta o mesmo tempo de uma senha errada: senão a resposta rápida
+		// revelaria quais e-mails existem.
+		VerifyPassword(dummyHash(), password)
 		return nil, ErrInvalidCredentials
 	}
 	if err != nil {

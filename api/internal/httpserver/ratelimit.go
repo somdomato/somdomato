@@ -1,7 +1,6 @@
 package httpserver
 
 import (
-	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -15,6 +14,7 @@ type ipRateLimiter struct {
 	hits   map[string][]time.Time
 	limit  int
 	window time.Duration
+	swept  time.Time // última limpeza das chaves paradas
 }
 
 func newIPRateLimiter(limit int, window time.Duration) *ipRateLimiter {
@@ -27,6 +27,16 @@ func (rl *ipRateLimiter) Allow(ip string) bool {
 
 	now := time.Now()
 	cutoff := now.Add(-rl.window)
+
+	// Sem isto o mapa guardaria para sempre todo IP que já passou por aqui.
+	if now.Sub(rl.swept) > rl.window {
+		for k, hits := range rl.hits {
+			if len(hits) == 0 || !hits[len(hits)-1].After(cutoff) {
+				delete(rl.hits, k)
+			}
+		}
+		rl.swept = now
+	}
 
 	var kept []time.Time
 	for _, t := range rl.hits[ip] {
@@ -45,32 +55,28 @@ func (rl *ipRateLimiter) Allow(ip string) bool {
 	return true
 }
 
+// clientIP é o IP do cliente em texto. Vem de realIP, nunca do X-Forwarded-For:
+// o primeiro item dele é escolhido pelo cliente, que assim trocaria de
+// identidade a cada requisição (limites por IP e votos).
 func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		if idx := indexByte(xff, ','); idx >= 0 {
-			return xff[:idx]
-		}
-		return xff
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
+	return realIP(r).String()
 }
 
-func indexByte(s string, b byte) int {
-	for i := 0; i < len(s); i++ {
-		if s[i] == b {
-			return i
+// limitKey é a chave dos limites por IP. Em IPv6 vale o bloco /64, que é o que
+// um assinante recebe: por endereço, bastaria trocar o final para escapar.
+func limitKey(r *http.Request) string {
+	ip := realIP(r)
+	if ip.Is6() {
+		if p, err := ip.Prefix(64); err == nil {
+			return p.String()
 		}
 	}
-	return -1
+	return ip.String()
 }
 
 func withRateLimit(rl *ipRateLimiter, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !rl.Allow(clientIP(r)) {
+		if !rl.Allow(limitKey(r)) {
 			http.Error(w, "muitos pedidos — tente novamente em instantes", http.StatusTooManyRequests)
 			return
 		}

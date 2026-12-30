@@ -65,6 +65,7 @@ var chatUserMessages = map[string]struct {
 }{
 	"ok":      {"Usuário salvo.", http.StatusOK},
 	"proprio": {"Você não pode mudar o próprio papel. Peça a outro administrador.", http.StatusBadRequest},
+	"acima":   {"Você não pode dar um papel acima do seu, nem mudar quem está acima de você.", http.StatusForbidden},
 	"papel":   {"Papel inválido.", http.StatusBadRequest},
 	"conta":   {"Esse apelido não está registrado no chat (ou está suspenso).", http.StatusNotFound},
 	"chat":    {"O chat não respondeu, então não deu para conferir o apelido. Tente de novo em instantes.", http.StatusBadGateway},
@@ -112,6 +113,8 @@ func setChatRole(ctx context.Context, app *App, nick, role string) string {
 		return "proprio"
 	case !rbac.IsValidRole(role):
 		return "papel"
+	case !rbac.CanAssign(actorRole(ctx), role), target != nil && !rbac.CanAssign(actorRole(ctx), target.Role):
+		return "acima"
 	case nick == "":
 		return "conta"
 	case role == string(rbac.RoleUser):

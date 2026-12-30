@@ -102,7 +102,18 @@ func accessTarget(a models.AccessSession) string {
 	if a.Kind == models.AccessStream {
 		return config.Genre(a.Target).Label()
 	}
+	if a.Target == "" {
+		return "Chat"
+	}
 	return pageLabel(a.Target)
+}
+
+// accessNick é o apelido mais recente do visitante no chat.
+func accessNick(a models.AccessSession) string {
+	if len(a.Nicks) == 0 {
+		return ""
+	}
+	return a.Nicks[len(a.Nicks)-1]
 }
 
 func orDash(s string) string {
@@ -194,7 +205,7 @@ templ accessCard(kind models.AccessKind, title, hint string) {
 				<input type="hidden" name="tipo" value={ string(kind) }/>
 				<label>
 					<span class={ statsLabel }>Buscar</span>
-					<input id={ "access-q-" + string(kind) } type="search" name="q" placeholder="IP, navegador, cidade…" autocomplete="off" class={ statsSelect + " w-48" }/>
+					<input id={ "access-q-" + string(kind) } type="search" name="q" placeholder="IP, nick, cidade…" autocomplete="off" class={ statsSelect + " w-48" }/>
 				</label>
 				<label>
 					<span class={ statsLabel }>Situação</span>
@@ -223,10 +234,13 @@ templ AccessBody(v AccessView) {
 			<p class="mb-2 text-sm text-red-400">{ v.Error }</p>
 		}
 		<div class="overflow-x-auto">
-			<table class="w-full min-w-[740px] text-left text-sm">
+			<table class="w-full min-w-[820px] text-left text-sm">
 				<thead class="text-[11px] uppercase text-neutral-500">
 					<tr>
 						<th class="px-2 py-2">IP</th>
+						if v.Kind == models.AccessSite {
+							<th class="px-2 py-2" title="Apelido informado pelo chat">Nick</th>
+						}
 						<th class="px-2 py-2">Navegador</th>
 						<th class="px-2 py-2">Sistema</th>
 						<th class="px-2 py-2">Região</th>
@@ -260,6 +274,14 @@ templ AccessBody(v AccessView) {
 									<span class="ml-1.5 rounded-full bg-red-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-300">banido</span>
 								}
 							</td>
+							if v.Kind == models.AccessSite {
+								<td class="px-2">
+									<p class="max-w-[9rem] truncate" title={ strings.Join(a.Nicks, ", ") }>{ orDash(accessNick(a)) }</p>
+									if len(a.Nicks) > 1 {
+										<p class="text-[11px] text-neutral-500" title={ strings.Join(a.Nicks, ", ") }>{ "+" + strconv.Itoa(len(a.Nicks)-1) } antes</p>
+									}
+								</td>
+							}
 							<td class="whitespace-nowrap px-2">{ orDash(a.Browser) }</td>
 							<td class="whitespace-nowrap px-2">{ orDash(a.OS) }</td>
 							<td class="px-2">
@@ -308,7 +330,7 @@ templ AccessBody(v AccessView) {
 					}
 					if len(v.Items) == 0 {
 						<tr class="h-24">
-							<td colspan="8" class="px-2 text-center text-neutral-500">
+							<td colspan="9" class="px-2 text-center text-neutral-500">
 								if v.Query != "" {
 									Nenhum acesso com “{ v.Query }”.
 								} else if v.Online {

@@ -11,6 +11,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -124,7 +126,7 @@ var (
 
 func handleEnviarBuscar(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query().Get("q")
+		query := clipText(r.URL.Query().Get("q"))
 		offset := parseNonNegativeInt(r.URL.Query().Get("offset"))
 		token := csrfTokenFromRequest(r)
 
@@ -135,7 +137,7 @@ func handleEnviarBuscar(app *App) http.HandlerFunc {
 		// Checado aqui (e não via withRateLimit) pelo mesmo motivo de
 		// handleEnviarBaixar: um 429 puro não é trocado pelo htmx e a lista
 		// ficava parada, parecendo que a busca não existia.
-		if !enviarSearchLimiter.Allow(clientIP(r)) {
+		if !enviarSearchLimiter.Allow(limitKey(r)) {
 			_ = components.EnviarSearchError(query, offset).Render(r.Context(), w)
 			return
 		}
@@ -182,14 +184,35 @@ func handleEnviarBuscar(app *App) http.HandlerFunc {
 }
 
 func parseNonNegativeInt(s string) int {
-	n := 0
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return 0
-		}
-		n = n*10 + int(c-'0')
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 0 {
+		return 0
 	}
 	return n
+}
+
+// clipText corta textos vindos do formulário público, que são gravados e
+// exibidos no painel.
+func clipText(s string) string {
+	if r := []rune(s); len(r) > 200 {
+		return string(r[:200])
+	}
+	return s
+}
+
+// deezerImageURL devolve a miniatura só se ela for mesmo do Deezer. O campo vem
+// do formulário público e vira a capa da música: qualquer outro endereço faria
+// o navegador do admin e dos ouvintes acessar um servidor de terceiros.
+func deezerImageURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || len(raw) > 500 {
+		return ""
+	}
+	host := u.Hostname()
+	if host == "api.deezer.com" || strings.HasSuffix(host, ".dzcdn.net") {
+		return raw
+	}
+	return ""
 }
 
 // searchDeezerCached devolve uma página de resultados sertanejos. offset é
@@ -360,9 +383,9 @@ func newJobID() string {
 func handleEnviarBaixar(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		trackID := r.FormValue("track_id")
-		title := r.FormValue("title")
-		artist := r.FormValue("artist")
-		thumbnail := r.FormValue("thumbnail")
+		title := clipText(r.FormValue("title"))
+		artist := clipText(r.FormValue("artist"))
+		thumbnail := deezerImageURL(r.FormValue("thumbnail"))
 		genre := r.FormValue("genre") // vazio = automática
 
 		if trackID == "" || title == "" || artist == "" {
@@ -381,7 +404,7 @@ func handleEnviarBaixar(app *App) http.HandlerFunc {
 			}, false)
 			render(w, components.EnviarBaixarError(trackID, title, artist, message))
 		}
-		if !isAdmin && !enviarDownloadLimiter.Allow(clientIP(r)) {
+		if !isAdmin && !enviarDownloadLimiter.Allow(limitKey(r)) {
 			reject("limite de downloads atingido — tente novamente mais tarde")
 			return
 		}

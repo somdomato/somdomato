@@ -16,6 +16,8 @@ concurrency:
 
 env:
   TEMPL_VERSION: v0.3.1100
+  TAILWIND_VERSION: v4.3.5
+  TAILWIND_SHA256: e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc
 
 jobs:
   test:
@@ -84,15 +86,16 @@ jobs:
 
       - name: Instalar Tailwind CLI standalone
         run: |
-          curl -sSL -o tailwindcss \
-            "https://github.com/tailwindlabs/tailwindcss/releases/latest/download/tailwindcss-linux-x64"
+          curl -fsSL -o tailwindcss \
+            "https://github.com/tailwindlabs/tailwindcss/releases/download/${TAILWIND_VERSION}/tailwindcss-linux-x64"
+          echo "${TAILWIND_SHA256}  tailwindcss" | sha256sum -c -
           chmod +x tailwindcss
 
       - name: make build
         run: make build
 
       - name: Enviar binário e deploy.sh para a VPS
-        uses: appleboy/scp-action@v1
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
@@ -103,7 +106,7 @@ jobs:
           strip_components: 1
 
       - name: Rodar deploy.sh na VPS
-        uses: appleboy/ssh-action@v1.2.5
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}

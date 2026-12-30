@@ -49,4 +49,12 @@ func TestHandleCoversFallsBackToDefault(t *testing.T) {
 	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != cover.DefaultCover {
 		t.Fatalf("arquivo ausente: status %d location %q", rec.Code, rec.Header().Get("Location"))
 	}
+
+	for _, dir := range []string{"/covers/", "/covers/artistas/", "/covers/artistas/panda/"} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, dir, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s lista o diretório: status %d", dir, rec.Code)
+		}
+	}
 }

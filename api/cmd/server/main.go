@@ -189,6 +189,7 @@ func main() {
 		Addr:              cfg.HTTPAddr,
 		Handler:           httpserver.NewRouter(app),
 		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	go func() {

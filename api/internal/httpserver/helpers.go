@@ -51,9 +51,14 @@ func ensureCSRFCookie(w http.ResponseWriter, r *http.Request) string {
 	token := randomToken(32)
 	http.SetCookie(w, &http.Cookie{
 		Name: csrfCookieName, Value: token, Path: "/",
-		HttpOnly: false, SameSite: http.SameSiteLaxMode,
+		HttpOnly: false, Secure: isHTTPS(r), SameSite: http.SameSiteLaxMode,
 	})
 	return token
+}
+
+// isHTTPS diz se o visitante chegou por HTTPS (o Nginx informa).
+func isHTTPS(r *http.Request) bool {
+	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 }
 
 func randomToken(n int) string {

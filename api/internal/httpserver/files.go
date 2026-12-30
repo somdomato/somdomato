@@ -55,11 +55,14 @@ func handleCovers(app *App) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rel := path.Clean("/" + strings.TrimPrefix(r.URL.Path, "/covers/"))
 		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel)))
-		if err != nil || info.IsDir() {
-			if rel == "/" || (info != nil && info.IsDir()) {
-				files.ServeHTTP(w, r) // mantém o comportamento padrão pra diretórios
-				return
-			}
+		// Uma capa nunca executa nada, mesmo um SVG aberto direto na barra de
+		// endereços.
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+		if err == nil && info.IsDir() {
+			http.NotFound(w, r) // o FileServer listaria os arquivos
+			return
+		}
+		if err != nil {
 			w.Header().Set("Cache-Control", "no-store")
 			http.Redirect(w, r, currentArtistCover(r, app, rel), http.StatusTemporaryRedirect)
 			return

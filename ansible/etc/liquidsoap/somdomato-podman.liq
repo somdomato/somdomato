@@ -162,11 +162,15 @@ end
 # POST /skip?genre=X[&flush=1] — pula a faixa atual do AutoDJ da stream (o
 # autodj já inclui os pedidos: a próxima vem de /internal/music, que
 # prioriza a fila de pedidos). Sem `genre` mantém o comportamento antigo
-# (geral).
+# (geral). Exige o mesmo X-Internal-Token das rotas /internal da API.
 def skip_handler(request, response) =
   genre = list.assoc(default="geral", "genre", request.query)
   flush = list.assoc(default="0", "flush", request.query) == "1"
-  if skip_genre(genre, flush) then
+  if list.assoc(default="", "x-internal-token", request.headers) != internal_token then
+    response.status_code(403)
+    response.content_type("text/plain")
+    response.html("acesso restrito")
+  elsif skip_genre(genre, flush) then
     log("[#{genre}] Skip solicitado pelo admin (flush=#{flush})")
     response.status_code(200)
     response.content_type("text/plain")

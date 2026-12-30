@@ -1,5 +1,6 @@
 {{ ansible_managed | comment }}
 # Permite que o usuário de deploy (SSH usado pelo GitHub Actions, ver
 # scripts/deploy.sh e .github/workflows/deploy.yml) reinicie só a unit da
-# API sem senha — nada além disso.
-{{ deploy_user }} ALL=(root) NOPASSWD: /usr/bin/systemctl * somdomato-api
+# API sem senha — nada além disso. Os comandos vão por extenso: um "*" aqui casa
+# com vários argumentos ("systemctl edit ...", "link ...") e daria root.
+{{ deploy_user }} ALL=(root) NOPASSWD: /usr/bin/systemctl enable --now somdomato-api, /usr/bin/systemctl restart somdomato-api

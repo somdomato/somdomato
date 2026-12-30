@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -143,6 +144,40 @@ func TestChatUsersInPanel(t *testing.T) {
 	logins, _, _, err := app.Auth.Logins(ctx, 1, 10)
 	if err != nil || len(logins) == 0 || logins[0].Result != models.LoginOK || logins[0].Name != "Zeca" {
 		t.Errorf("histórico = %+v %v", logins, err)
+	}
+
+	// Ninguém dá, tira ou configura um papel acima do próprio.
+	if got := role(admin, "zeca", "super_admin"); got != http.StatusForbidden {
+		t.Errorf("admin criando super admin: %d", got)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET role = 'super_admin' WHERE account = 'zeca'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := role(admin, "zeca", "user"); got != http.StatusForbidden {
+		t.Errorf("admin rebaixando super admin: %d", got)
+	}
+	var zecaID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE account = 'zeca'`).Scan(&zecaID); err != nil {
+		t.Fatal(err)
+	}
+	for path, form := range map[string]url.Values{
+		fmt.Sprintf("/admin/usuarios/%d/papel", zecaID):       {"role": {"user"}},
+		fmt.Sprintf("/admin/usuarios/%d/remover", zecaID):     {},
+		"/admin/permissoes/super_admin/users:manage/alternar": {},
+	} {
+		if got := post(path, admin, form).StatusCode; got != http.StatusForbidden {
+			t.Errorf("admin em %s: %d", path, got)
+		}
+	}
+	ergo := app.Ergo
+	app.Ergo = nil // com o Ergo ligado o cadastro direto já é recusado
+	form := url.Values{"name": {"X"}, "email": {"papel2@example.invalid"}, "password": {"senha-longa-1"}, "role": {"super_admin"}}
+	if got := post("/admin/usuarios", admin, form).StatusCode; got != http.StatusForbidden {
+		t.Errorf("admin cadastrando super admin: %d", got)
+	}
+	app.Ergo = ergo
+	if _, err := pool.Exec(ctx, `UPDATE users SET role = 'locutor' WHERE account = 'zeca'`); err != nil {
+		t.Fatal(err)
 	}
 
 	// Tirar o papel vale na hora, mesmo com a conta suspensa no chat.

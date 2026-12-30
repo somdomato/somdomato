@@ -28,6 +28,7 @@ type AccessSession struct {
 	City        string
 	Target      string // última página ou rádio
 	Hits        int
+	Nicks       []string // apelidos usados no chat; o último é o mais recente
 	StartedAt   time.Time
 	LastSeenAt  time.Time
 	Online      bool

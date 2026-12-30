@@ -5,6 +5,7 @@ package access
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/netip"
 	"strings"
@@ -28,6 +29,7 @@ const (
 	retention = 180 * 24 * time.Hour
 
 	maxUserAgent = 512
+	maxNicks     = 10 // apelidos guardados por sessão
 )
 
 type Service struct {
@@ -104,14 +106,15 @@ func truncate(s string, n int) string {
 	return s[:n]
 }
 
-// SiteHit é um pageview (Click) ou heartbeat do site.
+// SiteHit é um pageview (Click), um heartbeat ou um apelido informado pelo chat.
 type SiteHit struct {
 	VisitorID string
 	Returned  bool // o cliente mandou o cookie de volta
 	IP        netip.Addr
 	UserAgent string
-	Path      string
+	Path      string // vazio = mantém a última página
 	Click     bool
+	Nick      string // apelido em uso no chat, se informado
 }
 
 // RecordSite estende a sessão aberta do visitante ou começa outra.
@@ -123,6 +126,7 @@ func (s *Service) RecordSite(ctx context.Context, h SiteHit) error {
 	ua := truncate(h.UserAgent, maxUserAgent)
 	path := truncate(h.Path, maxUserAgent)
 	visitor := truncate(h.VisitorID, 128)
+	nick := truncate(h.Nick, 64)
 	hits := 0
 	if h.Click {
 		hits = 1
@@ -135,27 +139,40 @@ func (s *Service) RecordSite(ctx context.Context, h SiteHit) error {
 		}
 		// Quem não devolve cookie (robô) reaproveita a sessão ainda não
 		// confirmada do mesmo IP e agente, em vez de abrir uma por requisição.
-		tag, err := tx.Exec(ctx, `
+		var id int64
+		err := tx.QueryRow(ctx, `
 			UPDATE access_sessions SET
 				client_key = $1, confirmed = confirmed OR $2,
-				target = $3, hits = hits + $4, last_seen_at = now()
+				target = COALESCE(NULLIF($3, ''), target), hits = hits + $4, last_seen_at = now()
 			WHERE id = (
 				SELECT id FROM access_sessions
 				WHERE kind = 'site' AND ip = $5 AND user_agent = $6 AND last_seen_at > $7
 				  AND (client_key = $1 OR (NOT $2 AND NOT confirmed))
-				ORDER BY last_seen_at DESC LIMIT 1)`,
-			visitor, h.Returned, path, hits, ip, ua, time.Now().Add(-siteSessionGap))
-		if err != nil || tag.RowsAffected() > 0 {
+				ORDER BY last_seen_at DESC LIMIT 1)
+			RETURNING id`,
+			visitor, h.Returned, path, hits, ip, ua, time.Now().Add(-siteSessionGap)).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			browser, os := ParseUserAgent(ua)
+			l := s.Geo.Lookup(ip)
+			// A sessão nova herda os apelidos da anterior do mesmo visitante.
+			err = tx.QueryRow(ctx, `
+				INSERT INTO access_sessions (kind, client_key, confirmed, ip, user_agent, browser, os,
+					country_code, country, region_code, region, city, target, hits, nicks)
+				VALUES ('site', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE((
+					SELECT nicks FROM access_sessions WHERE kind = 'site' AND client_key = $1
+					ORDER BY last_seen_at DESC LIMIT 1), '{}'))
+				RETURNING id`,
+				visitor, h.Returned, ip, ua, browser, os,
+				l.CountryCode, l.Country, l.RegionCode, l.Region, l.City, path, hits).Scan(&id)
+		}
+		if err != nil || nick == "" {
 			return err
 		}
-		browser, os := ParseUserAgent(ua)
-		l := s.Geo.Lookup(ip)
+		// O apelido em uso vai para o fim; os mais antigos saem da lista.
 		_, err = tx.Exec(ctx, `
-			INSERT INTO access_sessions (kind, client_key, confirmed, ip, user_agent, browser, os,
-				country_code, country, region_code, region, city, target, hits)
-			VALUES ('site', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-			visitor, h.Returned, ip, ua, browser, os,
-			l.CountryCode, l.Country, l.RegionCode, l.Region, l.City, path, hits)
+			UPDATE access_sessions SET nicks = (array_remove(nicks, $2) || $2::text)
+				[GREATEST(cardinality(array_remove(nicks, $2)) + 2 - $3::int, 1):]
+			WHERE id = $1`, id, nick, maxNicks)
 		return err
 	})
 	if err == nil {
@@ -174,7 +191,7 @@ func (s *Service) Sessions(ctx context.Context, kind models.AccessKind, onlineOn
 	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	like := "%" + esc.Replace(truncate(strings.TrimSpace(search), 100)) + "%"
 	const where = ` FROM access_sessions WHERE kind = $1 AND last_seen_at >= $2 AND ($3 = '%%' OR
-		concat_ws(' ', host(ip), user_agent, browser, os, city, region, country, region_code, target) ILIKE $3)`
+		concat_ws(' ', host(ip), user_agent, browser, os, city, region, country, region_code, target, array_to_string(nicks, ' ')) ILIKE $3)`
 
 	if err = s.pool.QueryRow(ctx, `SELECT COUNT(*)`+where, kind, since, like).Scan(&total); err != nil {
 		return nil, 0, 1, err
@@ -182,7 +199,7 @@ func (s *Service) Sessions(ctx context.Context, kind models.AccessKind, onlineOn
 	page = max(1, min(page, (total+perPage-1)/perPage))
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, ip, user_agent, browser, os, country_code, country, region_code, region, city,
-		       target, hits, started_at, last_seen_at`+where+`
+		       target, hits, started_at, last_seen_at, nicks`+where+`
 		ORDER BY last_seen_at DESC, id DESC LIMIT $4 OFFSET $5`,
 		kind, since, like, perPage, (page-1)*perPage)
 	if err != nil {
@@ -193,7 +210,7 @@ func (s *Service) Sessions(ctx context.Context, kind models.AccessKind, onlineOn
 	for rows.Next() {
 		a := models.AccessSession{Kind: kind}
 		if err = rows.Scan(&a.ID, &a.IP, &a.UserAgent, &a.Browser, &a.OS, &a.CountryCode, &a.Country,
-			&a.RegionCode, &a.Region, &a.City, &a.Target, &a.Hits, &a.StartedAt, &a.LastSeenAt); err != nil {
+			&a.RegionCode, &a.Region, &a.City, &a.Target, &a.Hits, &a.StartedAt, &a.LastSeenAt, &a.Nicks); err != nil {
 			return nil, 0, page, err
 		}
 		a.Online = now.Sub(a.LastSeenAt) < onlineWindow

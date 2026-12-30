@@ -52,10 +52,10 @@ func registerAdminRoutes(mux *http.ServeMux, app *App) {
 	mux.HandleFunc("POST /admin/musicas/{id}/campo", requirePermission(app, rbac.PermSongsEditTags, requireCSRFHeader(handleAdminSongField(app))))
 	mux.HandleFunc("POST /admin/musicas/{id}/tocar", requirePermission(app, rbac.PermRequestsManage, requireCSRF(handleAdminPlaySong(app))))
 	mux.HandleFunc("POST /admin/musicas/{id}/remover", requirePermission(app, rbac.PermSongsDelete, requireCSRF(handleAdminSongDelete(app))))
-	mux.HandleFunc("POST /admin/musicas/{id}/capa", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminSongCoverUpload(app))))
+	mux.HandleFunc("POST /admin/musicas/{id}/capa", requirePermission(app, rbac.PermSongsEditTags, limitBody(maxSongCoverUpload+64<<10, requireCSRF(handleAdminSongCoverUpload(app)))))
 	mux.HandleFunc("POST /admin/musicas/{id}/capa/remover", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminSongCoverRemove(app))))
 	mux.HandleFunc("POST /admin/artistas/{artist}/renomear", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminArtistRename(app))))
-	mux.HandleFunc("POST /admin/artistas/{artist}/capa", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminArtistCoverUpload(app))))
+	mux.HandleFunc("POST /admin/artistas/{artist}/capa", requirePermission(app, rbac.PermSongsEditTags, limitBody(maxArtistCoverUpload+64<<10, requireCSRF(handleAdminArtistCoverUpload(app)))))
 	mux.HandleFunc("POST /admin/artistas/{artist}/capa/remover", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminArtistCoverRemove(app))))
 	mux.HandleFunc("POST /admin/artistas/{artist}/capa/apagar", requirePermission(app, rbac.PermSongsEditTags, requireCSRF(handleAdminArtistCoverDelete(app))))
 	mux.HandleFunc("GET /admin/artistas/{artist}/capa/candidatas", requirePermission(app, rbac.PermSongsEditTags, handleAdminArtistCoverCandidates(app)))
@@ -119,8 +119,7 @@ func handleAdminLoginSubmit(app *App) http.HandlerFunc {
 		email := strings.TrimSpace(r.FormValue("email"))
 		password := r.FormValue("password")
 
-		// realIP, e não clientIP: o X-Forwarded-For pode ser forjado.
-		if !loginLimiter.Allow(realIP(r).String()) {
+		if !loginLimiter.Allow(limitKey(r)) {
 			token := ensureCSRFCookie(w, r)
 			w.WriteHeader(http.StatusTooManyRequests)
 			render(w, admintpl.Login(token, "Muitas tentativas. Tente de novo em alguns minutos."))
@@ -243,6 +242,7 @@ func requestLiquidsoapSkip(ctx context.Context, app *App, genre string, flush bo
 	if err != nil {
 		return fmt.Errorf("montando requisição de skip: %w", err)
 	}
+	req.Header.Set("X-Internal-Token", app.Cfg.InternalRadioToken)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
@@ -1201,6 +1201,32 @@ func respondUploadAction(app *App, w http.ResponseWriter, r *http.Request, id in
 
 // --- Usuários ------------------------------------------------------------
 
+// actorRole é o papel atual de quem fez o pedido (requireAuth o lê do banco).
+func actorRole(ctx context.Context) string {
+	return ctx.Value(claimsCtxKey).(*auth.Claims).Role
+}
+
+// mayChangeUser confere se quem pede pode mexer no usuário id e dar a ele
+// newRole; se não, já responde o erro.
+func mayChangeUser(app *App, w http.ResponseWriter, r *http.Request, id int64, newRole string) bool {
+	target, err := app.Auth.GetUserByID(r.Context(), id)
+	if err != nil {
+		app.Log.Error("buscando usuário", "error", err)
+		http.Error(w, "erro interno", http.StatusInternalServerError)
+		return false
+	}
+	if target == nil {
+		http.NotFound(w, r)
+		return false
+	}
+	actor := actorRole(r.Context())
+	if !rbac.CanAssign(actor, target.Role) || !rbac.CanAssign(actor, newRole) {
+		http.Error(w, chatUserMessages["acima"].text, chatUserMessages["acima"].status)
+		return false
+	}
+	return true
+}
+
 func handleAdminUserRoleUpdate(app *App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := pathInt64(r, "id")
@@ -1211,6 +1237,9 @@ func handleAdminUserRoleUpdate(app *App) http.HandlerFunc {
 		}
 		if id == r.Context().Value(claimsCtxKey).(*auth.Claims).UserID {
 			http.Error(w, chatUserMessages["proprio"].text, chatUserMessages["proprio"].status)
+			return
+		}
+		if !mayChangeUser(app, w, r, id, role) {
 			return
 		}
 		_, err := app.Pool.Exec(r.Context(), `UPDATE users SET role = $1, updated_at = now() WHERE id = $2`, role, id)
@@ -1253,6 +1282,11 @@ func handleAdminUserCreate(app *App) http.HandlerFunc {
 			return
 		}
 
+		if !rbac.CanAssign(actorRole(r.Context()), role) {
+			http.Error(w, chatUserMessages["acima"].text, chatUserMessages["acima"].status)
+			return
+		}
+
 		hash, err := auth.HashPassword(password)
 		if err != nil {
 			app.Log.Error("gerando hash de senha", "error", err)
@@ -1286,6 +1320,9 @@ func handleAdminUserDelete(app *App) http.HandlerFunc {
 		claims := r.Context().Value(claimsCtxKey).(*auth.Claims)
 		if id == claims.UserID {
 			http.Error(w, "não é possível remover a própria conta", http.StatusBadRequest)
+			return
+		}
+		if !mayChangeUser(app, w, r, id, string(rbac.RoleUser)) {
 			return
 		}
 		if _, err := app.Pool.Exec(r.Context(), `DELETE FROM users WHERE id = $1`, id); err != nil {
@@ -1347,6 +1384,10 @@ func handleAdminPermissionToggle(app *App) http.HandlerFunc {
 		perm := r.PathValue("permissao")
 		if !rbac.IsValidRole(role) || !isValidPermission(perm) {
 			http.Error(w, "papel ou permissão inválidos", http.StatusBadRequest)
+			return
+		}
+		if !rbac.CanEditPermissions(actorRole(r.Context()), role) {
+			http.Error(w, "só um Super Admin muda as permissões do seu próprio papel ou de um acima", http.StatusForbidden)
 			return
 		}
 

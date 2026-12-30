@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"crypto/subtle"
 	"log/slog"
 	"net/http"
 	"time"
@@ -17,6 +18,19 @@ func withLogging(log *slog.Logger, next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 		log.Info("http", "method", r.Method, "path", r.URL.Path, "status", rec.status, "duration_ms", time.Since(start).Milliseconds())
+	})
+}
+
+// withSecurityHeaders aplica a toda resposta os cabeçalhos que reduzem o dano de
+// clickjacking (painel aberto num iframe de outro site) e de um arquivo enviado
+// ser interpretado como outro tipo.
+func withSecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -60,7 +74,7 @@ func (r *statusRecorder) Flush() {
 func requireInternalToken(app *App, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get("X-Internal-Token")
-		if token == "" || token != app.Cfg.InternalRadioToken {
+		if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(app.Cfg.InternalRadioToken)) != 1 {
 			http.Error(w, `{"error":"acesso restrito"}`, http.StatusForbidden)
 			return
 		}

@@ -52,7 +52,10 @@ func ExtractAndSave(audioPath, coversDir string) (string, error) {
 		return "", nil
 	}
 
-	ext := extensionForMIME(pic.MIMEType, pic.Ext)
+	ext := imageExt(pic.Data)
+	if ext == "" {
+		return "", nil // não é uma imagem que o site saiba exibir
+	}
 	hash := sha1.Sum([]byte(audioPath))
 	filename := hex.EncodeToString(hash[:]) + ext
 
@@ -123,15 +126,19 @@ func SaveUploaded(cwebpPath string, songID int64, data []byte, coversDir string)
 	return "/covers/musicas/" + idStr + "/cover.webp", nil
 }
 
-func extensionForMIME(mimeType, tagExt string) string {
-	switch mimeType {
+// imageExt escolhe a extensão pelo conteúdo, nunca pelo tipo declarado na tag:
+// ele vem de quem enviou o arquivo, e um ".svg" ou ".html" em /covers/ rodaria
+// script no domínio do site. Retorna "" se não for uma imagem aceita.
+func imageExt(data []byte) string {
+	switch http.DetectContentType(data) {
 	case "image/png":
 		return ".png"
-	case "image/jpeg", "image/jpg":
+	case "image/jpeg":
 		return ".jpg"
+	case "image/webp":
+		return ".webp"
+	case "image/gif":
+		return ".gif"
 	}
-	if tagExt != "" {
-		return "." + tagExt
-	}
-	return ".jpg"
+	return ""
 }
