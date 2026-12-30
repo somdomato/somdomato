@@ -48,6 +48,14 @@ server {
         add_header Cache-Control "no-store" always;
     }
 
+    # Verificação de propriedade em diretórios de rádio. O arquivo fica só na
+    # VPS (não versionado).
+    location = /.well-known/radio-directory-verification.txt {
+        alias /var/www/somdomato-well-known/radio-directory-verification.txt;
+        default_type text/plain;
+        add_header Cache-Control "no-store" always;
+    }
+
     # O Go só escuta em loopback — Nginx é o único ponto de entrada público
     # e faz a terminação TLS.
     location /static/ {

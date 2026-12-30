@@ -20,3 +20,4 @@ ansible/*.retry
 .vscode/
 cleanupjingles
 seed
+radio-directory-verification.txt
