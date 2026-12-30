@@ -24,8 +24,6 @@ var (
 	ArtEnviar    = SectionArt{"enviar", "Rádio Som do Mato: violeiro cantando ao microfone"}
 	ArtArtistas  = SectionArt{"artistas", "Rádio Som do Mato: dupla sertaneja cantando com violões"}
 	ArtPlaylists = SectionArt{"playlists", "Rádio Som do Mato: toca-discos e discos de vinil ao pôr do sol"}
-	// ArtChat é decorativa: fica dentro do <summary>, que já tem o seu nome.
-	ArtChat = SectionArt{"chat", ""}
 )
 
 func (a SectionArt) url(width int) string {
@@ -51,14 +49,6 @@ templ PageArt(a SectionArt) {
 	<picture class="section-art section-art-page">
 		<source media="(max-width: 639px)" srcset={ a.compact() } sizes="calc(100vw - 32px)" width="1020" height="510"/>
 		<img src={ a.url(1152) } srcset={ a.wide() } sizes={ artPageSizes } width="1530" height="510" alt={ a.Alt } fetchpriority="high" decoding="async"/>
-	</picture>
-}
-
-// CardArt é a faixa no topo de um cartão com a largura da página.
-templ CardArt(a SectionArt) {
-	<picture class="section-art">
-		<source media="(max-width: 639px)" srcset={ a.compact() } sizes="calc(100vw - 32px)" width="1020" height="510"/>
-		<img src={ a.url(1152) } srcset={ a.wide() } sizes={ artPageSizes } width="1530" height="510" alt={ a.Alt } loading="lazy" decoding="async"/>
 	</picture>
 }
 

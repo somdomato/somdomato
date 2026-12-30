@@ -463,18 +463,6 @@ html:has(dialog[data-modal-sheet][open]) {
 .pl-shelf-empty .section-art { border-radius: 0.875rem; }
 .pl-lists .section-art { flex-shrink: 0; }
 
-/* Arte do chat: recolhe junto com a abertura do <details>. */
-.chat-art {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 350ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.chat-art > span { display: block; min-height: 0; overflow: hidden; }
-.chat-collapse[open] .chat-art { grid-template-rows: 0fr; }
-@media (prefers-reduced-motion: reduce) {
-  .chat-art { transition: none; }
-}
-
 /* Slider de banners da home (components/banners.templ +
    static/js/banners.js). A moldura reserva a proporção do primeiro banner;
    cada slide mostra a imagem inteira (object-contain) sobre uma cópia
